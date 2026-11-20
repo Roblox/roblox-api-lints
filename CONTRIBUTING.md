@@ -28,3 +28,7 @@ Commit the result with the change that needs it. The generated diff is the API c
 ## Rules
 
 A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong, and give a "did you mean" `suggestedfix` where there is one.
+
+## Releases
+
+A maintainer bumps `version` in `pkg.luau` and `rotriever.toml` in a pull request. Publishing is done by Roblox from the merged commit, so contributors never need registry access.
