@@ -147,6 +147,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 			return nil
 		end
 
+		method = api.canonicalName(method)
 		local receiver = classOf(func.expression)
 		if not receiver then
 			return nil

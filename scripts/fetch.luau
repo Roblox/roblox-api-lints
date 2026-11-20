@@ -4,6 +4,7 @@
 -- so the generated snapshot never contains unreleased API names.
 --
 --   data/download/dump/Full-API-Dump.json
+--   data/download/dump2/API-Dump-2.json
 --   data/download/docs/documentation.json   (extracted from Documentation.zip)
 --   data/version.txt
 --
@@ -25,6 +26,7 @@ local SETUP_URL = "https://setup.rbxcdn.com"
 local DOWNLOAD_DIR = "data/download"
 local DUMP_DIR = `{DOWNLOAD_DIR}/dump`
 local ZIP_DIR = `{DOWNLOAD_DIR}/docs-zip`
+local DUMP2_DIR = `{DOWNLOAD_DIR}/dump2`
 local DOCS_DIR = `{DOWNLOAD_DIR}/docs`
 
 local function get(url: string): string
@@ -54,11 +56,12 @@ print(`Fetching {version} ({upload})`)
 if fs.exists(DOWNLOAD_DIR) then
 	fs.removeDirectory(DOWNLOAD_DIR, { recursive = true })
 end
-for _, dir in { DUMP_DIR, ZIP_DIR, DOCS_DIR } do
+for _, dir in { DUMP_DIR, DUMP2_DIR, ZIP_DIR, DOCS_DIR } do
 	fs.createDirectory(dir, { makeParents = true })
 end
 
 fs.writeStringToFile(`{DUMP_DIR}/Full-API-Dump.json`, get(`{SETUP_URL}/{upload}-Full-API-Dump.json`))
+fs.writeStringToFile(`{DUMP2_DIR}/API-Dump-2.json`, get(`{SETUP_URL}/{upload}-API-Dump-2.json`))
 
 local zipPath = `{ZIP_DIR}/Documentation.zip`
 fs.writeStringToFile(zipPath, get(`{SETUP_URL}/{upload}-Documentation.zip`))

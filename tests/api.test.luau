@@ -247,3 +247,83 @@ test.suite("merging keeps what any source reports", function(suite)
 		assert.eq(build.merge({ locked, plain }).classes.X.members.m.security, "PluginSecurity")
 	end)
 end)
+
+local DUMP2 = "tests/fixtures/mini-dump2.json"
+
+local function violations(rule: Rule, src: string, options: { [string]: unknown }?, globals: { [string]: unknown }?): { any }
+	return rule.lint(parser.parse(src).root, SOURCE, { globals = globals or {}, options = options or {} })
+end
+
+test.suite("lowercase-first-letter member names", function(suite)
+	suite:case("are accepted on members, as the engine does", function(assert)
+		local src = [[
+			local p = Instance.new("Part")
+			local a = p.anchored
+			p:getChildren()
+			local g = workspace.gravity
+		]]
+		assert.eq(#messages(unknownMember, src), 0)
+	end)
+
+	suite:case("do not extend to other casings or typos", function(assert)
+		assert.eq(#messages(unknownMember, 'local p = Instance.new("Part")\nlocal a = p.ANCHORED'), 1)
+		assert.eq(#messages(unknownMember, 'local p = Instance.new("Part")\nlocal a = p.anChored'), 1)
+		assert.eq(#messages(unknownMember, 'local p = Instance.new("Part")\nlocal a = p.anchord'), 1)
+	end)
+
+	suite:case("apply to datatype statics", function(assert)
+		local unknownDatatypeMember = require("@rules/unknown_datatype_member")
+		assert.eq(#messages(unknownDatatypeMember, "local v = Vector3.fromAxis(Enum.Axis.X)"), 0)
+		assert.eq(#messages(unknownDatatypeMember, "local v = Vector3.nwe(1, 2, 3)"), 1)
+	end)
+
+	suite:case("still resolve the receiver of a lowercase GetService", function(assert)
+		local src = 'local players = game:getService("Players")\nplayers:Destory()'
+		assert.eq(fixes(unknownMember, src), { "Destroy" })
+	end)
+
+	suite:case("do not apply to enum items or class names", function(assert)
+		assert.eq(#messages(unknownEnum, "local m = Enum.Material.plastic"), 1)
+		assert.eq(#messages(invalidClassName, 'local p = Instance.new("part")'), 1)
+	end)
+
+	suite:case("are reported as hints only when asked", function(assert)
+		local src = 'local p = Instance.new("Part")\nlocal a = p.anchored'
+		assert.eq(#violations(deprecatedApi, src), 0)
+		local hints = violations(deprecatedApi, src, { reportLegacyAliases = true })
+		assert.eq(#hints, 1)
+		assert.eq(hints[1].severity, "hint")
+		assert.eq(hints[1].suggestedfix.fix, "Anchored")
+	end)
+end)
+
+test.suite("enum items from the v2 dump", function(suite)
+	suite:case("adds items and marks the deprecated ones", function(assert)
+		local data = build.build({
+			dump = json.deserialize(fs.readFileToString(DUMP)),
+			dumpV2 = json.deserialize(fs.readFileToString(DUMP2)),
+		})
+		assert.eq(data.enums.Material.Plastic.deprecated, nil)
+		assert.eq(data.enums.Material.Old.deprecated, true)
+		assert.neq(data.enums.V2OnlyEnum.X, nil)
+	end)
+
+	suite:case("can be the only source", function(assert)
+		local data = build.build({ dumpV2 = json.deserialize(fs.readFileToString(DUMP2)) })
+		assert.eq(next(data.classes), nil)
+		assert.eq(data.enums.Material.Old.deprecated, true)
+	end)
+
+	suite:case("are accepted by rules as deprecated", function(assert)
+		local globals = config({ dump2 = DUMP2, bundled = true })
+		local src = "local a = Enum.Material.Old\nlocal b = Enum.V2OnlyEnum.X"
+		assert.eq(#messages(unknownEnum, src, globals), 0)
+		assert.eq(#messages(deprecatedApi, src, globals), 1)
+	end)
+
+	suite:case("make the bundled snapshot accept real deprecated items", function(assert)
+		local src = "local a = Enum.KeyCode.Unknown\nlocal b = Enum.RaycastFilterType.Blacklist"
+		assert.eq(#messages(unknownEnum, src), 0)
+		assert.eq(#messages(deprecatedApi, src), 2)
+	end)
+end)

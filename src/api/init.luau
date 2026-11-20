@@ -7,7 +7,8 @@
 --
 --   globals = { robloxApiLints = { docs = "build/hotrod/documentation.json", dump = "Full-API-Dump.json" } }
 --
--- At least one of `docs` and `dump` is required; paths are relative to the working directory.
+-- `dump2` is a v2 API dump, read only for enum items. At least one of `docs`, `dump`, `dump2` and
+-- `bundled = true` is required; paths are relative to the working directory.
 
 local build = require("@self/build")
 local fs = require("@std/fs")
@@ -68,8 +69,9 @@ function api.use(context: { globals: { [string]: unknown } })
 		return
 	end
 
-	local docsPath, dumpPath, withBundled = config.docs, config.dump, config.bundled == true
-	local key = `{dumpPath}|{docsPath}|{withBundled}`
+	local docsPath, dumpPath, dump2Path = config.docs, config.dump, config.dump2
+	local withBundled = config.bundled == true
+	local key = `{dumpPath}|{docsPath}|{dump2Path}|{withBundled}`
 	local data = loaded[key]
 	if not data then
 		local docs = if docsPath then readJson(docsPath) else nil
@@ -80,11 +82,14 @@ function api.use(context: { globals: { [string]: unknown } })
 		if docs then
 			table.insert(sources, build.build({ docs = docs, version = docsPath }))
 		end
+		if dump2Path then
+			table.insert(sources, build.build({ dumpV2 = readJson(dump2Path), version = dump2Path }))
+		end
 		if withBundled then
 			table.insert(sources, bundled)
 		end
 		if #sources == 0 then
-			error("roblox-api-lints: robloxApiLints needs at least one of docs, dump or bundled = true")
+			error("roblox-api-lints: robloxApiLints needs at least one of docs, dump, dump2 or bundled = true")
 		end
 		data = build.merge(sources)
 		loaded[key] = data
@@ -133,9 +138,15 @@ function api.isA(name: string, ancestor: string): boolean
 	return false
 end
 
---- Finds `memberName` on `className` or any of its superclasses.
---- Returns the member and the class that declares it.
-function api.findMember(className: string, memberName: string): (Member?, string?)
+--- The engine accepts a lowercase first letter on any member: `renderStepped` works wherever
+--- `RenderStepped` does. It does not for enum items, class names or service names.
+function api.canonicalName(name: string): string
+	local first = name:sub(1, 1)
+	local upper = first:upper()
+	return if first ~= upper then upper .. name:sub(2) else name
+end
+
+local function findDeclared(className: string, memberName: string): (Member?, string?)
 	local cursor: string? = className
 	while cursor do
 		local cls = classes[cursor]
@@ -149,6 +160,24 @@ function api.findMember(className: string, memberName: string): (Member?, string
 		cursor = cls.super
 	end
 	return nil, nil
+end
+
+--- Finds `memberName` on `className` or any of its superclasses.
+--- Returns the member, the class that declares it, and, when it was found only through the
+--- lowercase-first-letter rule, the name it is an alias of.
+function api.findMember(className: string, memberName: string): (Member?, string?, string?)
+	local member, owner = findDeclared(className, memberName)
+	if member then
+		return member, owner, nil
+	end
+	local canonical = api.canonicalName(memberName)
+	if canonical ~= memberName then
+		member, owner = findDeclared(className, canonical)
+		if member then
+			return member, owner, canonical
+		end
+	end
+	return nil, nil, nil
 end
 
 --- All classes that inherit from `className` (excluding itself).
@@ -178,7 +207,8 @@ function api.findMemberInHierarchy(className: string, memberName: string, kind: 
 	end
 	local fallback = member
 	for _, descendant in api.descendants(className) do
-		local m = classes[descendant].members[memberName]
+		local members = classes[descendant].members
+		local m = members[memberName] or members[api.canonicalName(memberName)]
 		if m then
 			if not kind or m.kind == kind then
 				return m

@@ -49,7 +49,7 @@ local function lint(
 		else
 			known, target = api.library(owner), api.libraryUrl(owner)
 		end
-		if not known or known[key] then
+		if not known or known[key] or known[api.canonicalName(key)] then
 			return true
 		end
 

@@ -1,7 +1,8 @@
 --!strict
 -- Writes src/api/generated.luau, the release snapshot the rules fall back to, from:
 --   * the Full API dump, and
---   * optionally documentation.json (from Documentation.zip).
+--   * optionally documentation.json (from Documentation.zip), and
+--   * optionally the v2 dump (API-Dump-2.json), which adds the enum items the v1 dump leaves out.
 -- See src/api/build.luau for what each source contributes.
 --
 -- Usage: lute run scripts/generate.luau [Full-API-Dump.json] [documentation.json]
@@ -24,6 +25,7 @@ local function argAfterScript(offset: number): string?
 end
 
 local DEFAULT_DOCS = "data/download/docs/documentation.json"
+local DEFAULT_DUMP2 = "data/download/dump2/API-Dump-2.json"
 local dumpPath = argAfterScript(1) or "data/download/dump/Full-API-Dump.json"
 local docsPath = argAfterScript(2) or (if fs.exists(DEFAULT_DOCS) then DEFAULT_DOCS else nil)
 
@@ -34,6 +36,7 @@ end
 
 local data = build.build({
 	dump = json.deserialize(fs.readFileToString(dumpPath)),
+	dumpV2 = if fs.exists(DEFAULT_DUMP2) then json.deserialize(fs.readFileToString(DEFAULT_DUMP2)) else nil,
 	docs = if docsPath then json.deserialize(fs.readFileToString(docsPath)) else nil,
 	version = version,
 })

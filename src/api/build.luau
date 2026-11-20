@@ -47,7 +47,9 @@ export type ApiData = {
 	globals: Map<boolean>,
 }
 
-export type Inputs = { dump: any?, docs: any?, version: string? }
+-- `dumpV2` is the v2 API dump. It lists every enum item, including deprecated ones that the v1 dump
+-- leaves out, so it is only read for enums.
+export type Inputs = { dump: any?, docs: any?, dumpV2: any?, version: string? }
 
 -- documentation.json arrays and maps carry a non-string marker key; skip it.
 local function entries(t: any): Map<any>
@@ -55,6 +57,19 @@ local function entries(t: any): Map<any>
 	if type(t) == "table" then
 		for k, v in t do
 			if type(k) == "string" and type(v) == "table" then
+				out[k] = v
+			end
+		end
+	end
+	return out
+end
+
+-- The v2 dump maps item names to values; the marker key JSON objects carry is skipped.
+local function entriesByName(t: any): Map<number>
+	local out = {}
+	if type(t) == "table" then
+		for k, v in t do
+			if type(k) == "string" and type(v) == "number" then
 				out[k] = v
 			end
 		end
@@ -264,6 +279,28 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 	return classes, enums
 end
 
+local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any)
+	for _, enum in list(dumpV2.enums) do
+		local items = enums[enum.name]
+		if not items then
+			items = {}
+			enums[enum.name] = items
+		end
+		local deprecated: Map<boolean> = {}
+		for _, itemName in list(enum.deprecatedItems) do
+			deprecated[itemName] = true
+		end
+		for itemName in entriesByName(enum.items) do
+			local existing = items[itemName]
+			if not existing then
+				items[itemName] = if deprecated[itemName] then { deprecated = true } else {}
+			elseif deprecated[itemName] and not existing.deprecated then
+				items[itemName] = { deprecated = true, deprecationMessage = existing.deprecationMessage }
+			end
+		end
+	end
+end
+
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
@@ -314,16 +351,21 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 end
 
 local function build(inputs: Inputs): ApiData
-	local dump, docs = inputs.dump, inputs.docs
-	if not dump and not docs then
-		error("build needs a Full API dump, documentation.json, or both")
+	local dump, docs, dumpV2 = inputs.dump, inputs.docs, inputs.dumpV2
+	if not dump and not docs and not dumpV2 then
+		error("build needs a Full API dump, documentation.json, or a v2 dump")
 	end
 
 	local classes, enums
 	if dump then
 		classes, enums = fromDump(dump, docs)
-	else
+	elseif docs then
 		classes, enums = fromDocs(docs)
+	else
+		classes, enums = {}, {}
+	end
+	if dumpV2 then
+		addEnumsFromV2(enums, dumpV2)
 	end
 	local datatypes, libraries, globals = docExtras(docs)
 
