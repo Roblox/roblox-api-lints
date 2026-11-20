@@ -51,10 +51,11 @@ local function lint(
 		if not receiver then
 			return true
 		end
-		local member, owner = api.findMember(receiver.className, node.index.text)
+		local member, owner, canonical = api.findMember(receiver.className, node.index.text)
 		if not member or not owner then
 			return true
 		end
+		local shown = canonical or node.index.text
 		local level = if assignTargets[node] then member.writeSecurity or member.security else member.security
 		if level and not allowed[level] then
 			table.insert(
@@ -63,9 +64,9 @@ local function lint(
 					name,
 					sourcepath,
 					node.indexLocation,
-					`{owner}.{node.index.text} requires {level}, which {contextName} scripts don't have.`,
+					`{owner}.{shown} requires {level}, which {contextName} scripts don't have.`,
 					"error",
-					api.classUrl(owner, node.index.text)
+					api.classUrl(owner, shown)
 				)
 			)
 		end

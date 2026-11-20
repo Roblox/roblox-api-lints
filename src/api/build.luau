@@ -279,8 +279,13 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 	return classes, enums
 end
 
-local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any)
+local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any, docs: any?)
+	local docEnums = if docs then entries(docs.enums) else {}
 	for _, enum in list(dumpV2.enums) do
+		local docItems: Map<any> = {}
+		for _, item in list(docEnums[enum.name] and docEnums[enum.name].items) do
+			docItems[item.name] = item
+		end
 		local items = enums[enum.name]
 		if not items then
 			items = {}
@@ -293,19 +298,27 @@ local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any)
 		for itemName in entriesByName(enum.items) do
 			local existing = items[itemName]
 			if not existing then
-				items[itemName] = if deprecated[itemName] then { deprecated = true } else {}
+				items[itemName] = if deprecated[itemName]
+					then { deprecated = true, deprecationMessage = firstSentence(docItems[itemName] and docItems[itemName].deprecation_message) }
+					else {}
 			elseif deprecated[itemName] and not existing.deprecated then
-				items[itemName] = { deprecated = true, deprecationMessage = existing.deprecationMessage }
+				items[itemName] = {
+					deprecated = true,
+					deprecationMessage = existing.deprecationMessage or firstSentence(docItems[itemName] and docItems[itemName].deprecation_message),
+				}
 			end
 		end
 	end
 end
 
 -- Static functions the engine has but neither the dumps nor the docs list. Each was checked by
--- calling it in robloxdev-cli; `Vector3.dot` and the lowercase statics of other datatypes fail.
+-- calling it in robloxdev-cli. This is a list and not a rule: of the 11 statics whose name starts with
+-- an uppercase letter, only `Vector3.FromAxis` and `Vector3.FromNormalId` have a lowercase twin, and
+-- `CFrame.angles`, `Vector3.dot` and `BrickColor.red` fail. (`BrickColor.random` also works, but the
+-- docs already list it.)
 local UNLISTED_STATICS: Map<{ string }> = {
 	Vector2 = { "max", "min" },
-	Vector3 = { "max", "min" },
+	Vector3 = { "fromAxis", "fromNormalId", "max", "min" },
 }
 
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)
@@ -381,7 +394,7 @@ local function build(inputs: Inputs): ApiData
 		classes, enums = {}, {}
 	end
 	if dumpV2 then
-		addEnumsFromV2(enums, dumpV2)
+		addEnumsFromV2(enums, dumpV2, docs)
 	end
 	local datatypes, libraries, globals = docExtras(docs)
 

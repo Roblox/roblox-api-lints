@@ -16521,6 +16521,8 @@ return table.freeze({
 		["Vector3"] = { static = {
 			["FromAxis"] = true,
 			["FromNormalId"] = true,
+			["fromAxis"] = true,
+			["fromNormalId"] = true,
 			["max"] = true,
 			["min"] = true,
 			["new"] = true,

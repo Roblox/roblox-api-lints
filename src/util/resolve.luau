@@ -147,13 +147,15 @@ local function create(root: syntax.CstStatBlock): Resolver
 			return nil
 		end
 
-		method = api.canonicalName(method)
+		-- The engine accepts `getService`, but a member declared only in lowercase (`playerFromCharacter`)
+		-- must still be found under the name as written.
+		local canonicalMethod = api.canonicalName(method)
 		local receiver = classOf(func.expression)
 		if not receiver then
 			return nil
 		end
 
-		if (method == "GetService" or method == "FindService") and api.isA(receiver.className, "ServiceProvider") then
+		if (canonicalMethod == "GetService" or canonicalMethod == "FindService") and api.isA(receiver.className, "ServiceProvider") then
 			local className = stringArg(call, 1)
 			local cls = className and api.class(className)
 			if className and cls and (cls.service or not api.kindsKnown(className)) then
@@ -162,7 +164,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 			return nil
 		end
 
-		local exactFromArg = CLASS_ARG_RETURNS[method]
+		local exactFromArg = CLASS_ARG_RETURNS[canonicalMethod]
 		if exactFromArg ~= nil then
 			local className = stringArg(call, 1)
 			if className and api.class(className) then
@@ -170,7 +172,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 			end
 		end
 
-		if method == "Clone" then
+		if canonicalMethod == "Clone" then
 			return receiver
 		end
 

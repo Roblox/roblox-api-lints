@@ -62,7 +62,13 @@ local function lint(
 		-- Only the declared hierarchy: a deprecated member on some subclass says
 		-- nothing about a non-exact receiver.
 		local member, owner, canonical = api.findMember(receiver.className, key)
-		if canonical and reportAliases then
+		-- Messages and doc links use the real name; `findPartOnRay` has no anchor of its own.
+		local shown = canonical or key
+		local deprecationFix = if member and member.deprecated and member.preferred and member.preferred ~= shown
+			then { location = node.index.location, fix = member.preferred }
+			else nil
+		-- Two fixes on one token would conflict, so the alias hint yields to a preferred name.
+		if canonical and reportAliases and not deprecationFix then
 			local hint = violation(
 				name,
 				sourcepath,
@@ -78,12 +84,10 @@ local function lint(
 		if member and member.deprecated and owner then
 			report(
 				node.indexLocation,
-				`{owner}.{key}`,
+				`{owner}.{shown}`,
 				member.deprecationMessage,
-				api.classUrl(owner, key),
-				if member.preferred and member.preferred ~= key
-					then { location = node.index.location, fix = member.preferred }
-					else nil
+				api.classUrl(owner, shown),
+				deprecationFix
 			)
 		end
 		return true
@@ -93,7 +97,8 @@ local function lint(
 		if call.func.tag ~= "indexname" then
 			return true
 		end
-		local method = (call.func :: syntax.CstExprIndexName).index.text
+		local func = call.func :: syntax.CstExprIndexName
+		local method = if func.accessor.text == ":" then api.canonicalName(func.index.text) else func.index.text
 		if method ~= "new" and method ~= "GetService" then
 			return true
 		end

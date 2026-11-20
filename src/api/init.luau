@@ -71,6 +71,13 @@ function api.use(context: { globals: { [string]: unknown } })
 
 	local docsPath, dumpPath, dump2Path = config.docs, config.dump, config.dump2
 	local withBundled = config.bundled == true
+	if not (docsPath or dumpPath or dump2Path or withBundled) then
+		error("roblox-api-lints: robloxApiLints needs at least one of docs, dump, dump2 or bundled = true")
+	end
+	if not (docsPath or dumpPath or withBundled) then
+		-- A v2 dump alone would leave every class rule with no classes, and report all of them as unknown.
+		error("roblox-api-lints: dump2 only adds enum items; also set docs, dump or bundled = true")
+	end
 	local key = `{dumpPath}|{docsPath}|{dump2Path}|{withBundled}`
 	local data = loaded[key]
 	if not data then
@@ -87,9 +94,6 @@ function api.use(context: { globals: { [string]: unknown } })
 		end
 		if withBundled then
 			table.insert(sources, bundled)
-		end
-		if #sources == 0 then
-			error("roblox-api-lints: robloxApiLints needs at least one of docs, dump, dump2 or bundled = true")
 		end
 		data = build.merge(sources)
 		loaded[key] = data
@@ -164,14 +168,15 @@ end
 
 --- Finds `memberName` on `className` or any of its superclasses.
 --- Returns the member, the class that declares it, and, when it was found only through the
---- lowercase-first-letter rule, the name it is an alias of.
-function api.findMember(className: string, memberName: string): (Member?, string?, string?)
+--- lowercase-first-letter rule, the name it is an alias of. `exactName` turns that rule off, for names
+--- the engine looks up as strings, which do not accept it (`GetPropertyChangedSignal("anchored")`).
+function api.findMember(className: string, memberName: string, exactName: boolean?): (Member?, string?, string?)
 	local member, owner = findDeclared(className, memberName)
 	if member then
 		return member, owner, nil
 	end
 	local canonical = api.canonicalName(memberName)
-	if canonical ~= memberName then
+	if not exactName and canonical ~= memberName then
 		member, owner = findDeclared(className, canonical)
 		if member then
 			return member, owner, canonical
@@ -200,15 +205,15 @@ end
 --- Finds `memberName` on any class whose instances could statically be a
 --- `className` — its ancestors or any descendant. Used when the receiver's
 --- type is only known as a lower bound (e.g. `p: BasePart`).
-function api.findMemberInHierarchy(className: string, memberName: string, kind: string?): Member?
-	local member = api.findMember(className, memberName)
+function api.findMemberInHierarchy(className: string, memberName: string, kind: string?, exactName: boolean?): Member?
+	local member = api.findMember(className, memberName, exactName)
 	if member and (not kind or member.kind == kind) then
 		return member
 	end
 	local fallback = member
 	for _, descendant in api.descendants(className) do
 		local members = classes[descendant].members
-		local m = members[memberName] or members[api.canonicalName(memberName)]
+		local m = members[memberName] or (if exactName then nil else members[api.canonicalName(memberName)])
 		if m then
 			if not kind or m.kind == kind then
 				return m

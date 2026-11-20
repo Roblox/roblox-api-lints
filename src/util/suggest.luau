@@ -1,8 +1,11 @@
 --!strict
--- "Did you mean" suggestions: exact case-insensitive match first, then the
--- closest candidate by optimal string alignment distance (Levenshtein plus
--- adjacent transpositions, so `Destory` -> `Destroy` costs 1) within a
--- length-scaled threshold.
+-- "Did you mean" suggestions: an exact case-insensitive match first, then the closest candidate by
+-- optimal string alignment distance (Levenshtein plus adjacent transpositions, so `Destory` ->
+-- `Destroy` costs 1) within a length-scaled threshold.
+--
+-- A suggestion replaces a token in the source, so only names made of letters, digits and underscores
+-- are offered: enum items like `Corroded Metal` exist in the data but would produce code that does
+-- not parse.
 
 local function distance(a: string, b: string, limit: number): number
 	local la, lb = #a, #b
@@ -38,6 +41,13 @@ local function distance(a: string, b: string, limit: number): number
 end
 
 local function suggest(name: string, candidates: { string }): string?
+	local usable = {}
+	for _, candidate in candidates do
+		if candidate:match("^[%w_]+$") then
+			table.insert(usable, candidate)
+		end
+	end
+	candidates = usable
 	local lower = name:lower()
 	for _, candidate in candidates do
 		if candidate:lower() == lower then

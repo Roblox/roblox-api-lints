@@ -346,3 +346,136 @@ test.suite("statics the engine has but the data does not list", function(suite)
 		assert.eq(#messages(unknownDatatypeMember, "local a = Vector3.dot(x, y)", globals), 1)
 	end)
 end)
+
+local restrictedSecurity = require("@rules/restricted_security")
+
+test.suite("lowercase names: the cases a review found", function(suite)
+	suite:case("a member declared only in lowercase still resolves", function(assert)
+		local src = 'local players = game:GetService("Players")\nlocal p = players:playerFromCharacter(c)\np:Destory()'
+		assert.eq(fixes(unknownMember, src), { "Destroy" })
+	end)
+
+	suite:case("GetPropertyChangedSignal: the method name may be lowercase, the property string may not", function(assert)
+		local part = 'local p = Instance.new("Part")\n'
+		assert.eq(fixes(unknownMember, part .. 'p:getPropertyChangedSignal("Colr")'), { "Color" })
+		assert.eq(#messages(unknownMember, part .. 'p:GetPropertyChangedSignal("anchored")'), 1)
+		assert.eq(#messages(unknownMember, part .. 'p:getPropertyChangedSignal("Anchored")'), 0)
+	end)
+
+	suite:case("invalid_class_name sees through a lowercase method but keeps class names strict", function(assert)
+		assert.eq(#messages(invalidClassName, 'local a = game:getService("Part")'), 1)
+		assert.eq(#messages(invalidClassName, 'local a = game:getService("players")'), 1)
+		assert.eq(#messages(invalidClassName, 'local a = workspace:isA("Modle")'), 1)
+		assert.eq(#messages(invalidClassName, 'local a = workspace:isA("Model")'), 0)
+	end)
+
+	suite:case("a member declared on a descendant is found for a non-exact receiver", function(assert)
+		assert.eq(#messages(unknownMember, "local function f(i: Instance) i:isFocused() end"), 0)
+		assert.eq(#messages(unknownMember, "local function f(i: Instance) i:ISFOCUSED() end"), 1)
+	end)
+
+	suite:case("datatype statics are an explicit list, not a rule", function(assert)
+		local unknownDatatypeMember = require("@rules/unknown_datatype_member")
+		assert.eq(#messages(unknownDatatypeMember, "local a = Vector3.fromNormalId(x)\nlocal b = BrickColor.random()"), 0)
+		assert.eq(#messages(unknownDatatypeMember, "local a = CFrame.angles(0, 0, 0)\nlocal b = BrickColor.red()"), 2)
+	end)
+
+	suite:case("deprecated_api sees a deprecated class through a lowercase getService", function(assert)
+		local function classFindings(src: string): number
+			local n = 0
+			for _, m in messages(deprecatedApi, src) do
+				if string.find(m, "Class JointsService", 1, true) then
+					n += 1
+				end
+			end
+			return n
+		end
+		-- `getService` is also listed as a deprecated member, so the lowercase form has a second finding.
+		assert.eq(classFindings('local a = game:getService("JointsService")'), 1)
+		assert.eq(classFindings('local a = game:GetService("JointsService")'), 1)
+	end)
+
+	suite:case("messages and links name the real member, not the alias", function(assert)
+		-- `OldProp` has no lowercase entry in the fixture, so `oldProp` is found only through the rule.
+		local deprecated = messages(deprecatedApi, "local p = Instance.new('Part')\nlocal s = p.oldProp", docsOnly())
+		assert.eq(#deprecated, 1)
+		assert.neq(string.find(deprecated[1], "Instance.OldProp is deprecated", 1, true), nil)
+		assert.eq(string.find(deprecated[1], "oldProp", 1, true), nil)
+
+		local security = messages(restrictedSecurity, 'local s = game:GetService("StudioService"):getUserId()')
+		assert.eq(#security, 1)
+		assert.neq(string.find(security[1], "StudioService.GetUserId requires", 1, true), nil)
+	end)
+
+	suite:case("the alias hint yields to a preferred name so two fixes never share a token", function(assert)
+		local src = "local p = Instance.new('Part')\np:oldName()"
+		local found = violations(deprecatedApi, src, { reportLegacyAliases = true }, config({ dump = DUMP }))
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix.fix, "NewName")
+		assert.neq(string.find(found[1].message, "Instance.OldName is deprecated", 1, true), nil)
+	end)
+end)
+
+test.suite("enum suggestions and v2 items: the cases a review found", function(suite)
+	suite:case("never suggest an item name that is not a valid identifier", function(assert)
+		assert.eq(fixes(unknownEnum, "local m = Enum.Material.Corroded_Metal"), { "CorrodedMetal" })
+	end)
+
+	suite:case("a v2 dump alone is rejected, since it has no classes", function(assert)
+		local ok, err = pcall(api.use, { globals = config({ dump2 = DUMP2 }) })
+		assert.eq(ok, false)
+		assert.neq(string.find(tostring(err), "dump2 only adds enum items", 1, true), nil)
+		api.use({ globals = {} })
+	end)
+
+	suite:case("v2 promotes an item the v1 dump has to deprecated", function(assert)
+		local data = build.build({
+			dump = json.deserialize(fs.readFileToString(DUMP)),
+			dumpV2 = { enums = { { name = "Material", items = { Plastic = 256 }, deprecatedItems = { "Plastic" } } } },
+		})
+		assert.eq(data.enums.Material.Plastic.deprecated, true)
+	end)
+
+	suite:case("v2 deprecated items carry the documentation's message", function(assert)
+		local docs = { classes = {}, enums = { Material = { items = { { name = "Old", deprecation_message = "Old is gone. Use Plastic." } } } } }
+		local data = build.build({
+			dump = json.deserialize(fs.readFileToString(DUMP)),
+			docs = docs,
+			dumpV2 = json.deserialize(fs.readFileToString(DUMP2)),
+		})
+		assert.eq(data.enums.Material.Old.deprecationMessage, "Old is gone.")
+	end)
+end)
+
+test.suite("merging fills every field a source can leave out", function(suite)
+	local function data(cls: any, item: any): any
+		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {} }
+	end
+	local bare = data({ members = { m = { kind = "Property" } } }, {})
+	local rich = data({
+		super = "Base",
+		deprecated = true,
+		deprecationMessage = "Gone.",
+		members = { m = { kind = "Property", preferred = "N", valueClass = "Player", notScriptable = true, readOnly = true } },
+	}, { deprecated = true, deprecationMessage = "Item gone." })
+
+	suite:case("class, member and enum item fields come from a later source", function(assert)
+		local merged = build.merge({ bare, rich })
+		assert.eq(merged.classes.X.super, "Base")
+		assert.eq(merged.classes.X.deprecated, true)
+		assert.eq(merged.classes.X.deprecationMessage, "Gone.")
+		local m = merged.classes.X.members.m
+		assert.eq(m.preferred, "N")
+		assert.eq(m.valueClass, "Player")
+		assert.eq(m.notScriptable, true)
+		assert.eq(m.readOnly, true)
+		assert.eq(merged.enums.E.i.deprecationMessage, "Item gone.")
+	end)
+
+	suite:case("the sources are left as they were", function(assert)
+		build.merge({ bare, rich })
+		assert.eq(bare.classes.X.deprecated, nil)
+		assert.eq(bare.classes.X.members.m.preferred, nil)
+		assert.eq(bare.enums.E.i.deprecationMessage, nil)
+	end)
+end)
