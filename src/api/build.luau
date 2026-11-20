@@ -46,8 +46,11 @@ export type ApiData = {
 	libraries: Map<Map<boolean>>,
 	globals: Map<boolean>,
 	-- Deprecated global and library functions (`wait`, `table.getn`) mapped to the docs' message. Docs only.
-	deprecatedGlobals: Map<string>,
+	deprecatedGlobals: Map<DeprecatedGlobal>,
 }
+
+-- `page` is the reference page a global is documented on (`RobloxGlobals`); library functions have none.
+export type DeprecatedGlobal = { message: string, page: string? }
 
 -- `dumpV2` is the v2 API dump. It lists every enum item, including deprecated ones that the v1 dump
 -- leaves out, so it is only read for enums.
@@ -330,17 +333,20 @@ local LEGACY_STATIC_ALIASES: Map<Map<string>> = {
 }
 
 -- Names in documentation.json are already qualified for library functions (`table.getn`).
-local function noteDeprecation(into: Map<string>, m: any)
+-- Reference pages by documentation.json global group.
+local GLOBAL_PAGES: Map<string> = { ["Luau globals"] = "LuaGlobals", ["Roblox globals"] = "RobloxGlobals" }
+
+local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string?)
 	if type(m.deprecation_message) == "string" and m.deprecation_message ~= "" then
-		into[m.name] = firstSentence(m.deprecation_message) or "Deprecated."
+		into[m.name] = { message = firstSentence(m.deprecation_message) or "Deprecated.", page = page }
 	end
 end
 
-local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>, Map<string>)
+local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>, Map<DeprecatedGlobal>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
 	local globals: Map<boolean> = {}
-	local deprecatedGlobals: Map<string> = {}
+	local deprecatedGlobals: Map<DeprecatedGlobal> = {}
 	if not docs then
 		return datatypes, libraries, globals, deprecatedGlobals
 	end
@@ -387,12 +393,12 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 		libraries[name] = members
 	end
 
-	for _, g in entries(docs.globals) do
+	for groupName, g in entries(docs.globals) do
 		for _, section in { "functions", "properties" } do
 			for _, m in list(g[section]) do
 				globals[m.name] = true
 				if section == "functions" then
-					noteDeprecation(deprecatedGlobals, m)
+					noteDeprecation(deprecatedGlobals, m, GLOBAL_PAGES[groupName])
 				end
 			end
 		end
@@ -548,8 +554,8 @@ local function merge(sources: { ApiData }): ApiData
 		end
 
 		addMissing(merged.globals, source.globals)
-		for name, message in source.deprecatedGlobals do
-			merged.deprecatedGlobals[name] = merged.deprecatedGlobals[name] or message
+		for name, entry in source.deprecatedGlobals do
+			merged.deprecatedGlobals[name] = merged.deprecatedGlobals[name] or entry
 		end
 	end
 

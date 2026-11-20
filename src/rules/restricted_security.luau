@@ -55,6 +55,10 @@ local function lint(
 		if not member or not owner then
 			return true
 		end
+		-- Reported by not_scriptable_member and assign_to_readonly, which say more than the security level does.
+		if member.notScriptable or (assignTargets[node] and member.readOnly) then
+			return true
+		end
 		local shown = canonical or node.index.text
 		local level = if assignTargets[node] then member.writeSecurity or member.security else member.security
 		if level and not allowed[level] then
