@@ -33,6 +33,16 @@ Unresolved expressions are never flagged.
 and property writes are strict: children aren't callable and Instances reject
 writes to unknown keys.
 
+## Use it
+
+Add the package as a Rotriever dev dependency, copy `examples/consumer.config.luau` to your project root as `.config.luau`, run `rotrieve install`, then:
+
+```sh
+lute lint --no-default-lints <paths...>
+```
+
+The package ships the rules and an API snapshot of one Studio release (`api.version`). Code that targets newer APIs needs a newer package version.
+
 ## Data
 
 ```sh

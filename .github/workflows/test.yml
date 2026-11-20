@@ -1,0 +1,28 @@
+name: Test
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up foreman and install tools
+        uses: Roblox/setup-foreman@v3
+        with:
+          token: ${{ github.token }}
+          allow-external-github-orgs: true
+
+      - name: Test
+        run: lute test tests
+
+      - name: Check generated snapshot is current
+        run: |
+          lute run scripts/fetch.luau
+          lute run scripts/generate.luau
+          git diff --exit-code src/api/generated.luau || echo "::warning::src/api/generated.luau is stale; the update-snapshot workflow refreshes it"

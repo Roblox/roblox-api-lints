@@ -1,0 +1,12 @@
+[package]
+name = "RobloxApiLints"
+authors = ["Andrea Fletcher <afletcher@roblox.com>"]
+version = "0.1.0"
+content_root = "src"
+files = [
+    "*",
+    "!*.test.luau"
+]
+
+[config]
+registry_index = true

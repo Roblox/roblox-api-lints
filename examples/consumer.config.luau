@@ -1,8 +1,13 @@
--- Example consumer config. Point `rulepaths` at this repo's src/rules.
+-- Example `.config.luau` for a project that installs the package with Rotriever:
+--
+--   [dev_dependencies]
+--   RobloxApiLints = "0.1.0"
+--
+-- Then run `lute lint <paths>` from the directory containing this file.
 return {
 	lute = {
 		lint = {
-			rulepaths = { "./src/rules" },
+			rulepaths = { "./Packages/_Index/RobloxApiLints/RobloxApiLints/rules" },
 			ruleconfigs = {
 				restricted_security = { options = { context = "game" } },
 				unknown_datatype_member = { options = { allow = {} } },
