@@ -43,7 +43,7 @@ writes to unknown keys.
 
 ## Use it
 
-Clone this repo and point lute at the rules (needs lute 1.0.1 nightly 20260820 or newer):
+Clone this repo and point lute at the rules (needs [lute](https://github.com/luau-lang/lute/releases) 1.0.1 nightly 20260820 or newer):
 
 ```sh
 lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
