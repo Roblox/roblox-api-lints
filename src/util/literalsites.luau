@@ -24,6 +24,8 @@ export type Site = {
 	lit: literal.Literal,
 	owner: string,
 	shown: string,
+	-- An argument written without parentheses (`f"x"`), where only a string or table literal is allowed.
+	parenless: boolean?,
 }
 
 local function valueTypeOf(member: api.Member): string?
@@ -104,7 +106,15 @@ local function visitSites(root: syntax.CstStatBlock, resolver: resolve.Resolver,
 			local token = tokens[position]
 			local lit = if token and token ~= "-" then literal.of(arg) else nil
 			if lit then
-				onSite({ where = "argument", token = token, expr = arg, lit = lit, owner = declared.owner, shown = declared.shown })
+				onSite({
+					where = "argument",
+					token = token,
+					expr = arg,
+					lit = lit,
+					owner = declared.owner,
+					shown = declared.shown,
+					parenless = call.openParens == nil,
+				})
 			end
 		end
 		return true

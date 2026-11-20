@@ -9,6 +9,9 @@
 -- 256`) is left alone, because the dump data here has no item values to map it back to a name. A deprecated
 -- item is not reported, because the replacement would be as deprecated as the string.
 --
+-- A string argument written without parentheses (`humanoid:ChangeState"Jumping"`) gets the item in parentheses
+-- in the fix, because `f Enum.X.Y` is not valid Luau.
+--
 -- Needs a Full API dump: a docs-only config has no type data and reports nothing.
 
 local api = require("@api")
@@ -67,7 +70,7 @@ local function lint(
 		local replacement = `Enum.{enumName}.{itemName}`
 		local fix = nil
 		if not enumShadowed and itemName:match("^[%a_][%w_]*$") and not RESERVED[itemName] then
-			fix = { location = site.expr.location, fix = replacement }
+			fix = { location = site.expr.location, fix = if site.parenless then `({replacement})` else replacement }
 		end
 		local subject = if site.where == "assign" then `{site.owner}.{site.shown}` else `{site.owner}:{site.shown}`
 		table.insert(
