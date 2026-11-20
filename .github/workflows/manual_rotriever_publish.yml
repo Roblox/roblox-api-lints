@@ -3,6 +3,13 @@ name: Rotriever Publish
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: rotriever-publish-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: [self-hosted, generic-linux]
@@ -10,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
+          # composite-publish compares the version against the previous commit.
           fetch-depth: 2
 
       - name: Generate access token
@@ -24,6 +33,9 @@ jobs:
         with:
           token: ${{ steps.setup_token.outputs.token }}
           allow-external-github-orgs: true
+
+      - name: Test
+        run: lute test tests
 
       - name: Composite Publish
         uses: Roblox/rotriever-registry-workflows/composite-publish@v1
