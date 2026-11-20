@@ -48,7 +48,7 @@ jobs:
 
       - name: Publish package
         env:
-          REGISTRY_DOMAIN: ${{ vars.REGISTRY_DOMAIN }}
+          REGISTRY_DOMAIN: ${{ vars.REGISTRY_DOMAIN || secrets.REGISTRY_DOMAIN }}
           REGISTRY_TOKEN: ${{ secrets.ROBLOX_ARTIFACTORY_CI_PUBLISH_BEARER_TOKEN }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
