@@ -15,7 +15,10 @@
         { "Name": "attribute", "Type": { "Category": "Primitive", "Name": "string" } },
         { "Name": "value", "Type": { "Category": "Group", "Name": "Variant" } }
       ] },
-      { "MemberType": "Function", "Name": "WaitForChild", "Tags": ["CustomLuaState"], "Security": "None", "Parameters": [
+      { "MemberType": "Function", "Name": "Fetch", "Tags": ["Yields"], "Security": "None", "Parameters": [] },
+      { "MemberType": "Event", "Name": "Changed", "Tags": [], "Security": "None", "Parameters": [] },
+      { "MemberType": "Function", "Name": "Peek", "Tags": [], "Security": "None", "Parameters": [] },
+      { "MemberType": "Function", "Name": "WaitForChild", "Tags": ["CustomLuaState", "CanYield"], "Security": "None", "Parameters": [
         { "Name": "childName", "Type": { "Category": "Primitive", "Name": "string" } }
       ] }
     ] },

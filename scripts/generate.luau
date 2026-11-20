@@ -130,6 +130,9 @@ for _, name in sortedKeys(data.classes) do
 		if m.argsUnchecked then
 			table.insert(mfields, "argsUnchecked = true")
 		end
+		if m.yields then
+			table.insert(mfields, "yields = true")
+		end
 		if m.typesUnknown then
 			table.insert(mfields, "typesUnknown = true")
 		end
