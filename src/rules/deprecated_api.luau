@@ -44,9 +44,9 @@ local function lint(
 		-- table.getn: a library function the docs deprecate.
 		if node.expression.tag == "global" and node.accessor.text == "." then
 			local library = (node.expression :: syntax.CstExprGlobal).name.text
-			local message = api.deprecatedGlobal(`{library}.{key}`)
-			if message then
-				report(node.indexLocation, `{library}.{key}`, message, api.libraryUrl(library))
+			local entry = api.deprecatedGlobal(`{library}.{key}`)
+			if entry then
+				report(node.indexLocation, `{library}.{key}`, entry.message, api.libraryUrl(library))
 				return true
 			end
 		end
@@ -89,9 +89,9 @@ local function lint(
 	end
 
 	v.visitExprGlobal = function(node: syntax.CstExprGlobal)
-		local message = api.deprecatedGlobal(node.name.text)
-		if message then
-			report(node.location, node.name.text, message, api.globalUrl(node.name.text))
+		local entry = api.deprecatedGlobal(node.name.text)
+		if entry then
+			report(node.location, node.name.text, entry.message, api.globalUrl(node.name.text, entry.page))
 		end
 		return true
 	end

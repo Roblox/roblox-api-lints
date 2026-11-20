@@ -168,7 +168,8 @@ emit("\t},")
 
 emit("\tdeprecatedGlobals = {")
 for _, name in sortedKeys(data.deprecatedGlobals) do
-	emit(`\t\t[{q(name)}] = {q(data.deprecatedGlobals[name])},`)
+	local entry = data.deprecatedGlobals[name]
+	emit(`\t\t[{q(name)}] = \{ message = {q(entry.message)}{if entry.page then `, page = {q(entry.page)}` else ""} },`)
 end
 emit("\t},")
 

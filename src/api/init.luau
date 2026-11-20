@@ -172,10 +172,18 @@ end
 --- the engine looks up as strings, which do not accept it (`GetPropertyChangedSignal("anchored")`).
 function api.findMember(className: string, memberName: string, exactName: boolean?): (Member?, string?, string?)
 	local member, owner = findDeclared(className, memberName)
+	local canonical = api.canonicalName(memberName)
 	if member then
+		-- The dump lists some lowercase names (`size`, `shape`) as NotScriptable serialization entries next to
+		-- the real property. A script reaches the real one through the lowercase-first rule.
+		if member.notScriptable and not exactName and canonical ~= memberName then
+			local twin, twinOwner = findDeclared(className, canonical)
+			if twin and not twin.notScriptable then
+				return twin, twinOwner, canonical
+			end
+		end
 		return member, owner, nil
 	end
-	local canonical = api.canonicalName(memberName)
 	if not exactName and canonical ~= memberName then
 		member, owner = findDeclared(className, canonical)
 		if member then
@@ -256,8 +264,8 @@ function api.legacyStaticAlias(typeName: string, name: string): string?
 	return if datatype and datatype.static[canonical :: string] then canonical else nil
 end
 
---- The docs' deprecation message for a global (`wait`) or library function (`table.getn`), or nil.
-function api.deprecatedGlobal(name: string): string?
+--- The docs' deprecation for a global (`wait`) or library function (`table.getn`), or nil.
+function api.deprecatedGlobal(name: string): build.DeprecatedGlobal?
 	return current.deprecatedGlobals[name]
 end
 
@@ -299,8 +307,8 @@ function api.datatypeUrl(name: string): string
 	return `{DOCS}/datatypes/{name}`
 end
 
-function api.globalUrl(name: string): string
-	return `{DOCS}/globals/LuaGlobals#{name}`
+function api.globalUrl(name: string, page: string?): string
+	return `{DOCS}/globals/{page or "RobloxGlobals"}#{name}`
 end
 
 function api.libraryUrl(name: string): string

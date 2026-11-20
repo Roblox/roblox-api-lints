@@ -618,3 +618,94 @@ test.suite("receiver resolution", function(suite)
 		assert.eq(#violations(preferCanonicalCase, "local function f(p: Part)\n\tlocal a = p.anchored\nend"), 1)
 	end)
 end)
+
+test.suite("lowercase names are read-only aliases", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("an assignment through a lowercase name is an error with a capitalizing fix", function(assert)
+		local found = violations(preferCanonicalCase, part .. "p.anchored = true")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.eq(found[1].suggestedfix.fix, "Anchored")
+	end)
+
+	suite:case("a compound assignment is an error too, and a read is still info", function(assert)
+		assert.eq(violations(preferCanonicalCase, part .. "p.transparency += 0.1")[1].severity, "error")
+		assert.eq(violations(preferCanonicalCase, part .. "local a = p.transparency")[1].severity, "info")
+	end)
+
+	suite:case("a lowercase write to a read-only property is left to assign_to_readonly", function(assert)
+		local src = part .. 'p.className = "x"'
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+		assert.eq(#violations(assignToReadonly, src), 1)
+	end)
+
+	suite:case("a dump-listed lowercase property is a real property and can be assigned", function(assert)
+		assert.eq(#violations(preferCanonicalCase, part .. "p.archivable = false"), 0)
+	end)
+end)
+
+test.suite("NotScriptable lowercase serialization entries", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("reading `size` is not reported as unscriptable; it is the lowercase alias of Size", function(assert)
+		assert.eq(#violations(notScriptableMember, part .. "local s = p.size"), 0)
+		local found = violations(preferCanonicalCase, part .. "local s = p.size")
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix.fix, "Size")
+	end)
+
+	suite:case("writing `size` is an error that suggests Size", function(assert)
+		local found = violations(preferCanonicalCase, part .. "p.size += Vector3.new(1, 1, 1)")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.eq(violations(notScriptableMember, part .. "p.size = Vector3.one")[1], nil)
+	end)
+
+	suite:case("a member that is NotScriptable under its only name is still reported", function(assert)
+		local src = 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState'
+		assert.eq(#violations(notScriptableMember, src), 1)
+	end)
+end)
+
+test.suite("one report per token", function(suite)
+	suite:case("not_scriptable_member and assign_to_readonly do not both report", function(assert)
+		-- PortalInvalidReason is NotScriptable and ReadOnly.
+		local src = "local function f(a: AdPortal)\n\ta.PortalInvalidReason = 1\nend"
+		assert.eq(#violations(notScriptableMember, src), 1)
+		assert.eq(#violations(assignToReadonly, src), 0)
+	end)
+
+	suite:case("restricted_security leaves unscriptable and read-only writes to the other rules", function(assert)
+		local restrictedSecurity = require("@rules/restricted_security")
+		local src = "local function f(a: AdPortal)\n\ta.PortalInvalidReason = 1\n\ta.PortalVersion = 2\nend"
+		assert.eq(#violations(restrictedSecurity, src), 0)
+		assert.eq(#violations(assignToReadonly, src), 1)
+	end)
+end)
+
+test.suite("deprecated globals from configured docs", function(suite)
+	suite:case("are read from a docs-only config, with the page they are documented on", function(assert)
+		local found = violations(deprecatedApi, "wait(1)", nil, docsOnly())
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, "task.wait()", 1, true), nil)
+		assert.eq(found[1].target, "https://create.roblox.com/docs/reference/engine/globals/RobloxGlobals#wait")
+	end)
+
+	suite:case("include library functions under their qualified name", function(assert)
+		local found = violations(deprecatedApi, "local n = table.getn(t)", nil, docsOnly())
+		assert.eq(#found, 1)
+		assert.eq(found[1].target, "https://create.roblox.com/docs/reference/engine/libraries/table")
+		assert.eq(#violations(deprecatedApi, "local n = table.insert(t, 1)", nil, docsOnly()), 0)
+	end)
+
+	suite:case("survive merging with a dump", function(assert)
+		local merged = { robloxApiLints = { docs = FIXTURE, dump = DUMP } }
+		assert.eq(#violations(deprecatedApi, "wait(1)\nlocal n = table.getn(t)", nil, merged), 2)
+	end)
+
+	suite:case("link a Luau global to the Luau page", function(assert)
+		local found = violations(deprecatedApi, "getfenv(1)")
+		assert.eq(found[1].target, "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#getfenv")
+	end)
+end)
