@@ -28,20 +28,17 @@ jobs:
           app_id: ${{ secrets.TOKENS_APP_LUA_ECOSYSTEM_DEPENDENCIES_ID }}
           private_key: ${{ secrets.TOKENS_APP_LUA_ECOSYSTEM_DEPENDENCIES_KEY }}
 
-      # composite-publish runs `rotrieve`. It is not in the repo's foreman.toml, because Roblox/rotriever is an
-      # internal repo and the test workflow's token cannot download it, so this job adds it to a copy.
-      - name: Write the tool manifest for publishing
-        run: |
-          mkdir -p .rotriever-tools
-          cp foreman.toml .rotriever-tools/foreman.toml
-          printf '\nrotrieve = { source = "Roblox/rotriever", version = "=0.5.32" }\n' >> .rotriever-tools/foreman.toml
+      # composite-publish runs `rotrieve` from the repo root, and Foreman picks tools from the foreman.toml there.
+      # The repo's own foreman.toml leaves rotrieve out, because Roblox/rotriever is an internal repo that the
+      # test workflow's token cannot download, so this job adds it for this run only.
+      - name: Add rotrieve to the tool manifest
+        run: printf '\nrotrieve = { source = "Roblox/rotriever", version = "=0.5.32" }\n' >> foreman.toml
 
       - name: Get foreman and run foreman install
         uses: Roblox/setup-foreman@v3
         with:
           token: ${{ steps.setup_token.outputs.token }}
           allow-external-github-orgs: true
-          working-directory: .rotriever-tools
 
       - name: Test
         run: lute test tests
