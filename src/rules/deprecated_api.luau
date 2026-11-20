@@ -16,8 +16,9 @@ local name = "deprecated_api"
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
-	_context: lintTypes.RuleContext
+	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
+	api.use(context)
 	local violations = {}
 	local resolver = resolve.create(root)
 

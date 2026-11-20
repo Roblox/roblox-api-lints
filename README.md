@@ -45,6 +45,23 @@ lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 
 The package ships the rules and an API snapshot of one Studio release (`api.version`). Code that targets newer APIs needs a newer package version.
 
+## Your own API data
+
+By default the rules check against the release snapshot bundled with the package. To check against a build's own data, for example the `documentation.json` a pull request builds, set `globals.robloxApiLints` in your `.config.luau` (see `examples/own-api-data.config.luau`):
+
+| key | meaning |
+|---|---|
+| `docs` | path to a `documentation.json` |
+| `dump` | path to a Full API dump (v1 format) |
+| `bundled` | `true` to also accept everything in the bundled snapshot |
+
+Every listed source is merged, and a rule reports only what none of them know. The two main kinds of data fail in opposite ways, which is why merging them works well:
+
+- A `documentation.json` from a newer build knows APIs the release does not, but not APIs that exist and are left out of the docs.
+- A release dump knows those undocumented APIs, but not ones added since.
+
+Classes known only from documentation do not say whether they are services or creatable, so `Instance.new` and `GetService` kind checks skip them. At least one of the three keys is required, and a file that cannot be read is an error that names it.
+
 ## Data
 
 ```sh

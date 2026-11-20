@@ -1,37 +1,34 @@
 --!strict
--- Query layer over the generated engine API snapshot.
+-- Query layer over the engine API data.
+--
+-- Rules call `api.use(context)` first. With no `robloxApiLints` entry in the lint config's
+-- globals they query the bundled release snapshot; with one they build their data from the
+-- given files, so a project can lint against its own build:
+--
+--   globals = { robloxApiLints = { docs = "build/hotrod/documentation.json", dump = "Full-API-Dump.json" } }
+--
+-- At least one of `docs` and `dump` is required; paths are relative to the working directory.
 
+local build = require("@self/build")
+local fs = require("@std/fs")
 local generated = require("@self/generated") :: any
+local json = require("@std/json")
 
-export type Member = {
-	kind: "Property" | "Function" | "Event" | "Callback",
-	security: string?,
-	writeSecurity: string?,
-	notScriptable: boolean?,
-	readOnly: boolean?,
-	deprecated: boolean?,
-	deprecationMessage: string?,
-	preferred: string?,
-	valueClass: string?,
-}
+export type Member = build.Member
+export type Class = build.Class
+export type EnumItem = build.EnumItem
+export type Datatype = build.Datatype
+export type ApiData = build.ApiData
 
-export type Class = {
-	super: string?,
-	service: boolean?,
-	notCreatable: boolean?,
-	deprecated: boolean?,
-	deprecationMessage: string?,
-	members: { [string]: Member },
-}
+local bundled: ApiData = generated
+local loaded: { [string]: ApiData } = {}
 
-export type EnumItem = { deprecated: boolean?, deprecationMessage: string? }
-
-export type Datatype = { static: { [string]: true }, instance: { [string]: true } }
-
-local classes: { [string]: Class } = generated.classes
-local enums: { [string]: { [string]: EnumItem } } = generated.enums
-local datatypes: { [string]: Datatype } = generated.datatypes
-local libraries: { [string]: { [string]: true } } = generated.libraries
+local current: ApiData = bundled
+local classes = current.classes
+local enums = current.enums
+local datatypes = current.datatypes
+local libraries = current.libraries
+local descendantsCache: { [string]: { string } } = {}
 
 -- Methods every Enum object has, and properties/methods every EnumItem has.
 local ENUM_METHODS = table.freeze({ GetEnumItems = true, FromName = true, FromValue = true })
@@ -39,9 +36,73 @@ local ENUM_ITEM_MEMBERS = table.freeze({ Name = true, Value = true, EnumType = t
 
 local api = {}
 
-api.version = generated.version :: string
 api.ENUM_METHODS = ENUM_METHODS
 api.ENUM_ITEM_MEMBERS = ENUM_ITEM_MEMBERS
+
+local function switchTo(data: ApiData)
+	if data == current then
+		return
+	end
+	current = data
+	classes = data.classes
+	enums = data.enums
+	datatypes = data.datatypes
+	libraries = data.libraries
+	descendantsCache = {}
+end
+
+local function readJson(path: string): any
+	local ok, text = pcall(fs.readFileToString, path)
+	if not ok then
+		error(`roblox-api-lints: cannot read '{path}': {text}`)
+	end
+	return json.deserialize(text)
+end
+
+--- Chooses the data later queries use, from the rule's lint context. Everything any
+--- configured source knows is accepted; a rule reports only what none of them know.
+function api.use(context: { globals: { [string]: unknown } })
+	local config = context.globals.robloxApiLints :: any
+	if type(config) ~= "table" then
+		switchTo(bundled)
+		return
+	end
+
+	local docsPath, dumpPath, withBundled = config.docs, config.dump, config.bundled == true
+	local key = `{dumpPath}|{docsPath}|{withBundled}`
+	local data = loaded[key]
+	if not data then
+		local docs = if docsPath then readJson(docsPath) else nil
+		local sources: { ApiData } = {}
+		if dumpPath then
+			table.insert(sources, build.build({ dump = readJson(dumpPath), docs = docs, version = dumpPath }))
+		end
+		if docs then
+			table.insert(sources, build.build({ docs = docs, version = docsPath }))
+		end
+		if withBundled then
+			table.insert(sources, bundled)
+		end
+		if #sources == 0 then
+			error("roblox-api-lints: robloxApiLints needs at least one of docs, dump or bundled = true")
+		end
+		data = build.merge(sources)
+		loaded[key] = data
+	end
+	switchTo(data)
+end
+
+--- Where the current data came from: a build number for the bundled snapshot, file paths otherwise.
+function api.version(): string
+	return current.version
+end
+
+--- Whether the data says if `className` is a service and whether it can be created. Classes
+--- known only from documentation do not, so rules must not report on either for them.
+function api.kindsKnown(className: string): boolean
+	local cls = classes[className]
+	return cls ~= nil and not cls.kindUnknown
+end
 
 function api.class(name: string): Class?
 	return classes[name]
@@ -52,22 +113,22 @@ function api.enum(name: string): { [string]: EnumItem }?
 end
 
 function api.datatype(name: string): Datatype?
-	return datatypes[name]
+	return datatypes[name] :: any
 end
 
 function api.library(name: string): { [string]: true }?
-	return libraries[name]
+	return libraries[name] :: any
 end
 
 --- Whether `name` is `ancestor` or inherits from it.
 function api.isA(name: string, ancestor: string): boolean
-	local current: string? = name
-	while current do
-		if current == ancestor then
+	local cursor: string? = name
+	while cursor do
+		if cursor == ancestor then
 			return true
 		end
-		local cls = classes[current]
-		current = cls and cls.super
+		local cls = classes[cursor]
+		cursor = cls and cls.super
 	end
 	return false
 end
@@ -75,22 +136,20 @@ end
 --- Finds `memberName` on `className` or any of its superclasses.
 --- Returns the member and the class that declares it.
 function api.findMember(className: string, memberName: string): (Member?, string?)
-	local current: string? = className
-	while current do
-		local cls = classes[current]
+	local cursor: string? = className
+	while cursor do
+		local cls = classes[cursor]
 		if not cls then
 			return nil, nil
 		end
 		local member = cls.members[memberName]
 		if member then
-			return member, current
+			return member, cursor
 		end
-		current = cls.super
+		cursor = cls.super
 	end
 	return nil, nil
 end
-
-local descendantsCache: { [string]: { string } } = {}
 
 --- All classes that inherit from `className` (excluding itself).
 function api.descendants(className: string): { string }
@@ -136,9 +195,9 @@ end
 function api.memberNames(className: string): { string }
 	local seen: { [string]: true } = {}
 	local names = {}
-	local current: string? = className
-	while current do
-		local cls = classes[current]
+	local cursor: string? = className
+	while cursor do
+		local cls = classes[cursor]
 		if not cls then
 			break
 		end
@@ -148,7 +207,7 @@ function api.memberNames(className: string): { string }
 				table.insert(names, name)
 			end
 		end
-		current = cls.super
+		cursor = cls.super
 	end
 	return names
 end

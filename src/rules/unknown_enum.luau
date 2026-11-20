@@ -18,8 +18,9 @@ end
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
-	_context: lintTypes.RuleContext
+	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
+	api.use(context)
 	local violations = {}
 
 	local function report(node: syntax.CstExprIndexName, message: string, target: string, candidates: { string })

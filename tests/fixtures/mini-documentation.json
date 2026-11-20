@@ -1,0 +1,66 @@
+{
+  "classes": {
+    "Instance": {
+      "name": "Instance", "inherits": [], "deprecation_message": "",
+      "properties": [
+        { "name": "Name", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
+        { "name": "Parent", "type": "Instance", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
+        { "name": "OldProp", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "This property is deprecated. Use Name instead." }
+      ],
+      "methods": [
+        { "name": "Destroy", "security": "None", "returns": [], "deprecation_message": "" },
+        { "name": "FixtureOnlyMethod", "security": "None", "returns": [], "deprecation_message": "" },
+        { "name": "PluginOnlyMethod", "security": "PluginSecurity", "returns": [], "deprecation_message": "" }
+      ],
+      "events": [ { "name": "Changed", "security": "None", "deprecation_message": "" } ],
+      "callbacks": []
+    },
+    "BasePart": {
+      "name": "BasePart", "inherits": ["Instance"], "deprecation_message": "",
+      "properties": [ { "name": "Anchored", "type": "boolean", "security": { "read": "None", "write": "None" }, "deprecation_message": "" } ],
+      "methods": [ { "name": "ApplyImpulse", "security": "None", "returns": [], "deprecation_message": "" } ],
+      "events": [], "callbacks": []
+    },
+    "Part": { "name": "Part", "inherits": ["BasePart"], "deprecation_message": "", "properties": [], "methods": [], "events": [], "callbacks": [] },
+    "Message": { "name": "Message", "inherits": ["Instance"], "deprecation_message": "Messages are deprecated. Use TextLabel instead.", "properties": [], "methods": [], "events": [], "callbacks": [] },
+    "Workspace": {
+      "name": "Workspace", "inherits": ["Instance"], "deprecation_message": "",
+      "properties": [ { "name": "Gravity", "type": "number", "security": { "read": "None", "write": "None" }, "deprecation_message": "" } ],
+      "methods": [], "events": [], "callbacks": []
+    },
+    "ServiceProvider": {
+      "name": "ServiceProvider", "inherits": ["Instance"], "deprecation_message": "",
+      "properties": [],
+      "methods": [ { "name": "GetService", "security": "None", "returns": [ { "type": "Instance" } ], "deprecation_message": "" } ],
+      "events": [], "callbacks": []
+    },
+    "DataModel": { "name": "DataModel", "inherits": ["ServiceProvider"], "deprecation_message": "", "properties": [], "methods": [], "events": [], "callbacks": [] },
+    "Players": { "name": "Players", "inherits": ["Instance"], "deprecation_message": "", "properties": [], "methods": [], "events": [], "callbacks": [] }
+  },
+  "enums": {
+    "Material": {
+      "name": "Material",
+      "items": [
+        { "name": "Plastic", "value": 256, "deprecation_message": "" },
+        { "name": "Neon", "value": 288, "deprecation_message": "" },
+        { "name": "Old", "value": 1, "deprecation_message": "This item is deprecated." }
+      ]
+    },
+    "FixtureOnlyEnum": { "name": "FixtureOnlyEnum", "items": [ { "name": "A", "value": 0, "deprecation_message": "" } ] }
+  },
+  "datatypes": {
+    "Vector3": {
+      "constructors": [ { "name": "Vector3.new" } ],
+      "constants": [ { "name": "Vector3.zero" } ],
+      "properties": [ { "name": "Vector3.zero" }, { "name": "Vector3.X" } ],
+      "methods": [ { "name": "Vector3:Dot" } ],
+      "functions": []
+    }
+  },
+  "libraries": {
+    "task": { "functions": [ { "name": "task.wait" }, { "name": "task.spawn" } ], "properties": [] }
+  },
+  "globals": {
+    "Roblox globals": { "functions": [ { "name": "print" } ], "properties": [ { "name": "game" }, { "name": "workspace" } ] }
+  }
+}

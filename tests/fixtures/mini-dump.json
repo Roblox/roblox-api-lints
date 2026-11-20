@@ -1,0 +1,17 @@
+{
+  "Classes": [
+    { "Name": "Instance", "Superclass": "<<<ROOT>>>", "Tags": [], "Members": [
+      { "MemberType": "Function", "Name": "Destroy", "Tags": [], "Security": "None" }
+    ] },
+    { "Name": "BasePart", "Superclass": "Instance", "Tags": ["NotCreatable"], "Members": [
+      { "MemberType": "Function", "Name": "DumpOnlyMethod", "Tags": [], "Security": "None" }
+    ] },
+    { "Name": "Part", "Superclass": "BasePart", "Tags": [], "Members": [] },
+    { "Name": "Players", "Superclass": "Instance", "Tags": ["Service"], "Members": [] },
+    { "Name": "ServiceProvider", "Superclass": "Instance", "Tags": [], "Members": [
+      { "MemberType": "Function", "Name": "GetService", "Tags": [], "Security": "None" }
+    ] },
+    { "Name": "DataModel", "Superclass": "ServiceProvider", "Tags": [], "Members": [] }
+  ],
+  "Enums": [ { "Name": "Material", "Items": [ { "Name": "Plastic", "Value": 256 } ] } ]
+}

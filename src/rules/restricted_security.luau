@@ -25,6 +25,7 @@ local function lint(
 	sourcepath: path.Path?,
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
+	api.use(context)
 	local violations = {}
 	local resolver = resolve.create(root)
 	local contextName = (context.options.context :: string?) or "game"

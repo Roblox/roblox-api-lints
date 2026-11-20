@@ -20,6 +20,7 @@ local function lint(
 	sourcepath: path.Path?,
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
+	api.use(context)
 	local violations = {}
 	local allow: { [string]: true } = {}
 	for _, entry in (context.options.allow :: { string }?) or {} do
