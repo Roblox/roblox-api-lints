@@ -1,0 +1,3 @@
+# Written by scripts/generate.luau from the Full API dump and documentation.json. GitHub collapses the diff,
+# and BuilderAI and other review tools skip it, so review scripts/generate.luau and src/api/build.luau instead.
+src/api/generated.luau linguist-generated=true
