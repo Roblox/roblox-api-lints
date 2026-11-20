@@ -1,0 +1,99 @@
+--!strict
+-- Flags deprecated classes, members and enum items, with the reference docs'
+-- deprecation message. Members whose dump entry names a PreferredDescriptorName
+-- (e.g. `archivable` -> `Archivable`) get an autofix.
+
+local api = require("@api")
+local lintTypes = require("@std/commands/lint/types")
+local path = require("@std/path")
+local resolve = require("@util/resolve")
+local syntax = require("@std/syntax")
+local violation = require("@util/violation")
+local visitor = require("@std/syntax/visitor")
+
+local name = "deprecated_api"
+
+local function lint(
+	root: syntax.CstStatBlock,
+	sourcepath: path.Path?,
+	_context: lintTypes.RuleContext
+): { lintTypes.LintViolation }
+	local violations = {}
+	local resolver = resolve.create(root)
+
+	local function report(location: syntax.Span, what: string, message: string?, target: string, fix: { location: syntax.Span, fix: string }?)
+		local v = violation(
+			name,
+			sourcepath,
+			location,
+			`{what} is deprecated.{if message then " " .. message else ""}{if fix then ` Use '{fix.fix}' instead.` else ""}`,
+			"warning",
+			target,
+			fix
+		)
+		v.tags = { "deprecated" }
+		table.insert(violations, v)
+	end
+
+	local v = visitor.create()
+	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
+		local key = node.index.text
+
+		-- Enum.X.Y
+		if node.expression.tag == "indexname" and node.accessor.text == "." then
+			local parent = node.expression :: syntax.CstExprIndexName
+			if parent.expression.tag == "global" and (parent.expression :: syntax.CstExprGlobal).name.text == "Enum" then
+				local items = api.enum(parent.index.text)
+				local item = items and items[key]
+				if item and item.deprecated then
+					report(node.indexLocation, `Enum.{parent.index.text}.{key}`, item.deprecationMessage, api.enumUrl(parent.index.text))
+				end
+				return true
+			end
+		end
+
+		local receiver = resolver.classOf(node.expression)
+		if not receiver then
+			return true
+		end
+		-- Only the declared hierarchy: a deprecated member on some subclass says
+		-- nothing about a non-exact receiver.
+		local member, owner = api.findMember(receiver.className, key)
+		if member and member.deprecated and owner then
+			report(
+				node.indexLocation,
+				`{owner}.{key}`,
+				member.deprecationMessage,
+				api.classUrl(owner, key),
+				if member.preferred and member.preferred ~= key
+					then { location = node.index.location, fix = member.preferred }
+					else nil
+			)
+		end
+		return true
+	end
+
+	v.visitExprCall = function(call: syntax.CstExprCall)
+		if call.func.tag ~= "indexname" then
+			return true
+		end
+		local method = (call.func :: syntax.CstExprIndexName).index.text
+		if method ~= "new" and method ~= "GetService" then
+			return true
+		end
+		local resolved = resolver.classOf(call)
+		local cls = resolved and resolved.exact and api.class(resolved.className)
+		if resolved and cls and cls.deprecated then
+			for _, arg in call.arguments do
+				report(arg.location, `Class {resolved.className}`, cls.deprecationMessage, api.classUrl(resolved.className))
+				break
+			end
+		end
+		return true
+	end
+	visitor.visit(root, v)
+
+	return violations
+end
+
+return table.freeze({ name = name, lint = lint })

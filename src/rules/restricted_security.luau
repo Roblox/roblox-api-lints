@@ -1,0 +1,78 @@
+--!strict
+-- Flags members the script's security context can't access.
+--
+-- options.context: "game" (default) | "plugin" | "commandbar"
+-- options.allowed: explicit list of security levels, overrides `context`.
+
+local api = require("@api")
+local lintTypes = require("@std/commands/lint/types")
+local path = require("@std/path")
+local resolve = require("@util/resolve")
+local syntax = require("@std/syntax")
+local violation = require("@util/violation")
+local visitor = require("@std/syntax/visitor")
+
+local name = "restricted_security"
+
+local CONTEXTS: { [string]: { string } } = {
+	game = { "None" },
+	plugin = { "None", "PluginSecurity" },
+	commandbar = { "None", "PluginSecurity", "LocalUserSecurity" },
+}
+
+local function lint(
+	root: syntax.CstStatBlock,
+	sourcepath: path.Path?,
+	context: lintTypes.RuleContext
+): { lintTypes.LintViolation }
+	local violations = {}
+	local resolver = resolve.create(root)
+	local contextName = (context.options.context :: string?) or "game"
+	local allowedList = (context.options.allowed :: { string }?) or CONTEXTS[contextName] or CONTEXTS.game
+	local allowed: { [string]: true } = {}
+	for _, level in allowedList do
+		allowed[level] = true
+	end
+	local assignTargets: { [syntax.CstExpr]: true } = {}
+
+	local collector = visitor.create()
+	collector.visitStatAssign = function(node: syntax.CstStatAssign)
+		for _, var in node.variables do
+			assignTargets[var] = true
+		end
+		return true
+	end
+	visitor.visit(root, collector)
+
+	local v = visitor.create()
+	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
+		local receiver = resolver.classOf(node.expression)
+		if not receiver then
+			return true
+		end
+		local member, owner = api.findMember(receiver.className, node.index.text)
+		if not member or not owner then
+			return true
+		end
+		local level = if assignTargets[node] then member.writeSecurity or member.security else member.security
+		if level and not allowed[level] then
+			table.insert(
+				violations,
+				violation(
+					name,
+					sourcepath,
+					node.indexLocation,
+					`{owner}.{node.index.text} requires {level}, which {contextName} scripts don't have.`,
+					"error",
+					api.classUrl(owner, node.index.text)
+				)
+			)
+		end
+		return true
+	end
+	visitor.visit(root, v)
+
+	return violations
+end
+
+return table.freeze({ name = name, lint = lint })

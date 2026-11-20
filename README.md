@@ -1,0 +1,65 @@
+# engine-api-lints
+
+`lute lint` rules that check Luau code against the Roblox engine API surface:
+does this class / member / enum item / datatype constructor actually exist in
+the live engine build. The API snapshot is regenerated per engine release.
+
+## Rules
+
+| Rule | Severity | Catches |
+|---|---|---|
+| `unknown_enum` | error | `Enum.Matrial`, `Enum.Material.Plastik`, `Enum.Material:GetItems()` |
+| `invalid_class_name` | error | `Instance.new("Prat")`, `Instance.new("BasePart")` (not creatable), `game:GetService("Part")`, `inst:IsA("Modle")` |
+| `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
+| `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
+| `deprecated_api` | warning | deprecated classes / members / enum items, with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
+| `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
+
+Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
+and a `target` link to the API's creator-docs page.
+
+## How receivers are resolved
+
+Lint rules see syntax only — no typechecker. `src/util/resolve.luau` infers an
+expression's class from `game` / `workspace` / `script` / `plugin`,
+`game:GetService("X")`, `Instance.new("X")`, `FindFirstChildOfClass("X")`,
+type annotations (`p: BasePart`), never-reassigned locals, and property value /
+method return types from the dump. Each result is *exact* or a *lower bound*;
+on a lower bound a member is accepted if any subclass declares it.
+Unresolved expressions are never flagged.
+
+`inst.Foo` reads can't be strictly checked because `Foo` may be a child
+(`workspace.Baseplate`), so only near-miss typos are reported there. `:` calls
+and property writes are strict: children aren't callable and Instances reject
+writes to unknown keys.
+
+## Data
+
+```sh
+lute run scripts/fetch.luau          # live dump + Documentation.zip → data/download/
+lute run scripts/generate.luau       # data/download/* → src/api/generated.luau
+```
+
+* **Full API dump** — classes, members, tags (Service, NotCreatable,
+  Deprecated, ...), security, enums. Public per build at
+  `https://setup.rbxcdn.com/<clientVersionUpload>-Full-API-Dump.json`;
+  `clientVersionUpload` comes from
+  `https://clientsettings.roblox.com/v2/client-version/WindowsStudio64`.
+  (`setup.rbxcdn.com/versionQTStudio` is frozen at a 2023 build — don't use it.)
+* **documentation.json** (optional) — public per build inside
+  `https://setup.rbxcdn.com/<clientVersionUpload>-Documentation.zip`, the same
+  artifact the creator docs build consumes. The only machine-readable source
+  for datatypes, libraries and globals, plus deprecation messages. Its `tags`
+  are always empty, so it can't replace the dump. Without it,
+  `unknown_datatype_member` checks nothing.
+
+`src/api/generated.luau` is committed so consumers need no network access; a
+per-release job should regenerate it and open a PR (the diff doubles as an API
+changelog).
+
+## Develop
+
+```sh
+lute test tests
+lute lint --no-default-lints -r src/rules <paths...>
+```
