@@ -108,7 +108,9 @@ lute run scripts/generate.luau       # data/download/* → src/api/generated.lua
 
 `src/api/generated.luau` is committed so consumers need no network access; a
 per-release job should regenerate it and open a PR (the diff doubles as an API
-changelog).
+changelog; it is marked `linguist-generated`, so GitHub collapses it and review bots skip it. Expand
+it and read it on those PRs: removals, new deprecations and a run without the v2 dump, which drops
+enum items, show up only there).
 
 ## Develop
 
