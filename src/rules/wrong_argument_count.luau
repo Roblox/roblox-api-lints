@@ -9,8 +9,12 @@
 -- Extra arguments are off by default: the engine ignores them, and the dump can lag behind it (a plugin
 -- passes a default to `GetFastFlag` that the dump does not list).
 --
--- Only `:` calls on a receiver that resolves to an engine class are checked, and a call whose last
--- argument is a call or `...` is skipped, because it may supply any number of values.
+-- Only `:` calls on a receiver that resolves to an engine class are checked. A trailing call or `...`
+-- may supply any number of values, so it only exempts the too-few check.
+--
+-- A receiver known only as a lower bound (`i: Instance`) may be any subclass, and a subclass can declare
+-- the method with a different signature. The call is reported only when every declaration rejects it,
+-- and not at all if one of them is not checked (CustomLuaState).
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -22,8 +26,39 @@ local visitor = require("@std/syntax/visitor")
 
 local name = "wrong_argument_count"
 
+type Signature = { member: api.Member, owner: string, shown: string }
+
 local function plural(count: number): string
 	return if count == 1 then "1 argument" else `{count} arguments`
+end
+
+-- Every declaration the call could reach, or nil if any of them cannot be checked.
+local function signaturesOf(receiver: resolve.Resolved, key: string): { Signature }?
+	local found: { Signature } = {}
+	local member, owner, canonical = api.findMember(receiver.className, key)
+	if member and owner then
+		table.insert(found, { member = member, owner = owner, shown = canonical or key })
+	end
+	if not receiver.exact then
+		local alias = api.canonicalName(key)
+		for _, descendant in api.descendants(receiver.className) do
+			local members = (api.class(descendant) :: api.Class).members
+			local declared = members[key] or members[alias]
+			if declared then
+				table.insert(found, { member = declared, owner = descendant, shown = if members[key] then key else alias })
+			end
+		end
+	end
+	if #found == 0 then
+		return nil
+	end
+	for _, signature in found do
+		local m = signature.member
+		if m.kind ~= "Function" or m.argsUnchecked or not m.minArgs then
+			return nil
+		end
+	end
+	return found
 end
 
 local function lint(
@@ -35,6 +70,7 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 	local reportExtra = context.options.reportExtra == true
+	local cache: { [string]: { Signature } | false } = {}
 
 	local v = visitor.create()
 	v.visitExprCall = function(call: syntax.CstExprCall)
@@ -49,8 +85,13 @@ local function lint(
 		if not receiver then
 			return true
 		end
-		local member, owner, canonical = api.findMember(receiver.className, func.index.text)
-		if not member or not owner or member.kind ~= "Function" or not member.minArgs then
+		local cacheKey = `{receiver.className}|{receiver.exact}|{func.index.text}`
+		local signatures = cache[cacheKey]
+		if signatures == nil then
+			signatures = signaturesOf(receiver, func.index.text) or false
+			cache[cacheKey] = signatures
+		end
+		if not signatures then
 			return true
 		end
 
@@ -60,25 +101,39 @@ local function lint(
 			count += 1
 			last = arg
 		end
-		if last and (last.tag == "call" or last.tag == "vararg") then
-			return true
+		local trailing = last ~= nil and (last.tag == "call" or last.tag == "vararg")
+		local fixed = if trailing then count - 1 else count
+
+		-- "few" or "many" if every declaration rejects the call the same way; nil otherwise.
+		local verdict: string? = nil
+		for i, signature in signatures do
+			local m = signature.member
+			local this: string? = nil
+			if not trailing and count < (m.minArgs :: number) then
+				this = "few"
+			elseif reportExtra and m.maxArgs and fixed > m.maxArgs then
+				this = "many"
+			end
+			if this == nil or (i > 1 and this ~= verdict) then
+				return true
+			end
+			verdict = this
 		end
 
-		local shown = canonical or func.index.text
-		local problem: string? = nil
-		local severity: lintTypes.severity = "error"
-		if count < member.minArgs then
-			problem = `{owner}:{shown} needs at least {plural(member.minArgs)}, but is called with {count}.`
-		elseif reportExtra and member.maxArgs and count > member.maxArgs then
-			problem = `{owner}:{shown} takes {plural(member.maxArgs)}, but is called with {count}; the extra are ignored.`
+		local first = signatures[1]
+		local m = first.member
+		local problem, severity
+		if verdict == "few" then
+			problem = `{first.owner}:{first.shown} needs at least {plural(m.minArgs :: number)}, but is called with {count}.`
+			severity = "error"
+		else
+			problem = `{first.owner}:{first.shown} takes {plural(m.maxArgs :: number)}, but is called with {count}; the extra are ignored.`
 			severity = "warning"
 		end
-		if problem then
-			table.insert(
-				violations,
-				violation(name, sourcepath, func.indexLocation, problem, severity, api.classUrl(owner, shown))
-			)
-		end
+		table.insert(
+			violations,
+			violation(name, sourcepath, func.indexLocation, problem, severity :: lintTypes.severity, api.classUrl(first.owner, first.shown))
+		)
 		return true
 	end
 	visitor.visit(root, v)
