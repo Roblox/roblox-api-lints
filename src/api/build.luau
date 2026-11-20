@@ -361,7 +361,7 @@ local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any, docs: any?
 end
 
 -- Static functions the engine has but neither the dumps nor the docs list. Each was checked by
--- calling it in robloxdev-cli. This is a list and not a rule: of the 11 statics whose name starts with
+-- calling it in the engine. This is a list and not a rule: of the 11 statics whose name starts with
 -- an uppercase letter, only `Vector3.FromAxis` and `Vector3.FromNormalId` have a lowercase twin, and
 -- `CFrame.angles`, `Vector3.dot` and `BrickColor.red` fail. (`BrickColor.random` also works, but the
 -- docs already list it.)

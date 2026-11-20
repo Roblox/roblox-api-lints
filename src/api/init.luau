@@ -5,7 +5,7 @@
 -- globals they query the bundled release snapshot; with one they build their data from the
 -- given files, so a project can lint against its own build:
 --
---   globals = { robloxApiLints = { docs = "build/hotrod/documentation.json", dump = "Full-API-Dump.json" } }
+--   globals = { robloxApiLints = { docs = "build/documentation.json", dump = "Full-API-Dump.json" } }
 --
 -- `dump2` is a v2 API dump, read only for enum items. At least one of `docs`, `dump`, `dump2` and
 -- `bundled = true` is required; paths are relative to the working directory.

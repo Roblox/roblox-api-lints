@@ -47,7 +47,7 @@ Clone this repo and point lute at the rules (needs lute 1.0.1 nightly 20260820 o
 lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 ```
 
-`RobloxApiLints` 0.1.0 is published to LPM (registry `apis.simulprod.com`) by the manual `LPM Publish` workflow, which is a dry run unless you turn that input off. Versions are immutable, so bump `version` in `pkg.luau` before publishing again. Rotriever publishing is not set up: it needs the lua-ecosystem GitHub App token for this repo, which is a `github-config` change. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
+`RobloxApiLints` is published to LPM by the manual `LPM Publish` workflow, which is a dry run unless you turn that input off. Versions are immutable, so bump `version` in `pkg.luau` before publishing again. Rotriever publishing is not set up. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
 
 The package ships the rules and an API snapshot of one Studio release (`api.version`). Code that targets newer APIs needs a newer package version.
 
@@ -80,7 +80,7 @@ The engine accepts a lowercase first letter when a member of an instance, servic
 - strings the engine looks up itself (`part:GetPropertyChangedSignal("anchored")` throws),
 - datatype statics. Only `Vector3.fromAxis`, `Vector3.fromNormalId`, `BrickColor.random` and the `min` and `max` of `Vector2` and `Vector3` work in lowercase. `CFrame.angles` and `BrickColor.red` do not. Those are an explicit list.
 
-This was checked by running each name in `robloxdev-cli`, not inferred from the data: the dumps and docs do not list these aliases.
+This was checked by running each name against the engine, not inferred from the data: the dumps and docs do not list these aliases.
 
 `prefer_canonical_case` reports the lowercase member names and `Vector3.fromAxis` / `fromNormalId` as `info`, with the capitalized name as the fix. A lowercase name that is *assigned* is an `error`, because it throws. `Vector3.min`, `max` and `BrickColor.random` have no canonical twin and are not reported. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
 
@@ -123,3 +123,7 @@ Tests live one file per rule or topic in `tests/`, so adding a rule touches only
 `tests/<rule_name>.test.luau` holds a rule's tests, `tests/data_*.test.luau` cover how the API data is built,
 configured and merged, and `tests/helpers.luau` has the shared helpers (`violations`, `config`, `docsOnly`,
 the fixture paths). To add a rule, copy a small one such as `tests/assign_to_readonly.test.luau`.
+
+## License
+
+Released under the [MIT License](LICENSE). The deprecation messages in `src/api/generated.luau` come from the Roblox Creator Documentation, which is licensed separately; see [NOTICE.md](NOTICE.md). See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
