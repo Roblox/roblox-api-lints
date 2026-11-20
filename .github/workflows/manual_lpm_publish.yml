@@ -26,20 +26,10 @@ jobs:
         with:
           ref: main
 
-      # Foreman only needs a token to download tools. Until this repo can read the app's secrets the step
-      # fails, and the job's own token does the same work.
-      - name: Generate access token
-        uses: Roblox-ActionsCache/tibdex-github-app-token@v1.4.0
-        id: setup_token
-        continue-on-error: true
-        with:
-          app_id: ${{ secrets.TOKENS_APP_LUA_ECOSYSTEM_DEPENDENCIES_ID }}
-          private_key: ${{ secrets.TOKENS_APP_LUA_ECOSYSTEM_DEPENDENCIES_KEY }}
-
       - name: Set up Foreman
         uses: Roblox/setup-foreman@v3
         with:
-          token: ${{ steps.setup_token.outputs.token || github.token }}
+          token: ${{ github.token }}
           version: "1.6.1"
           allow-external-github-orgs: true
 
