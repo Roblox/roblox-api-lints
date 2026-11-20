@@ -35,6 +35,9 @@ export type Member = {
 	-- comma-separated), as `typeToken` tokens. Dump only. A parameter that needs no check is `-`.
 	valueType: string?,
 	paramTypes: string?,
+	-- True when the source cannot say what the types are (documentation.json), as opposed to a dump member
+	-- whose types need no check, which has no `valueType` / `paramTypes` either.
+	typesUnknown: boolean?,
 }
 
 export type Class = {
@@ -344,7 +347,7 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 
 		for _, entry in MEMBER_SECTIONS do
 			for _, m in list(cls[entry.section]) do
-				local member: Member = { kind = entry.kind }
+				local member: Member = { kind = entry.kind, typesUnknown = true }
 				local read, write
 				if type(m.security) == "table" then
 					read, write = m.security.read, m.security.write
@@ -576,8 +579,23 @@ local function mergeThreadSafety(member: Member, other: Member): "Safe" | "ReadS
 	return if THREAD_SAFETY_RANK[a] >= THREAD_SAFETY_RANK[b] then a else b
 end
 
+-- Types from two sources. A source that cannot say (docs) defers to the other. Two that can must agree,
+-- or the member is not checked: a project's build may accept a literal the bundled snapshot rejects.
+local function mergeTypes(member: Member, other: Member, argsUnchecked: boolean?): (string?, string?, boolean?)
+	if member.typesUnknown then
+		return other.valueType, if argsUnchecked then nil else other.paramTypes, other.typesUnknown
+	end
+	if other.typesUnknown then
+		return member.valueType, if argsUnchecked then nil else member.paramTypes, nil
+	end
+	local valueType = if member.valueType == other.valueType then member.valueType else nil
+	local paramTypes = if member.paramTypes == other.paramTypes and not argsUnchecked then member.paramTypes else nil
+	return valueType, paramTypes, nil
+end
+
 local function fillMember(member: Member, other: Member): Member
 	local minArgs, maxArgs, argsUnchecked = mergeArgs(member, other)
+	local valueType, paramTypes, typesUnknown = mergeTypes(member, other, argsUnchecked)
 	local threadSafety = mergeThreadSafety(member, other)
 	local needsFill = (other.deprecated and not member.deprecated)
 		or threadSafety ~= member.threadSafety
@@ -586,8 +604,9 @@ local function fillMember(member: Member, other: Member): Member
 		or (other.valueClass and not member.valueClass)
 		or (other.notScriptable and not member.notScriptable)
 		or (other.readOnly and not member.readOnly)
-		or (other.valueType and not member.valueType)
-		or (other.paramTypes and not member.paramTypes and not argsUnchecked)
+		or valueType ~= member.valueType
+		or paramTypes ~= member.paramTypes
+		or typesUnknown ~= member.typesUnknown
 		or minArgs ~= member.minArgs
 		or maxArgs ~= member.maxArgs
 		or argsUnchecked ~= member.argsUnchecked
@@ -602,8 +621,7 @@ local function fillMember(member: Member, other: Member): Member
 	filled.valueClass = filled.valueClass or other.valueClass
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
-	filled.valueType = filled.valueType or other.valueType
-	filled.paramTypes = if argsUnchecked then nil else filled.paramTypes or other.paramTypes
+	filled.valueType, filled.paramTypes, filled.typesUnknown = valueType, paramTypes, typesUnknown
 	filled.minArgs, filled.maxArgs, filled.argsUnchecked = minArgs, maxArgs, argsUnchecked
 	filled.threadSafety = threadSafety
 	return filled

@@ -1,6 +1,8 @@
 --!strict
 local test = require("@std/test")
 local build = require("@api/build")
+local fs = require("@std/fs")
+local json = require("@std/json")
 
 local helpers = require("./helpers")
 local dumpWith = helpers.dumpWith
@@ -67,13 +69,37 @@ test.suite("build value and parameter types", function(suite)
 		assert.eq(members.None.paramTypes, nil)
 	end)
 
-	suite:case("fills types from another source, and drops them for an unchecked function", function(assert)
-		local typedSource = data
-		local bare = build.build({ dump = dumpWith({ fn("Mixed", {}), fn("Hand", {}), prop("S", "Primitive", "string") }) })
-		local merged = build.merge({ bare, typedSource })
+	suite:case("takes types from a source that has them when the other cannot say", function(assert)
+		local docs = build.build({ docs = json.deserialize(fs.readFileToString(helpers.FIXTURE)) })
+		assert.eq(docs.classes.Instance.members.Name.typesUnknown, true)
+		local merged = build.merge({ docs, data })
 		assert.eq(merged.classes.C.members.S.valueType, "string")
 		assert.eq(merged.classes.C.members.Mixed.paramTypes, "string,-,Instance,string?")
-		local handParsed = build.merge({ typedSource, bare })
-		assert.eq(handParsed.classes.C.members.Hand.paramTypes, nil)
+		local other = build.merge({ data, docs })
+		assert.eq(other.classes.C.members.Mixed.paramTypes, "string,-,Instance,string?")
+		assert.eq(other.classes.C.members.S.typesUnknown, nil)
+	end)
+
+	suite:case("does not check a member the sources type differently, or one that parses its own arguments", function(assert)
+		local project = build.build({
+			dump = dumpWith({
+				prop("S", "Group", "Variant"),
+				fn("Mixed", { typed("a", "Group", "Variant") }),
+				fn("Hand", { typed("a", "Primitive", "string") }, { "CustomLuaState" }),
+			}),
+		})
+		for _, merged in { build.merge({ project, data }), build.merge({ data, project }) } do
+			local m = merged.classes.C.members
+			assert.eq(m.S.valueType, nil)
+			assert.eq(m.Mixed.paramTypes, nil)
+			assert.eq(m.Hand.paramTypes, nil)
+			-- Members the project does not change keep their types.
+			assert.eq(m.B.valueType, "bool")
+		end
+	end)
+
+	suite:case("keeps types both sources agree on", function(assert)
+		local merged = build.merge({ data, data })
+		assert.eq(merged.classes.C.members.Mixed.paramTypes, "string,-,Instance,string?")
 	end)
 end)
