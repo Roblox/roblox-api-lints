@@ -740,3 +740,31 @@ test.suite("deprecated globals from configured docs", function(suite)
 		assert.eq(found[1].target, "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#getfenv")
 	end)
 end)
+
+test.suite("dot_method_call review fixes", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("an Instance created in the argument could be the explicit self", function(assert)
+		local src = 'workspace.FindFirstChild(Instance.new("Folder"), "x")\ngame.Destroy(Instance.new("Part"))\nlocal a = workspace.FindFirstChild(Instance.new("Model").PrimaryPart, "x")'
+		assert.eq(#violations(dotMethodCall, src), 0)
+	end)
+
+	suite:case("a Vector3 or Enum value is still never the instance", function(assert)
+		assert.eq(#violations(dotMethodCall, "workspace.Raycast(Vector3.new(0, 1, 0), Vector3.one)\nworkspace.Raycast(Enum.Material.Plastic)"), 2)
+	end)
+
+	suite:case("parentheses and casts do not hide a literal first argument", function(assert)
+		local src = part .. 'p.FindFirstChild(("x"))\np.IsA("Part" :: string)\nworkspace.Raycast((Vector3.zero), d)'
+		assert.eq(#violations(dotMethodCall, src), 3)
+	end)
+
+	suite:case("a lower-bound receiver is checked against methods its subclasses declare", function(assert)
+		assert.eq(#violations(dotMethodCall, "local function f(p: BasePart)\n\tp.ApplyImpulse(Vector3.one)\nend"), 1)
+		assert.eq(#violations(dotMethodCall, "local function f(i: Instance)\n\ti.PivotTo(CFrame.identity)\nend"), 1)
+	end)
+
+	suite:case("a name that is a property on some subclass is left alone", function(assert)
+		-- `Value` is a property of the *Value classes and is not a method anywhere.
+		assert.eq(#violations(dotMethodCall, "local function f(i: Instance)\n\ti.Value(1)\nend"), 0)
+	end)
+end)

@@ -6,7 +6,8 @@
 --   workspace.Raycast(Vector3.zero, d)  error: a Vector3 cannot be the instance
 --   part.FindFirstChild(part, "x")      fine: the receiver is passed as self
 --
--- When the first argument could be an instance (`a.Method(b)`), the call is left alone.
+-- When the first argument could be an instance (`a.Method(b)`, `Instance.new("Part")`), the call is left alone.
+-- A receiver known only as a lower bound is also checked against its subclasses' methods.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -30,17 +31,31 @@ local LITERAL_TAGS: { [string]: true } = {
 	unary = true,
 }
 
+-- Parentheses and `:: T` do not change what a value is.
+local function unwrap(expr: syntax.CstExpr): syntax.CstExpr
+	local cursor = expr
+	while cursor.tag == "group" or cursor.tag == "cast" do
+		cursor = if cursor.tag == "group"
+			then (cursor :: syntax.CstExprGroup).expression
+			else (cursor :: syntax.CstExprTypeAssertion).operand
+	end
+	return cursor
+end
+
+-- Datatype globals that produce or hold an Instance: `Instance.new("Part")`, `Content.fromObject(x).Object`.
+local INSTANCE_ROOTS: { [string]: true } = { Instance = true, Content = true }
+
 -- `Vector3.new(...)`, `CFrame.identity`, `Enum.Material.Plastic`: rooted in a datatype or Enum global.
 local function isDatatypeValue(expr: syntax.CstExpr): boolean
-	local cursor = expr
+	local cursor = unwrap(expr)
 	while true do
 		if cursor.tag == "call" then
-			cursor = (cursor :: syntax.CstExprCall).func
+			cursor = unwrap((cursor :: syntax.CstExprCall).func)
 		elseif cursor.tag == "indexname" then
-			cursor = (cursor :: syntax.CstExprIndexName).expression
+			cursor = unwrap((cursor :: syntax.CstExprIndexName).expression)
 		elseif cursor.tag == "global" then
 			local global = (cursor :: syntax.CstExprGlobal).name.text
-			return global == "Enum" or api.datatype(global) ~= nil
+			return global == "Enum" or (api.datatype(global) ~= nil and not INSTANCE_ROOTS[global])
 		else
 			return false
 		end
@@ -48,7 +63,8 @@ local function isDatatypeValue(expr: syntax.CstExpr): boolean
 end
 
 local function cannotBeInstance(arg: syntax.CstExpr): boolean
-	return LITERAL_TAGS[if arg.tag == "nil" then "nil_" else arg.tag] == true or isDatatypeValue(arg)
+	local inner = unwrap(arg)
+	return LITERAL_TAGS[if inner.tag == "nil" then "nil_" else inner.tag] == true or isDatatypeValue(inner)
 end
 
 local function lint(
@@ -73,7 +89,26 @@ local function lint(
 		if not receiver then
 			return true
 		end
-		local member, owner, canonical = api.findMember(receiver.className, func.index.text)
+		local key = func.index.text
+		local member, owner, canonical = api.findMember(receiver.className, key)
+		local shown = canonical or key
+		-- A receiver known only as a lower bound may be a subclass that declares the method (`p: BasePart`).
+		-- Every declaration must be a method, or the name is something else on some subclass.
+		if not member and not receiver.exact then
+			local alias = api.canonicalName(key)
+			for _, descendant in api.descendants(receiver.className) do
+				local members = (api.class(descendant) :: api.Class).members
+				local declared = members[key] or members[alias]
+				if declared then
+					if declared.kind ~= "Function" then
+						return true
+					end
+					if not member then
+						member, owner, shown = declared, descendant, if members[key] then key else alias
+					end
+				end
+			end
+		end
 		if not member or not owner or member.kind ~= "Function" then
 			return true
 		end
@@ -87,7 +122,6 @@ local function lint(
 			return true
 		end
 
-		local shown = canonical or func.index.text
 		table.insert(
 			violations,
 			violation(
