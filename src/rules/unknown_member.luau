@@ -24,8 +24,9 @@ local MIN_TYPO_LENGTH = 6
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
-	_context: lintTypes.RuleContext
+	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
+	api.use(context)
 	local violations = {}
 	local resolver = resolve.create(root)
 	local assignTargets: { [syntax.CstExpr]: true } = {}
@@ -107,7 +108,7 @@ local function lint(
 			end
 		elseif not member then
 			local cls = api.class(key)
-			if cls and cls.service and api.isA(className, "DataModel") then
+			if cls and (cls.service or not api.kindsKnown(key)) and api.isA(className, "DataModel") then
 				return true
 			end
 			local suggestion = suggest(key, namesOfKind(className))

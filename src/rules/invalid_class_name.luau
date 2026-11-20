@@ -36,8 +36,9 @@ end
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
-	_context: lintTypes.RuleContext
+	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
+	api.use(context)
 	local violations = {}
 	local resolver = resolve.create(root)
 
@@ -84,7 +85,7 @@ local function lint(
 				and method == "new"
 			if isInstanceNew and checkExists(arg) then
 				local cls = api.class(arg.value.text) :: api.Class
-				if cls.service or cls.notCreatable then
+				if api.kindsKnown(arg.value.text) and (cls.service or cls.notCreatable) then
 					report(
 						arg,
 						`'{arg.value.text}' cannot be created with Instance.new{if cls.service then "; it is a service, use game:GetService()" else ""}.`
@@ -103,7 +104,7 @@ local function lint(
 			-- FindService on a non-service is a legitimate way to get nil.
 			checkExists(arg)
 		elseif method == "GetService" and api.isA(receiver.className, "ServiceProvider") then
-			if checkExists(arg) and not (api.class(arg.value.text) :: api.Class).service then
+			if checkExists(arg) and api.kindsKnown(arg.value.text) and not (api.class(arg.value.text) :: api.Class).service then
 				local services = {}
 				for _, className in api.classNames() do
 					if (api.class(className) :: api.Class).service then

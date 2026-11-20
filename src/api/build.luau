@@ -1,0 +1,428 @@
+--!strict
+-- Builds the table the rules query from parsed API data.
+--
+--   * dump (Full API dump): authoritative for "does this exist", and the only source of
+--     class kinds (Service, NotCreatable) and PreferredDescriptorName.
+--   * docs (documentation.json): the only source of datatypes, libraries and globals, and
+--     of deprecation messages. Its `tags` are always empty. On its own it still describes
+--     classes, members, enums and security, which is enough to lint against a build's
+--     own documentation.
+
+type Map<V> = { [string]: V }
+
+export type Member = {
+	kind: "Property" | "Function" | "Event" | "Callback",
+	security: string?,
+	writeSecurity: string?,
+	notScriptable: boolean?,
+	readOnly: boolean?,
+	deprecated: boolean?,
+	deprecationMessage: string?,
+	preferred: string?,
+	valueClass: string?,
+}
+
+export type Class = {
+	super: string?,
+	-- True when the class came only from documentation, which cannot say whether it is a
+	-- service or creatable; rules must not report on either then.
+	kindUnknown: boolean?,
+	service: boolean?,
+	notCreatable: boolean?,
+	deprecated: boolean?,
+	deprecationMessage: string?,
+	members: Map<Member>,
+}
+
+export type EnumItem = { deprecated: boolean?, deprecationMessage: string? }
+
+export type Datatype = { static: Map<boolean>, instance: Map<boolean> }
+
+export type ApiData = {
+	version: string,
+	classes: Map<Class>,
+	enums: Map<Map<EnumItem>>,
+	datatypes: Map<Datatype>,
+	libraries: Map<Map<boolean>>,
+	globals: Map<boolean>,
+}
+
+export type Inputs = { dump: any?, docs: any?, version: string? }
+
+-- documentation.json arrays and maps carry a non-string marker key; skip it.
+local function entries(t: any): Map<any>
+	local out = {}
+	if type(t) == "table" then
+		for k, v in t do
+			if type(k) == "string" and type(v) == "table" then
+				out[k] = v
+			end
+		end
+	end
+	return out
+end
+
+local function list(t: any): { any }
+	local out = {}
+	if type(t) == "table" then
+		for _, v in ipairs(t) do
+			table.insert(out, v)
+		end
+	end
+	return out
+end
+
+local function firstSentence(message: string?): string?
+	if not message or message == "" then
+		return nil
+	end
+	local flat = message:gsub("%s+", " "):gsub("^ ", "")
+	-- Doc cross-references look like `Class.Instance.Archivable`; keep the API name.
+	flat = flat:gsub("`%a+%.([%w_.:()]+)`", "%1"):gsub("`([^`]+)`", "%1")
+	return flat:match("^(.-%.)%s") or flat
+end
+
+local function shortName(qualified: string): string
+	return qualified:match("[.:]([%w_]+)$") or qualified
+end
+
+local MEMBER_SECTIONS: { { section: string, kind: "Property" | "Function" | "Event" | "Callback" } } = {
+	{ section = "properties", kind = "Property" },
+	{ section = "methods", kind = "Function" },
+	{ section = "events", kind = "Event" },
+	{ section = "callbacks", kind = "Callback" },
+}
+
+local function docDeprecation(docClasses: Map<any>, className: string, memberName: string): string?
+	local cls = docClasses[className]
+	if not cls then
+		return nil
+	end
+	for _, entry in MEMBER_SECTIONS do
+		for _, m in list(cls[entry.section]) do
+			if shortName(m.name) == memberName then
+				return firstSentence(m.deprecation_message)
+			end
+		end
+	end
+	return nil
+end
+
+local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
+	local docClasses = if docs then entries(docs.classes) else {}
+	local docEnums = if docs then entries(docs.enums) else {}
+
+	local classes: Map<Class> = {}
+	for _, cls in list(dump.Classes) do
+		local tags: Map<boolean> = {}
+		for _, t in list(cls.Tags) do
+			if type(t) == "string" then
+				tags[t] = true
+			end
+		end
+
+		local out: Class = { members = {} }
+		if cls.Superclass and cls.Superclass ~= "<<<ROOT>>>" then
+			out.super = cls.Superclass
+		end
+		if tags.Service then
+			out.service = true
+		end
+		if tags.NotCreatable then
+			out.notCreatable = true
+		end
+		if tags.Deprecated then
+			out.deprecated = true
+			out.deprecationMessage = docClasses[cls.Name] and firstSentence(docClasses[cls.Name].deprecation_message)
+		end
+
+		for _, m in list(cls.Members) do
+			local member: Member = { kind = m.MemberType }
+			local preferred: string? = nil
+			local mtags: Map<boolean> = {}
+			for _, t in list(m.Tags) do
+				if type(t) == "string" then
+					mtags[t] = true
+				elseif type(t) == "table" and type(t.PreferredDescriptorName) == "string" then
+					preferred = t.PreferredDescriptorName
+				end
+			end
+
+			local security = if type(m.Security) == "table" then m.Security.Read else m.Security
+			if security and security ~= "None" then
+				member.security = security
+			end
+			if type(m.Security) == "table" and m.Security.Write ~= "None" and m.Security.Write ~= security then
+				member.writeSecurity = m.Security.Write
+			end
+			if mtags.NotScriptable then
+				member.notScriptable = true
+			end
+			if mtags.ReadOnly then
+				member.readOnly = true
+			end
+			if mtags.Deprecated then
+				member.deprecated = true
+				member.deprecationMessage = docDeprecation(docClasses, cls.Name, m.Name)
+			end
+			member.preferred = preferred
+			-- Property value types and function return types let the resolver follow
+			-- chains like `workspace.CurrentCamera:ScreenPointToRay(...)`.
+			local valueType = if m.MemberType == "Property" then m.ValueType else m.ReturnType
+			if valueType and valueType.Category == "Class" then
+				member.valueClass = valueType.Name
+			end
+			out.members[m.Name] = member
+		end
+		classes[cls.Name] = out
+	end
+
+	local enums: Map<Map<EnumItem>> = {}
+	for _, enum in list(dump.Enums) do
+		local docItems: Map<any> = {}
+		for _, item in list(docEnums[enum.Name] and docEnums[enum.Name].items) do
+			docItems[item.name] = item
+		end
+		local items: Map<EnumItem> = {}
+		for _, item in list(enum.Items) do
+			local deprecated = false
+			for _, t in list(item.Tags) do
+				if t == "Deprecated" then
+					deprecated = true
+				end
+			end
+			if deprecated then
+				items[item.Name] = {
+					deprecated = true,
+					deprecationMessage = firstSentence(docItems[item.Name] and docItems[item.Name].deprecation_message),
+				}
+			else
+				items[item.Name] = {}
+			end
+		end
+		enums[enum.Name] = items
+	end
+	return classes, enums
+end
+
+local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
+	local docClasses = entries(docs.classes)
+
+	local classes: Map<Class> = {}
+	for name, cls in docClasses do
+		local out: Class = { kindUnknown = true, members = {} }
+		local parent = list(cls.inherits)[1]
+		if type(parent) == "string" then
+			out.super = parent
+		end
+		if type(cls.deprecation_message) == "string" and cls.deprecation_message ~= "" then
+			out.deprecated = true
+			out.deprecationMessage = firstSentence(cls.deprecation_message)
+		end
+
+		for _, entry in MEMBER_SECTIONS do
+			for _, m in list(cls[entry.section]) do
+				local member: Member = { kind = entry.kind }
+				local read, write
+				if type(m.security) == "table" then
+					read, write = m.security.read, m.security.write
+				else
+					read = m.security
+				end
+				if read and read ~= "None" then
+					member.security = read
+				end
+				if write and write ~= "None" and write ~= read then
+					member.writeSecurity = write
+				end
+				if type(m.deprecation_message) == "string" and m.deprecation_message ~= "" then
+					member.deprecated = true
+					member.deprecationMessage = firstSentence(m.deprecation_message)
+				end
+				local valueType = if entry.kind == "Property" then m.type else (list(m.returns)[1] or {}).type
+				if type(valueType) == "string" and docClasses[valueType] then
+					member.valueClass = valueType
+				end
+				out.members[shortName(m.name)] = member
+			end
+		end
+		classes[name] = out
+	end
+
+	local enums: Map<Map<EnumItem>> = {}
+	for name, enum in entries(docs.enums) do
+		local items: Map<EnumItem> = {}
+		for _, item in list(enum.items) do
+			if type(item.deprecation_message) == "string" and item.deprecation_message ~= "" then
+				items[item.name] = { deprecated = true, deprecationMessage = firstSentence(item.deprecation_message) }
+			else
+				items[item.name] = {}
+			end
+		end
+		enums[name] = items
+	end
+	return classes, enums
+end
+
+local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)
+	local datatypes: Map<Datatype> = {}
+	local libraries: Map<Map<boolean>> = {}
+	local globals: Map<boolean> = {}
+	if not docs then
+		return datatypes, libraries, globals
+	end
+
+	for name, dt in entries(docs.datatypes) do
+		-- `properties` mixes static constants (Vector3.zero) with instance
+		-- properties (Vector3.X); the docs repeat constants under `constants`.
+		local static: Map<boolean> = {}
+		for _, section in { "constructors", "constants", "functions" } do
+			for _, m in list(dt[section]) do
+				static[shortName(m.name)] = true
+			end
+		end
+		local instance: Map<boolean> = {}
+		for _, section in { "properties", "methods" } do
+			for _, m in list(dt[section]) do
+				if not static[shortName(m.name)] then
+					instance[shortName(m.name)] = true
+				end
+			end
+		end
+		datatypes[name] = { static = static, instance = instance }
+	end
+
+	for name, lib in entries(docs.libraries) do
+		local members: Map<boolean> = {}
+		for _, section in { "functions", "properties" } do
+			for _, m in list(lib[section]) do
+				members[shortName(m.name)] = true
+			end
+		end
+		libraries[name] = members
+	end
+
+	for _, g in entries(docs.globals) do
+		for _, section in { "functions", "properties" } do
+			for _, m in list(g[section]) do
+				globals[m.name] = true
+			end
+		end
+	end
+
+	return datatypes, libraries, globals
+end
+
+local function build(inputs: Inputs): ApiData
+	local dump, docs = inputs.dump, inputs.docs
+	if not dump and not docs then
+		error("build needs a Full API dump, documentation.json, or both")
+	end
+
+	local classes, enums
+	if dump then
+		classes, enums = fromDump(dump, docs)
+	else
+		classes, enums = fromDocs(docs)
+	end
+	local datatypes, libraries, globals = docExtras(docs)
+
+	return {
+		version = inputs.version or "unknown",
+		classes = classes,
+		enums = enums,
+		datatypes = datatypes,
+		libraries = libraries,
+		globals = globals,
+	}
+end
+
+local function addMissing(into: Map<boolean>, from: Map<boolean>)
+	for name in from do
+		if into[name] == nil then
+			into[name] = true
+		end
+	end
+end
+
+--- Accepts everything any of `sources` knows. Earlier sources win where they overlap, and a
+--- class's kind (service, creatable) is known if any source that has the class knows it.
+local function merge(sources: { ApiData }): ApiData
+	if #sources == 1 then
+		return sources[1]
+	end
+
+	local merged: ApiData = {
+		version = "",
+		classes = {},
+		enums = {},
+		datatypes = {},
+		libraries = {},
+		globals = {},
+	}
+	local versions = {}
+
+	for _, source in sources do
+		table.insert(versions, source.version)
+
+		for name, cls in source.classes do
+			local into = merged.classes[name]
+			if not into then
+				into = table.clone(cls)
+				into.members = table.clone(cls.members)
+				merged.classes[name] = into
+			else
+				into.super = into.super or cls.super
+				if not cls.kindUnknown then
+					into.service = into.service or cls.service
+					into.notCreatable = into.notCreatable or cls.notCreatable
+					into.kindUnknown = nil
+				end
+				for memberName, member in cls.members do
+					if not into.members[memberName] then
+						into.members[memberName] = member
+					end
+				end
+			end
+		end
+
+		for name, items in source.enums do
+			local into = merged.enums[name]
+			if not into then
+				merged.enums[name] = table.clone(items)
+			else
+				for itemName, item in items do
+					if not into[itemName] then
+						into[itemName] = item
+					end
+				end
+			end
+		end
+
+		for name, datatype in source.datatypes do
+			local into = merged.datatypes[name]
+			if not into then
+				merged.datatypes[name] = { static = table.clone(datatype.static), instance = table.clone(datatype.instance) }
+			else
+				addMissing(into.static, datatype.static)
+				addMissing(into.instance, datatype.instance)
+			end
+		end
+
+		for name, members in source.libraries do
+			local into = merged.libraries[name]
+			if not into then
+				merged.libraries[name] = table.clone(members)
+			else
+				addMissing(into, members)
+			end
+		end
+
+		addMissing(merged.globals, source.globals)
+	end
+
+	merged.version = table.concat(versions, " + ")
+	return merged
+end
+
+return { build = build, merge = merge }

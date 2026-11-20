@@ -155,7 +155,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 		if (method == "GetService" or method == "FindService") and api.isA(receiver.className, "ServiceProvider") then
 			local className = stringArg(call, 1)
 			local cls = className and api.class(className)
-			if className and cls and cls.service then
+			if className and cls and (cls.service or not api.kindsKnown(className)) then
 				return { className = className, exact = true }
 			end
 			return nil
@@ -196,7 +196,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 		-- `game.Players` is a child lookup, but services are always parented to
 		-- the DataModel under their class name.
 		local cls = api.class(name)
-		if cls and cls.service and api.isA(receiver.className, "DataModel") then
+		if cls and (cls.service or not api.kindsKnown(name)) and api.isA(receiver.className, "DataModel") then
 			return { className = name, exact = true }
 		end
 		return nil
