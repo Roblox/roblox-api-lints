@@ -1,8 +1,11 @@
 --!strict
--- The engine accepts a lowercase first letter on any member (`renderStepped`, `part.anchored`,
--- `game:getService`) and on a few datatype statics (`Vector3.fromAxis`), but the docs, the dumps and
--- the style guide use the capitalized name. The code works, so this is `info`, not a warning; raise
+-- The engine accepts a lowercase first letter when a member is read, called or connected (`part.anchored`,
+-- `game:getService`, `renderStepped:Connect`) and on a few datatype statics (`Vector3.fromAxis`), but the
+-- docs, the dumps and the style guide use the capitalized name. That code works, so it is `info`; raise
 -- or silence it per project with `severity` or `off` in the rule's config.
+--
+-- Assigning to a property is different: `part.anchored = true` and `part.size += v` throw "is not a valid
+-- member" (verified in robloxdev-cli), so those are errors.
 --
 -- Names the dump lists itself as deprecated aliases (`archivable`) are deprecated_api's, not this
 -- rule's, so nothing is reported twice.
@@ -25,21 +28,38 @@ local function lint(
 	api.use(context)
 	local violations = {}
 	local resolver = resolve.create(root)
+	local assignTargets: { [syntax.CstExpr]: true } = {}
 
 	local function report(node: syntax.CstExprIndexName, canonical: string, target: string)
+		local assigned = assignTargets[node]
 		table.insert(
 			violations,
 			violation(
 				name,
 				sourcepath,
 				node.indexLocation,
-				`'{node.index.text}' works but is a nonstandard lowercase name. Use '{canonical}'.`,
-				"info",
+				if assigned
+					then `'{node.index.text}' can't be assigned: the engine accepts a lowercase name only when reading or calling. Use '{canonical}'.`
+					else `'{node.index.text}' works but is a nonstandard lowercase name. Use '{canonical}'.`,
+				if assigned then "error" else "info",
 				target,
 				{ location = node.index.location, fix = canonical }
 			)
 		)
 	end
+
+	local collector = visitor.create()
+	collector.visitStatAssign = function(node: syntax.CstStatAssign)
+		for _, var in node.variables do
+			assignTargets[var] = true
+		end
+		return true
+	end
+	collector.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
+		assignTargets[node.variable] = true
+		return true
+	end
+	visitor.visit(root, collector)
 
 	local v = visitor.create()
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
@@ -61,6 +81,10 @@ local function lint(
 		end
 		local member, owner, canonical = api.findMember(receiver.className, key)
 		if not member or not owner or not canonical then
+			return true
+		end
+		-- assign_to_readonly owns this token; capitalizing it would only lead to that error.
+		if assignTargets[node] and member.readOnly then
 			return true
 		end
 		-- deprecated_api owns every deprecated member; a second fix on the token would conflict, and the

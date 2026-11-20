@@ -16810,11 +16810,11 @@ return table.freeze({
 		["ypcall"] = true,
 	},
 	deprecatedGlobals = {
-		["DebuggerManager"] = "The DebuggerManager is obsolete and serves little to no use case for developers.",
-		["delay"] = "This method has been superseded by task.delay() and should not be used for future work.",
-		["getfenv"] = "This function allows uncontrolled change of the global/function environment and disables script optimizations.",
-		["setfenv"] = "This function allows uncontrolled change of the global/function environment and disables script optimizations.",
-		["spawn"] = "This method has been superseded by task.spawn() and should not be used for future work.",
-		["wait"] = "This method has been superseded by task.wait() and should not be used for future work.",
+		["DebuggerManager"] = { message = "The DebuggerManager is obsolete and serves little to no use case for developers.", page = "RobloxGlobals" },
+		["delay"] = { message = "This method has been superseded by task.delay() and should not be used for future work.", page = "RobloxGlobals" },
+		["getfenv"] = { message = "This function allows uncontrolled change of the global/function environment and disables script optimizations.", page = "LuaGlobals" },
+		["setfenv"] = { message = "This function allows uncontrolled change of the global/function environment and disables script optimizations.", page = "LuaGlobals" },
+		["spawn"] = { message = "This method has been superseded by task.spawn() and should not be used for future work.", page = "RobloxGlobals" },
+		["wait"] = { message = "This method has been superseded by task.wait() and should not be used for future work.", page = "RobloxGlobals" },
 	},
 })
