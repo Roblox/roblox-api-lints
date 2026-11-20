@@ -13,7 +13,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
 | `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
 | `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
-| `prefer_canonical_case` | info | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`) |
+| `prefer_canonical_case` | info / error | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`); an error when the name is assigned |
 | `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
 | `not_scriptable_member` | error | members tagged `NotScriptable`, which scripts cannot reach |
 | `dot_method_call` | error | a method called with `.` instead of `:` (`part.Destroy()`, `part.FindFirstChild("x")`); autofix to `:` |
@@ -69,7 +69,9 @@ Classes known only from documentation do not say whether they are services or cr
 
 ## Engine behavior the rules mirror
 
-The engine accepts a lowercase first letter on any member of an instance, service or event: `RunService.renderStepped`, `HttpService:urlEncode`, `part.anchored` and `game:getService` all work, so the rules accept them. Of the 792 member names reachable on 32 classes, all 792 also work with a lowercase first letter. It does not apply to:
+The engine accepts a lowercase first letter when a member of an instance, service or event is read, called or connected: `RunService.renderStepped`, `HttpService:urlEncode`, `part.anchored` and `game:getService` all work, so the rules accept them. Of the 792 member names reachable on 32 classes, all 792 work this way. It does not apply to:
+
+- assignments: `part.anchored = true` and `part.size += v` throw "is not a valid member". Properties the dump lists under a lowercase name of their own (`part.archivable`) are real and can be assigned,
 
 - enum items, enum names, class names or service names (`Enum.Material.plastic` and `Instance.new("part")` fail),
 - other casings (`part.ANCHORED`) or typos,
@@ -78,7 +80,7 @@ The engine accepts a lowercase first letter on any member of an instance, servic
 
 This was checked by running each name in `robloxdev-cli`, not inferred from the data: the dumps and docs do not list these aliases.
 
-`prefer_canonical_case` reports the lowercase member names and `Vector3.fromAxis` / `fromNormalId` as `info`, with the capitalized name as the fix. `Vector3.min`, `max` and `BrickColor.random` have no canonical twin and are not reported. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
+`prefer_canonical_case` reports the lowercase member names and `Vector3.fromAxis` / `fromNormalId` as `info`, with the capitalized name as the fix. A lowercase name that is *assigned* is an `error`, because it throws. `Vector3.min`, `max` and `BrickColor.random` have no canonical twin and are not reported. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
 
 To apply the fixes, run `lute lint --auto-fix <paths>`. It rewrites each lowercase name in place, from both `prefer_canonical_case` and `deprecated_api`. lute assumes fixes do not overlap, so review the diff after running it.
 
