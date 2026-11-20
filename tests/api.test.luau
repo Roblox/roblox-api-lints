@@ -933,3 +933,12 @@ test.suite("dot_method_call review fixes", function(suite)
 		assert.eq(#violations(dotMethodCall, "local function f(i: Instance)\n\ti.Value(1)\nend"), 0)
 	end)
 end)
+
+test.suite("unlisted datatype statics", function(suite)
+	local unknownDatatypeMember = require("@rules/unknown_datatype_member")
+
+	suite:case("CatalogSearchParams.new exists although the docs list no constructor", function(assert)
+		assert.eq(#violations(unknownDatatypeMember, "local p = CatalogSearchParams.new()"), 0)
+		assert.eq(#violations(unknownDatatypeMember, "local p = CatalogSearchParams.nwe()"), 1)
+	end)
+end)

@@ -16133,6 +16133,7 @@ return table.freeze({
 			["components"] = true,
 		} },
 		["CatalogSearchParams"] = { static = {
+			["new"] = true,
 		}, instance = {
 			["AssetTypes"] = true,
 			["BundleTypes"] = true,

@@ -354,11 +354,14 @@ local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any, docs: any?
 end
 
 -- Static functions the engine has but neither the dumps nor the docs list. Each was checked by
--- calling it in robloxdev-cli. This is a list and not a rule: of the 11 statics whose name starts with
+-- calling it in robloxdev-cli (every datatype was also checked for a `new` the data lacks; only
+-- CatalogSearchParams had one). This is a list and not a rule: of the 11 statics whose name starts with
 -- an uppercase letter, only `Vector3.FromAxis` and `Vector3.FromNormalId` have a lowercase twin, and
 -- `CFrame.angles`, `Vector3.dot` and `BrickColor.red` fail. (`BrickColor.random` also works, but the
 -- docs already list it.)
 local UNLISTED_STATICS: Map<{ string }> = {
+	-- The docs list its properties but no constructor; `CatalogSearchParams.new()` is how it is made.
+	CatalogSearchParams = { "new" },
 	Vector2 = { "max", "min" },
 	Vector3 = { "fromAxis", "fromNormalId", "max", "min" },
 }
