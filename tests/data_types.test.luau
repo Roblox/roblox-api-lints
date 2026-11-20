@@ -103,3 +103,30 @@ test.suite("build value and parameter types", function(suite)
 		assert.eq(merged.classes.C.members.Mixed.paramTypes, "string,-,Instance,string?")
 	end)
 end)
+
+test.suite("build yielding functions", function(suite)
+	local data = build.build({
+		dump = dumpWith({
+			fn("Fetch", {}, { "Yields" }),
+			fn("Wait", {}, { "CanYield" }),
+			fn("Quick", {}),
+			{ MemberType = "Property", Name = "Odd", Tags = { "Yields" } },
+		}),
+	})
+	local members = data.classes.C.members
+
+	suite:case("marks a function tagged Yields or CanYield", function(assert)
+		assert.eq(members.Fetch.yields, true)
+		assert.eq(members.Wait.yields, true)
+		assert.eq(members.Quick.yields, nil)
+	end)
+
+	suite:case("ignores the tag on anything but a function", function(assert)
+		assert.eq(members.Odd.yields, nil)
+	end)
+
+	suite:case("keeps the flag through a merge", function(assert)
+		local bare = build.build({ dump = dumpWith({ fn("Fetch", {}) }) })
+		assert.eq(build.merge({ bare, data }).classes.C.members.Fetch.yields, true)
+	end)
+end)

@@ -35,6 +35,9 @@ export type Member = {
 	-- comma-separated), as `typeToken` tokens. Dump only. A parameter that needs no check is `-`.
 	valueType: string?,
 	paramTypes: string?,
+	-- A Function the dump tags `Yields`: it can suspend the calling thread (`WaitForChild`, `GetProductInfo`).
+	-- Dump only.
+	yields: boolean?,
 	-- True when the source cannot say what the types are (documentation.json), as opposed to a dump member
 	-- whose types need no check, which has no `valueType` / `paramTypes` either.
 	typesUnknown: boolean?,
@@ -254,6 +257,9 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 			end
 			if mtags.NotScriptable then
 				member.notScriptable = true
+			end
+			if (mtags.Yields or mtags.CanYield) and m.MemberType == "Function" then
+				member.yields = true
 			end
 			if mtags.ReadOnly then
 				member.readOnly = true
@@ -604,6 +610,7 @@ local function fillMember(member: Member, other: Member): Member
 		or (other.valueClass and not member.valueClass)
 		or (other.notScriptable and not member.notScriptable)
 		or (other.readOnly and not member.readOnly)
+		or (other.yields and not member.yields)
 		or valueType ~= member.valueType
 		or paramTypes ~= member.paramTypes
 		or typesUnknown ~= member.typesUnknown
@@ -621,6 +628,7 @@ local function fillMember(member: Member, other: Member): Member
 	filled.valueClass = filled.valueClass or other.valueClass
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
+	filled.yields = filled.yields or other.yields
 	filled.valueType, filled.paramTypes, filled.typesUnknown = valueType, paramTypes, typesUnknown
 	filled.minArgs, filled.maxArgs, filled.argsUnchecked = minArgs, maxArgs, argsUnchecked
 	filled.threadSafety = threadSafety
