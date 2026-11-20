@@ -62,7 +62,8 @@ local function lint(
 	local enumShadowed = false
 	local locals = visitor.create()
 	locals.visitLocal = function(node: syntax.CstLocal)
-		if node.name.text == "Enum" then
+		-- The implicit `self` of `function C:method()` has no name token.
+		if node.name and node.name.text == "Enum" then
 			enumShadowed = true
 		end
 		return true

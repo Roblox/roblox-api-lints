@@ -69,6 +69,12 @@ test.suite("prefer_enum_item", function(suite)
 		assert.eq(found[1].suggestedfix, nil)
 	end)
 
+	suite:case("does not crash on a method definition, whose implicit self has no name", function(assert)
+		local found = check("local C = {}\nfunction C:run() local _ = self; p.Material = 'Plastic' end")
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix.fix, "Enum.Material.Plastic")
+	end)
+
 	suite:case("leaves a lowercase property name to prefer_canonical_case", function(assert)
 		assert.eq(#check("p.material = 'Plastic'"), 0)
 	end)
