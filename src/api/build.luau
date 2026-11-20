@@ -31,6 +31,13 @@ export type Member = {
 	-- Safe is fully usable, ReadSafe can be read but not written, Unsafe throws "not safe to access in
 	-- parallel". Dump only.
 	threadSafety: "Safe" | "ReadSafe" | "Unsafe"?,
+	-- What a script may store in a Property (`valueType`) or pass to each parameter of a Function (`paramTypes`,
+	-- comma-separated), as `typeToken` tokens. Dump only. A parameter that needs no check is `-`.
+	valueType: string?,
+	paramTypes: string?,
+	-- True when the source cannot say what the types are (documentation.json), as opposed to a dump member
+	-- whose types need no check, which has no `valueType` / `paramTypes` either.
+	typesUnknown: boolean?,
 }
 
 export type Class = {
@@ -141,6 +148,48 @@ local function argRange(params: { { type: string?, optional: boolean } }): (numb
 	return minArgs, maxArgs
 end
 
+-- Datatypes whose values never come from a string, number or boolean, so a literal of those is a mistake.
+-- (ContentId, Content and BinaryString take strings; BrickColor takes numbers and strings.)
+local STRICT_DATATYPES: Map<boolean> = {
+	CFrame = true,
+	Color3 = true,
+	NumberRange = true,
+	Rect = true,
+	UDim = true,
+	UDim2 = true,
+	Vector2 = true,
+	Vector3 = true,
+}
+
+-- A dump type reduced to what a literal can be checked against: `string`, `number`, `bool`, `Instance` (any
+-- class), `Enum.Name`, or a STRICT_DATATYPES name. `?` marks a type that also takes nil. Everything else
+-- (Variant, Tuple, Array, Dictionary, Function, other datatypes) is `-`.
+local function typeToken(t: any): string
+	if type(t) ~= "table" or type(t.Name) ~= "string" then
+		return "-"
+	end
+	local name: string = t.Name
+	local optional = name:sub(-1) == "?"
+	if optional then
+		name = name:sub(1, -2)
+	end
+	local token = "-"
+	if t.Category == "Primitive" then
+		if name == "string" or name == "bool" then
+			token = name
+		elseif name == "int" or name == "int64" or name == "float" or name == "double" then
+			token = "number"
+		end
+	elseif t.Category == "Class" then
+		token = "Instance"
+	elseif t.Category == "Enum" then
+		token = `Enum.{name}`
+	elseif t.Category == "DataType" and STRICT_DATATYPES[name] then
+		token = name
+	end
+	return if optional and token ~= "-" then token .. "?" else token
+end
+
 local function docDeprecation(docClasses: Map<any>, className: string, memberName: string): string?
 	local cls = docClasses[className]
 	if not cls then
@@ -224,14 +273,26 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 					member.argsUnchecked = true
 				else
 					local params = {}
+					local tokens = {}
 					for _, p in list(m.Parameters) do
 						table.insert(params, { type = p.Type and p.Type.Name, optional = p.Default ~= nil })
+						table.insert(tokens, typeToken(p.Type))
 					end
 					member.minArgs, member.maxArgs = argRange(params)
+					for _, token in tokens do
+						if token ~= "-" then
+							member.paramTypes = table.concat(tokens, ",")
+							break
+						end
+					end
 				end
 			end
 			-- Property value types and function return types let the resolver follow
 			-- chains like `workspace.CurrentCamera:ScreenPointToRay(...)`.
+			if m.MemberType == "Property" then
+				local token = typeToken(m.ValueType)
+				member.valueType = if token ~= "-" then token else nil
+			end
 			local valueType = if m.MemberType == "Property" then m.ValueType else m.ReturnType
 			if valueType and valueType.Category == "Class" then
 				member.valueClass = valueType.Name
@@ -286,7 +347,7 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 
 		for _, entry in MEMBER_SECTIONS do
 			for _, m in list(cls[entry.section]) do
-				local member: Member = { kind = entry.kind }
+				local member: Member = { kind = entry.kind, typesUnknown = true }
 				local read, write
 				if type(m.security) == "table" then
 					read, write = m.security.read, m.security.write
@@ -518,8 +579,23 @@ local function mergeThreadSafety(member: Member, other: Member): "Safe" | "ReadS
 	return if THREAD_SAFETY_RANK[a] >= THREAD_SAFETY_RANK[b] then a else b
 end
 
+-- Types from two sources. A source that cannot say (docs) defers to the other. Two that can must agree,
+-- or the member is not checked: a project's build may accept a literal the bundled snapshot rejects.
+local function mergeTypes(member: Member, other: Member, argsUnchecked: boolean?): (string?, string?, boolean?)
+	if member.typesUnknown then
+		return other.valueType, if argsUnchecked then nil else other.paramTypes, other.typesUnknown
+	end
+	if other.typesUnknown then
+		return member.valueType, if argsUnchecked then nil else member.paramTypes, nil
+	end
+	local valueType = if member.valueType == other.valueType then member.valueType else nil
+	local paramTypes = if member.paramTypes == other.paramTypes and not argsUnchecked then member.paramTypes else nil
+	return valueType, paramTypes, nil
+end
+
 local function fillMember(member: Member, other: Member): Member
 	local minArgs, maxArgs, argsUnchecked = mergeArgs(member, other)
+	local valueType, paramTypes, typesUnknown = mergeTypes(member, other, argsUnchecked)
 	local threadSafety = mergeThreadSafety(member, other)
 	local needsFill = (other.deprecated and not member.deprecated)
 		or threadSafety ~= member.threadSafety
@@ -528,6 +604,9 @@ local function fillMember(member: Member, other: Member): Member
 		or (other.valueClass and not member.valueClass)
 		or (other.notScriptable and not member.notScriptable)
 		or (other.readOnly and not member.readOnly)
+		or valueType ~= member.valueType
+		or paramTypes ~= member.paramTypes
+		or typesUnknown ~= member.typesUnknown
 		or minArgs ~= member.minArgs
 		or maxArgs ~= member.maxArgs
 		or argsUnchecked ~= member.argsUnchecked
@@ -542,6 +621,7 @@ local function fillMember(member: Member, other: Member): Member
 	filled.valueClass = filled.valueClass or other.valueClass
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
+	filled.valueType, filled.paramTypes, filled.typesUnknown = valueType, paramTypes, typesUnknown
 	filled.minArgs, filled.maxArgs, filled.argsUnchecked = minArgs, maxArgs, argsUnchecked
 	filled.threadSafety = threadSafety
 	return filled
