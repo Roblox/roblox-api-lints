@@ -130,6 +130,15 @@ for _, name in sortedKeys(data.classes) do
 		if m.argsUnchecked then
 			table.insert(mfields, "argsUnchecked = true")
 		end
+		if m.typesUnknown then
+			table.insert(mfields, "typesUnknown = true")
+		end
+		if m.valueType then
+			table.insert(mfields, `valueType = {q(m.valueType)}`)
+		end
+		if m.paramTypes then
+			table.insert(mfields, `paramTypes = {q(m.paramTypes)}`)
+		end
 		if m.threadSafety then
 			table.insert(mfields, `threadSafety = {q(m.threadSafety)}`)
 		end

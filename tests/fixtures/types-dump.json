@@ -1,0 +1,49 @@
+{
+  "Classes": [
+    { "Name": "Instance", "Superclass": "<<<ROOT>>>", "Tags": [], "Members": [
+      { "MemberType": "Property", "Name": "Name", "Tags": [], "Security": "None", "ValueType": { "Category": "Primitive", "Name": "string" } },
+      { "MemberType": "Property", "Name": "Parent", "Tags": [], "Security": "None", "ValueType": { "Category": "Class", "Name": "Instance" } },
+      { "MemberType": "Property", "Name": "ClassName", "Tags": ["ReadOnly"], "Security": "None", "ValueType": { "Category": "Primitive", "Name": "string" } },
+      { "MemberType": "Function", "Name": "FindFirstChild", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "name", "Type": { "Category": "Primitive", "Name": "string" } },
+        { "Name": "recursive", "Default": "false", "Type": { "Category": "Primitive", "Name": "bool" } }
+      ] },
+      { "MemberType": "Function", "Name": "IsDescendantOf", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "ancestor", "Type": { "Category": "Class", "Name": "Instance" } }
+      ] },
+      { "MemberType": "Function", "Name": "SetAttribute", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "attribute", "Type": { "Category": "Primitive", "Name": "string" } },
+        { "Name": "value", "Type": { "Category": "Group", "Name": "Variant" } }
+      ] },
+      { "MemberType": "Function", "Name": "WaitForChild", "Tags": ["CustomLuaState"], "Security": "None", "Parameters": [
+        { "Name": "childName", "Type": { "Category": "Primitive", "Name": "string" } }
+      ] }
+    ] },
+    { "Name": "BasePart", "Superclass": "Instance", "Tags": ["NotCreatable"], "Members": [
+      { "MemberType": "Property", "Name": "Size", "Tags": [], "Security": "None", "ValueType": { "Category": "DataType", "Name": "Vector3" } },
+      { "MemberType": "Property", "Name": "Transparency", "Tags": [], "Security": "None", "ValueType": { "Category": "Primitive", "Name": "float" } },
+      { "MemberType": "Property", "Name": "Anchored", "Tags": [], "Security": "None", "ValueType": { "Category": "Primitive", "Name": "bool" } },
+      { "MemberType": "Property", "Name": "Material", "Tags": [], "Security": "None", "ValueType": { "Category": "Enum", "Name": "Material" } },
+      { "MemberType": "Property", "Name": "Texture", "Tags": [], "Security": "None", "ValueType": { "Category": "DataType", "Name": "ContentId" } },
+      { "MemberType": "Function", "Name": "Scale", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "factor", "Type": { "Category": "Primitive", "Name": "float" } }
+      ] },
+      { "MemberType": "Function", "Name": "MoveTo", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "position", "Type": { "Category": "DataType", "Name": "Vector3" } }
+      ] },
+      { "MemberType": "Function", "Name": "SetMaterial", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "material", "Type": { "Category": "Enum", "Name": "Material" } }
+      ] },
+      { "MemberType": "Function", "Name": "Pick", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "what", "Type": { "Category": "Primitive", "Name": "float" } }
+      ] }
+    ] },
+    { "Name": "Part", "Superclass": "BasePart", "Tags": [], "Members": [] },
+    { "Name": "WedgePart", "Superclass": "BasePart", "Tags": [], "Members": [
+      { "MemberType": "Function", "Name": "Pick", "Tags": [], "Security": "None", "Parameters": [
+        { "Name": "what", "Type": { "Category": "Primitive", "Name": "string" } }
+      ] }
+    ] }
+  ],
+  "Enums": [ { "Name": "Material", "Items": [ { "Name": "Plastic", "Value": 256 }, { "Name": "Brick", "Value": 512 } ] } ]
+}
