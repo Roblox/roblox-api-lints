@@ -20,6 +20,13 @@ export type Member = {
 	deprecationMessage: string?,
 	preferred: string?,
 	valueClass: string?,
+	-- Argument counts for a Function, from its parameter list. Dump only: documentation.json defaults are empty
+	-- strings for optional and required parameters alike. Parameters that accept being omitted (a default,
+	-- a Variant, a `T?`) do not count toward minArgs; maxArgs is nil when a Tuple makes it unbounded.
+	minArgs: number?,
+	maxArgs: number?,
+	-- A function whose parameters the dump cannot describe (CustomLuaState). No source's counts apply to it.
+	argsUnchecked: boolean?,
 }
 
 export type Class = {
@@ -113,6 +120,23 @@ local MEMBER_SECTIONS: { { section: string, kind: "Property" | "Function" | "Eve
 	{ section = "callbacks", kind = "Callback" },
 }
 
+-- A parameter the engine accepts as missing: it has a default, or its type takes nil (`Variant`, `T?`) or
+-- spreads (`Tuple`). `SetAttribute("a")` and `Create(instance, info)` work without their last value.
+local function argRange(params: { { type: string?, optional: boolean } }): (number, number?)
+	local minArgs = 0
+	local maxArgs: number? = #params
+	for i, param in params do
+		local typeName = param.type or ""
+		if typeName == "Tuple" then
+			maxArgs = nil
+		end
+		if not (param.optional or typeName == "Variant" or typeName == "Tuple" or typeName:sub(-1) == "?") then
+			minArgs = i
+		end
+	end
+	return minArgs, maxArgs
+end
+
 local function docDeprecation(docClasses: Map<any>, className: string, memberName: string): string?
 	local cls = docClasses[className]
 	if not cls then
@@ -186,6 +210,19 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 				member.deprecationMessage = docDeprecation(docClasses, cls.Name, m.Name)
 			end
 			member.preferred = preferred
+			-- CustomLuaState functions parse their own arguments: WaitForChild(name) works though the dump lists
+			-- `timeOut` without a default. They are marked so a merge cannot fill counts back in.
+			if m.MemberType == "Function" then
+				if mtags.CustomLuaState then
+					member.argsUnchecked = true
+				else
+					local params = {}
+					for _, p in list(m.Parameters) do
+						table.insert(params, { type = p.Type and p.Type.Name, optional = p.Default ~= nil })
+					end
+					member.minArgs, member.maxArgs = argRange(params)
+				end
+			end
 			-- Property value types and function return types let the resolver follow
 			-- chains like `workspace.CurrentCamera:ScreenPointToRay(...)`.
 			local valueType = if m.MemberType == "Property" then m.ValueType else m.ReturnType
@@ -447,13 +484,33 @@ end
 
 -- What a member says about itself that one source can leave out. Security is deliberately not
 -- here: when sources disagree about it, the earlier source wins.
+-- Argument counts from two sources: the widest range either accepts, so a call is reported only when no
+-- source accepts it. A function either source cannot describe is not checked at all.
+local function mergeArgs(member: Member, other: Member): (number?, number?, boolean?)
+	if member.argsUnchecked or other.argsUnchecked then
+		return nil, nil, true
+	end
+	if not member.minArgs then
+		return other.minArgs, other.maxArgs, nil
+	end
+	if not other.minArgs then
+		return member.minArgs, member.maxArgs, nil
+	end
+	local maxArgs = if member.maxArgs and other.maxArgs then math.max(member.maxArgs, other.maxArgs) else nil
+	return math.min(member.minArgs, other.minArgs), maxArgs, nil
+end
+
 local function fillMember(member: Member, other: Member): Member
+	local minArgs, maxArgs, argsUnchecked = mergeArgs(member, other)
 	local needsFill = (other.deprecated and not member.deprecated)
 		or (other.deprecationMessage and not member.deprecationMessage)
 		or (other.preferred and not member.preferred)
 		or (other.valueClass and not member.valueClass)
 		or (other.notScriptable and not member.notScriptable)
 		or (other.readOnly and not member.readOnly)
+		or minArgs ~= member.minArgs
+		or maxArgs ~= member.maxArgs
+		or argsUnchecked ~= member.argsUnchecked
 	if not needsFill then
 		return member
 	end
@@ -465,6 +522,7 @@ local function fillMember(member: Member, other: Member): Member
 	filled.valueClass = filled.valueClass or other.valueClass
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
+	filled.minArgs, filled.maxArgs, filled.argsUnchecked = minArgs, maxArgs, argsUnchecked
 	return filled
 end
 
