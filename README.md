@@ -77,6 +77,8 @@ This was checked by running each name in `robloxdev-cli`, not inferred from the 
 
 `prefer_canonical_case` reports the lowercase member names and `Vector3.fromAxis` / `fromNormalId` as `info`, with the capitalized name as the fix. `Vector3.min`, `max` and `BrickColor.random` have no canonical twin and are not reported. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
 
+To apply the fixes, run `lute lint --auto-fix <paths>`. It rewrites each lowercase name in place, from both `prefer_canonical_case` and `deprecated_api`. lute assumes fixes do not overlap, so review the diff after running it.
+
 ## Data
 
 ```sh
