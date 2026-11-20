@@ -345,8 +345,42 @@ local function addMissing(into: Map<boolean>, from: Map<boolean>)
 	end
 end
 
---- Accepts everything any of `sources` knows. Earlier sources win where they overlap, and a
---- class's kind (service, creatable) is known if any source that has the class knows it.
+-- What a member says about itself that one source can leave out. Security is deliberately not
+-- here: when sources disagree about it, the earlier source wins.
+local function fillMember(member: Member, other: Member): Member
+	local needsFill = (other.deprecated and not member.deprecated)
+		or (other.deprecationMessage and not member.deprecationMessage)
+		or (other.preferred and not member.preferred)
+		or (other.valueClass and not member.valueClass)
+		or (other.notScriptable and not member.notScriptable)
+		or (other.readOnly and not member.readOnly)
+	if not needsFill then
+		return member
+	end
+	-- Sources share their member tables, so copy before changing one.
+	local filled = table.clone(member)
+	filled.deprecated = filled.deprecated or other.deprecated
+	filled.deprecationMessage = filled.deprecationMessage or other.deprecationMessage
+	filled.preferred = filled.preferred or other.preferred
+	filled.valueClass = filled.valueClass or other.valueClass
+	filled.notScriptable = filled.notScriptable or other.notScriptable
+	filled.readOnly = filled.readOnly or other.readOnly
+	return filled
+end
+
+local function fillEnumItem(item: EnumItem, other: EnumItem): EnumItem
+	if (other.deprecated and not item.deprecated) or (other.deprecationMessage and not item.deprecationMessage) then
+		return {
+			deprecated = item.deprecated or other.deprecated,
+			deprecationMessage = item.deprecationMessage or other.deprecationMessage,
+		}
+	end
+	return item
+end
+
+--- Accepts everything any of `sources` knows, and keeps a deprecation any of them reports.
+--- Earlier sources win where they disagree on anything else, and a class's kind (service,
+--- creatable) is known if any source that has the class knows it.
 local function merge(sources: { ApiData }): ApiData
 	if #sources == 1 then
 		return sources[1]
@@ -373,15 +407,16 @@ local function merge(sources: { ApiData }): ApiData
 				merged.classes[name] = into
 			else
 				into.super = into.super or cls.super
+				into.deprecated = into.deprecated or cls.deprecated
+				into.deprecationMessage = into.deprecationMessage or cls.deprecationMessage
 				if not cls.kindUnknown then
 					into.service = into.service or cls.service
 					into.notCreatable = into.notCreatable or cls.notCreatable
 					into.kindUnknown = nil
 				end
 				for memberName, member in cls.members do
-					if not into.members[memberName] then
-						into.members[memberName] = member
-					end
+					local existing = into.members[memberName]
+					into.members[memberName] = if existing then fillMember(existing, member) else member
 				end
 			end
 		end
@@ -392,9 +427,8 @@ local function merge(sources: { ApiData }): ApiData
 				merged.enums[name] = table.clone(items)
 			else
 				for itemName, item in items do
-					if not into[itemName] then
-						into[itemName] = item
-					end
+					local existing = into[itemName]
+					into[itemName] = if existing then fillEnumItem(existing, item) else item
 				end
 			end
 		end

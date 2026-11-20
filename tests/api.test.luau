@@ -206,3 +206,44 @@ test.suite("merging with the bundled snapshot", function(suite)
 		api.use({ globals = {} })
 	end)
 end)
+
+test.suite("merging keeps what any source reports", function(suite)
+	local function data(member: { [string]: unknown }, enumItem: { [string]: unknown }): any
+		return {
+			version = "v",
+			classes = { X = { members = { m = member } } },
+			enums = { E = { i = enumItem } },
+			datatypes = {},
+			libraries = {},
+			globals = {},
+		}
+	end
+
+	local plain = data({ kind = "Function" }, {})
+	local deprecated = data({ kind = "Function", deprecated = true, deprecationMessage = "Use n." }, { deprecated = true })
+
+	suite:case("a deprecation in a later source is kept", function(assert)
+		local merged = build.merge({ plain, deprecated })
+		assert.eq(merged.classes.X.members.m.deprecated, true)
+		assert.eq(merged.classes.X.members.m.deprecationMessage, "Use n.")
+		assert.eq(merged.enums.E.i.deprecated, true)
+	end)
+
+	suite:case("a deprecation in an earlier source is kept", function(assert)
+		local merged = build.merge({ deprecated, plain })
+		assert.eq(merged.classes.X.members.m.deprecated, true)
+		assert.eq(merged.enums.E.i.deprecated, true)
+	end)
+
+	suite:case("the sources are not modified", function(assert)
+		build.merge({ plain, deprecated })
+		assert.eq(plain.classes.X.members.m.deprecated, nil)
+		assert.eq(plain.enums.E.i.deprecated, nil)
+	end)
+
+	suite:case("the earlier source wins on security", function(assert)
+		local locked = data({ kind = "Function", security = "PluginSecurity" }, {})
+		assert.eq(build.merge({ plain, locked }).classes.X.members.m.security, nil)
+		assert.eq(build.merge({ locked, plain }).classes.X.members.m.security, "PluginSecurity")
+	end)
+end)
