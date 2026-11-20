@@ -57,8 +57,21 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 
-	local function check(binary: syntax.CstExprBinary, property: syntax.CstExpr, other: syntax.CstExpr)
+	-- A local, parameter or loop variable named `Enum` anywhere in the file: a fix that writes `Enum.X.Y` could
+	-- then index it instead of the global, so no fix is offered.
+	local enumShadowed = false
+	local locals = visitor.create()
+	locals.visitLocal = function(node: syntax.CstLocal)
+		if node.name.text == "Enum" then
+			enumShadowed = true
+		end
+		return true
+	end
+	visitor.visit(root, locals)
+
+	local function check(binary: syntax.CstExprBinary, operand: syntax.CstExpr, other: syntax.CstExpr)
 		local lit = literal.of(other)
+		local property = literal.unwrap(operand)
 		if not lit or lit.kind == "nil" or property.tag ~= "indexname" then
 			return
 		end
@@ -81,9 +94,9 @@ local function lint(
 
 		local always = if binary.operator.text == "==" then "false" else "true"
 		local base = if token:sub(-1) == "?" then token:sub(1, -2) else token
-		local typeName = if base:sub(1, 5) == "Enum." then `an {base}` else if base == "bool" then "a bool" else `a {base}`
+		local typeName = if base:sub(1, 5) == "Enum." or base == "Instance" then `an {base}` else `a {base}`
 		local fix: { location: syntax.Span, fix: string }? = nil
-		if base:sub(1, 5) == "Enum." and lit.kind == "string" then
+		if base:sub(1, 5) == "Enum." and lit.kind == "string" and not enumShadowed then
 			local enumName = base:sub(6)
 			local items = api.enum(enumName)
 			if items and items[lit.text :: string] then
