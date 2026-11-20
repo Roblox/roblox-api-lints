@@ -9,6 +9,7 @@ local test = require("@std/test")
 
 local deprecatedApi = require("@rules/deprecated_api")
 local invalidClassName = require("@rules/invalid_class_name")
+local preferCanonicalCase = require("@rules/prefer_canonical_case")
 local unknownEnum = require("@rules/unknown_enum")
 local unknownMember = require("@rules/unknown_member")
 
@@ -287,13 +288,10 @@ test.suite("lowercase-first-letter member names", function(suite)
 		assert.eq(#messages(invalidClassName, 'local p = Instance.new("part")'), 1)
 	end)
 
-	suite:case("are reported as hints only when asked", function(assert)
+	suite:case("are not deprecations, which prefer_canonical_case reports instead", function(assert)
 		local src = 'local p = Instance.new("Part")\nlocal a = p.anchored'
 		assert.eq(#violations(deprecatedApi, src), 0)
-		local hints = violations(deprecatedApi, src, { reportLegacyAliases = true })
-		assert.eq(#hints, 1)
-		assert.eq(hints[1].severity, "hint")
-		assert.eq(hints[1].suggestedfix.fix, "Anchored")
+		assert.eq(#violations(preferCanonicalCase, src), 1)
 	end)
 end)
 
@@ -407,12 +405,13 @@ test.suite("lowercase names: the cases a review found", function(suite)
 		assert.neq(string.find(security[1], "StudioService.GetUserId requires", 1, true), nil)
 	end)
 
-	suite:case("the alias hint yields to a preferred name so two fixes never share a token", function(assert)
+	suite:case("prefer_canonical_case yields to a preferred name so two fixes never share a token", function(assert)
 		local src = "local p = Instance.new('Part')\np:oldName()"
-		local found = violations(deprecatedApi, src, { reportLegacyAliases = true }, config({ dump = DUMP }))
+		local found = violations(deprecatedApi, src, nil, config({ dump = DUMP }))
 		assert.eq(#found, 1)
 		assert.eq(found[1].suggestedfix.fix, "NewName")
 		assert.neq(string.find(found[1].message, "Instance.OldName is deprecated", 1, true), nil)
+		assert.eq(#violations(preferCanonicalCase, src, nil, config({ dump = DUMP })), 0)
 	end)
 end)
 
@@ -477,5 +476,77 @@ test.suite("merging fills every field a source can leave out", function(suite)
 		assert.eq(bare.classes.X.deprecated, nil)
 		assert.eq(bare.classes.X.members.m.preferred, nil)
 		assert.eq(bare.enums.E.i.deprecationMessage, nil)
+	end)
+end)
+
+test.suite("prefer_canonical_case", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("reports a lowercase member as info, with the capitalized name as the fix", function(assert)
+		local found = violations(preferCanonicalCase, part .. "local a = p.anchored")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "info")
+		assert.eq(found[1].suggestedfix.fix, "Anchored")
+		assert.neq(string.find(found[1].message, "'anchored' works but is a nonstandard lowercase name", 1, true), nil)
+	end)
+
+	suite:case("covers methods and events", function(assert)
+		-- `getChildren` and `getService` are listed in the dump as deprecated aliases, so deprecated_api owns them.
+		local src = part .. "p:getAttribute('a')\nlocal t = p.touched\np:getFullName()"
+		assert.eq(fixes(preferCanonicalCase, src), { "GetAttribute", "Touched", "GetFullName" })
+	end)
+
+	suite:case("is quiet about canonical names", function(assert)
+		local src = part .. "p:GetFullName()\nlocal a = p.Anchored\nlocal runService = game:GetService('RunService')\nrunService.RenderStepped:Connect(f)"
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+		assert.eq(#violations(preferCanonicalCase, src:gsub("RenderStepped", "renderStepped")), 1)
+	end)
+
+	suite:case("covers members read off game, workspace and script", function(assert)
+		assert.eq(fixes(preferCanonicalCase, "local a = workspace.terrain\nlocal b = workspace.streamingEnabled\nlocal c = game.jobId"), { "Terrain", "StreamingEnabled", "JobId" })
+	end)
+
+	suite:case("does not rewrite to a canonical name that is itself deprecated", function(assert)
+		assert.eq(#violations(preferCanonicalCase, "local a = workspace:findPartOnRay(r)"), 0)
+	end)
+
+	suite:case("offers a static fix only when the configured data lists the new name", function(assert)
+		local src = "local a = Vector3.fromAxis(x)"
+		assert.eq(#violations(preferCanonicalCase, src), 1)
+		-- The mini docs list no `FromAxis`, so the fix would be an unknown member.
+		assert.eq(#violations(preferCanonicalCase, src, nil, docsOnly()), 0)
+	end)
+
+	suite:case("leaves names the dump lists as deprecated aliases to deprecated_api", function(assert)
+		local src = part .. "local a = p.archivable"
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+		assert.eq(#violations(deprecatedApi, src), 1)
+	end)
+
+	suite:case("does not report names the engine does not tolerate", function(assert)
+		assert.eq(#violations(preferCanonicalCase, part .. "local a = p.ANCHORED"), 0)
+		assert.eq(#violations(preferCanonicalCase, part .. "local a = p.anchord"), 0)
+	end)
+
+	suite:case("covers the datatype statics that have an older lowercase name", function(assert)
+		local found = violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)\nlocal b = Vector3.fromNormalId(y)")
+		assert.eq(#found, 2)
+		assert.eq(found[1].suggestedfix.fix, "FromAxis")
+		assert.eq(found[2].suggestedfix.fix, "FromNormalId")
+	end)
+
+	suite:case("does not report lowercase statics that have no canonical twin", function(assert)
+		-- `Vector2.Max(a, b)` fails in the engine, so `max` is the only name there is.
+		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.max(x, y)\nlocal b = Vector2.min(x, y)\nlocal c = BrickColor.random()"), 0)
+	end)
+
+	suite:case("ignores a local that shadows a datatype", function(assert)
+		assert.eq(#violations(preferCanonicalCase, "local Vector3 = {}\nlocal a = Vector3.fromAxis(x)"), 0)
+	end)
+
+	suite:case("works on configured data", function(assert)
+		local src = part .. "local a = p.anchored"
+		assert.eq(#violations(preferCanonicalCase, src, nil, config({ dump = DUMP })), 0)
+		assert.eq(#violations(preferCanonicalCase, 'local p = Instance.new("Part")\np:destroy()', nil, config({ dump = DUMP })), 1)
 	end)
 end)
