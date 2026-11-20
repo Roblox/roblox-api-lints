@@ -31,6 +31,10 @@ export type Member = {
 	-- Safe is fully usable, ReadSafe can be read but not written, Unsafe throws "not safe to access in
 	-- parallel". Dump only.
 	threadSafety: "Safe" | "ReadSafe" | "Unsafe"?,
+	-- What a script may store in a Property (`valueType`) or pass to each parameter of a Function (`paramTypes`,
+	-- comma-separated), as `typeToken` tokens. Dump only. A parameter that needs no check is `-`.
+	valueType: string?,
+	paramTypes: string?,
 }
 
 export type Class = {
@@ -141,6 +145,48 @@ local function argRange(params: { { type: string?, optional: boolean } }): (numb
 	return minArgs, maxArgs
 end
 
+-- Datatypes whose values never come from a string, number or boolean, so a literal of those is a mistake.
+-- (ContentId, Content and BinaryString take strings; BrickColor takes numbers and strings.)
+local STRICT_DATATYPES: Map<boolean> = {
+	CFrame = true,
+	Color3 = true,
+	NumberRange = true,
+	Rect = true,
+	UDim = true,
+	UDim2 = true,
+	Vector2 = true,
+	Vector3 = true,
+}
+
+-- A dump type reduced to what a literal can be checked against: `string`, `number`, `bool`, `Instance` (any
+-- class), `Enum.Name`, or a STRICT_DATATYPES name. `?` marks a type that also takes nil. Everything else
+-- (Variant, Tuple, Array, Dictionary, Function, other datatypes) is `-`.
+local function typeToken(t: any): string
+	if type(t) ~= "table" or type(t.Name) ~= "string" then
+		return "-"
+	end
+	local name: string = t.Name
+	local optional = name:sub(-1) == "?"
+	if optional then
+		name = name:sub(1, -2)
+	end
+	local token = "-"
+	if t.Category == "Primitive" then
+		if name == "string" or name == "bool" then
+			token = name
+		elseif name == "int" or name == "int64" or name == "float" or name == "double" then
+			token = "number"
+		end
+	elseif t.Category == "Class" then
+		token = "Instance"
+	elseif t.Category == "Enum" then
+		token = `Enum.{name}`
+	elseif t.Category == "DataType" and STRICT_DATATYPES[name] then
+		token = name
+	end
+	return if optional and token ~= "-" then token .. "?" else token
+end
+
 local function docDeprecation(docClasses: Map<any>, className: string, memberName: string): string?
 	local cls = docClasses[className]
 	if not cls then
@@ -224,14 +270,26 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 					member.argsUnchecked = true
 				else
 					local params = {}
+					local tokens = {}
 					for _, p in list(m.Parameters) do
 						table.insert(params, { type = p.Type and p.Type.Name, optional = p.Default ~= nil })
+						table.insert(tokens, typeToken(p.Type))
 					end
 					member.minArgs, member.maxArgs = argRange(params)
+					for _, token in tokens do
+						if token ~= "-" then
+							member.paramTypes = table.concat(tokens, ",")
+							break
+						end
+					end
 				end
 			end
 			-- Property value types and function return types let the resolver follow
 			-- chains like `workspace.CurrentCamera:ScreenPointToRay(...)`.
+			if m.MemberType == "Property" then
+				local token = typeToken(m.ValueType)
+				member.valueType = if token ~= "-" then token else nil
+			end
 			local valueType = if m.MemberType == "Property" then m.ValueType else m.ReturnType
 			if valueType and valueType.Category == "Class" then
 				member.valueClass = valueType.Name
@@ -528,6 +586,8 @@ local function fillMember(member: Member, other: Member): Member
 		or (other.valueClass and not member.valueClass)
 		or (other.notScriptable and not member.notScriptable)
 		or (other.readOnly and not member.readOnly)
+		or (other.valueType and not member.valueType)
+		or (other.paramTypes and not member.paramTypes and not argsUnchecked)
 		or minArgs ~= member.minArgs
 		or maxArgs ~= member.maxArgs
 		or argsUnchecked ~= member.argsUnchecked
@@ -542,6 +602,8 @@ local function fillMember(member: Member, other: Member): Member
 	filled.valueClass = filled.valueClass or other.valueClass
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
+	filled.valueType = filled.valueType or other.valueType
+	filled.paramTypes = if argsUnchecked then nil else filled.paramTypes or other.paramTypes
 	filled.minArgs, filled.maxArgs, filled.argsUnchecked = minArgs, maxArgs, argsUnchecked
 	filled.threadSafety = threadSafety
 	return filled
