@@ -31,4 +31,4 @@ local function of(expr: syntax.CstExpr): Literal?
 	return nil
 end
 
-return table.freeze({ of = of })
+return table.freeze({ of = of, unwrap = unwrap })
