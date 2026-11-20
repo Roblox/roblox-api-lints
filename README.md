@@ -41,7 +41,7 @@ Clone this repo and point lute at the rules (needs lute 1.0.1 nightly 20260820 o
 lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 ```
 
-The manual `LPM Publish` workflow publishes the package to LPM as `RobloxApiLints` (a dry run by default). No version has been published yet. Rotriever publishing is not set up: it needs the lua-ecosystem GitHub App token for this repo, which is a `github-config` change. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
+`RobloxApiLints` 0.1.0 is published to LPM (registry `apis.simulprod.com`) by the manual `LPM Publish` workflow, which is a dry run unless you turn that input off. Versions are immutable, so bump `version` in `pkg.luau` before publishing again. Rotriever publishing is not set up: it needs the lua-ecosystem GitHub App token for this repo, which is a `github-config` change. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
 
 The package ships the rules and an API snapshot of one Studio release (`api.version`). Code that targets newer APIs needs a newer package version.
 
