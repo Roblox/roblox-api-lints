@@ -16,6 +16,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `prefer_canonical_case` | info / error | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`); an error when the name is assigned |
 | `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
 | `not_scriptable_member` | error | members tagged `NotScriptable`, which scripts cannot reach |
+| `dot_method_call` | error | a method called with `.` instead of `:` (`part.Destroy()`, `part.FindFirstChild("x")`); autofix to `:` |
 | `wrong_argument_count` | error | method calls with too few arguments (`part:FindFirstChild()`); `options.reportExtra = true` also warns about extra ones, which the engine ignores. Needs a Full API dump: a docs-only config has no argument data |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
