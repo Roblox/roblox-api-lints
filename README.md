@@ -35,11 +35,13 @@ writes to unknown keys.
 
 ## Use it
 
-Add the package as a Rotriever dev dependency, copy `examples/consumer.config.luau` to your project root as `.config.luau`, run `rotrieve install`, then:
+Clone this repo and point lute at the rules (needs lute 1.0.1 nightly 20260820 or newer):
 
 ```sh
-lute lint --no-default-lints <paths...>
+lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 ```
+
+The package is also published to LPM as `RobloxApiLints` by the manual `LPM Publish` workflow (a dry run by default). Rotriever publishing is not set up: it needs the lua-ecosystem GitHub App token for this repo, which is a `github-config` change. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
 
 The package ships the rules and an API snapshot of one Studio release (`api.version`). Code that targets newer APIs needs a newer package version.
 

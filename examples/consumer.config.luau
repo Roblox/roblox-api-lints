@@ -1,4 +1,4 @@
--- Example `.config.luau` for a project that installs the package with Rotriever:
+-- Example `.config.luau` for a project that installs the package under ./Packages (for example with Rotriever):
 --
 --   [dev_dependencies]
 --   RobloxApiLints = "0.1.0"
