@@ -115,3 +115,8 @@ changelog).
 lute test tests
 lute lint --no-default-lints -r src/rules <paths...>
 ```
+
+Tests live one file per rule or topic in `tests/`, so adding a rule touches only its own file:
+`tests/<rule_name>.test.luau` holds a rule's tests, `tests/data_*.test.luau` cover how the API data is built,
+configured and merged, and `tests/helpers.luau` has the shared helpers (`violations`, `config`, `docsOnly`,
+the fixture paths). To add a rule, copy a small one such as `tests/assign_to_readonly.test.luau`.
