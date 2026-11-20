@@ -91,6 +91,12 @@ test.suite("comparison_type_mismatch", function(suite)
 		assert.eq(fixes(comparisonTypeMismatch, 'local p = Instance.new("Part")\nlocal _ = p.Material == "Brick"'), { "Enum.Material.Brick" })
 	end)
 
+	suite:case("does not crash on a method definition, whose implicit self has no name", function(assert)
+		local found = check("local C = {}\nfunction C:run() local _ = self; local _ = p.Material == 'Plastic' end")
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix.fix, "Enum.Material.Plastic")
+	end)
+
 	suite:case("ignores receivers that are not engine instances and members it does not know", function(assert)
 		assert.eq(#check("local t = {}\nlocal _ = t.Name == 5\nlocal _ = p.Nope == 5"), 0)
 	end)
