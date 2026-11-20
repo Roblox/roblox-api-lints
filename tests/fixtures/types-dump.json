@@ -48,5 +48,5 @@
       ] }
     ] }
   ],
-  "Enums": [ { "Name": "Material", "Items": [ { "Name": "Plastic", "Value": 256 }, { "Name": "Brick", "Value": 512 } ] } ]
+  "Enums": [ { "Name": "Material", "Items": [ { "Name": "Plastic", "Value": 256 }, { "Name": "Brick", "Value": 512 }, { "Name": "Old", "Value": 1, "Tags": ["Deprecated"] } ] } ]
 }

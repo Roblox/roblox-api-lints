@@ -14,6 +14,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
 | `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
 | `prefer_canonical_case` | info / error | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`); an error when the name is assigned |
+| `prefer_enum_item` | info | an enum item written as a string where the engine takes the enum (`part.Material = "Plastic"`, `humanoid:ChangeState("Jumping")`); the standard form is `Enum.Material.Plastic`, and the fix writes it. The string works, so this is low severity. Unknown names and numbers are not reported. Needs a Full API dump |
 | `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
 | `not_scriptable_member` | error | members tagged `NotScriptable`, which scripts cannot reach |
 | `dot_method_call` | error | a method called with `.` instead of `:` (`part.Destroy()`, `part.FindFirstChild("x")`); autofix to `:` |
