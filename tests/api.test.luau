@@ -8,6 +8,7 @@ local path = require("@std/path")
 local test = require("@std/test")
 
 local deprecatedApi = require("@rules/deprecated_api")
+local dotMethodCall = require("@rules/dot_method_call")
 local invalidClassName = require("@rules/invalid_class_name")
 local assignToReadonly = require("@rules/assign_to_readonly")
 local preferCanonicalCase = require("@rules/prefer_canonical_case")
@@ -616,5 +617,35 @@ test.suite("receiver resolution", function(suite)
 
 	suite:case("still resolves an annotation that names an engine class", function(assert)
 		assert.eq(#violations(preferCanonicalCase, "local function f(p: Part)\n\tlocal a = p.anchored\nend"), 1)
+	end)
+end)
+
+test.suite("dot_method_call", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("reports a method called with a dot and no arguments, fixed to a colon", function(assert)
+		local found = violations(dotMethodCall, part .. "p.Destroy()")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.eq(found[1].suggestedfix.fix, ":")
+	end)
+
+	suite:case("reports a first argument that cannot be the instance", function(assert)
+		local src = part .. 'p.FindFirstChild("x")\np.IsA(5)\nworkspace.Raycast(Vector3.zero, Vector3.one)\np.FindFirstChild(nil)\np.GetPropertyChangedSignal({})'
+		assert.eq(#violations(dotMethodCall, src), 5)
+	end)
+
+	suite:case("accepts the receiver passed as self, and leaves an ambiguous first argument alone", function(assert)
+		local src = part .. 'local q = p:Clone()\np.FindFirstChild(p, "x")\np.IsDescendantOf(q, p)'
+		assert.eq(#violations(dotMethodCall, src), 0)
+	end)
+
+	suite:case("does not touch a colon call, a property or a signal", function(assert)
+		local src = part .. "p:Destroy()\nlocal n = p.Name\nlocal s = p.Changed\nlocal t = {}\nt.Destroy()"
+		assert.eq(#violations(dotMethodCall, src), 0)
+	end)
+
+	suite:case("covers the lowercase alias", function(assert)
+		assert.eq(#violations(dotMethodCall, part .. "p.destroy()"), 1)
 	end)
 end)
