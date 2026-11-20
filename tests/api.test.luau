@@ -14,6 +14,7 @@ local preferCanonicalCase = require("@rules/prefer_canonical_case")
 local notScriptableMember = require("@rules/not_scriptable_member")
 local unknownEnum = require("@rules/unknown_enum")
 local unknownMember = require("@rules/unknown_member")
+local wrongArgumentCount = require("@rules/wrong_argument_count")
 
 type Rule = typeof(unknownEnum)
 
@@ -616,5 +617,59 @@ test.suite("receiver resolution", function(suite)
 
 	suite:case("still resolves an annotation that names an engine class", function(assert)
 		assert.eq(#violations(preferCanonicalCase, "local function f(p: Part)\n\tlocal a = p.anchored\nend"), 1)
+	end)
+end)
+
+test.suite("wrong_argument_count", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("reports a call with too few arguments as an error", function(assert)
+		local found = violations(wrongArgumentCount, part .. "p:FindFirstChild()")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.neq(string.find(found[1].message, "Instance:FindFirstChild needs at least 1 argument, but is called with 0", 1, true), nil)
+	end)
+
+	suite:case("reports extra arguments as a warning when asked to", function(assert)
+		local found = violations(wrongArgumentCount, part .. "p:GetChildren(true)", { reportExtra = true })
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "warning")
+	end)
+
+	suite:case("ignores extra arguments by default", function(assert)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:GetChildren(true)"), 0)
+	end)
+
+	suite:case("accepts omitted defaults and Variant values", function(assert)
+		local src = part .. "p:FindFirstChild('a')\np:FindFirstChild('a', true)\np:SetAttribute('a')\np:GetChildren()"
+		assert.eq(#violations(wrongArgumentCount, src), 0)
+	end)
+
+	suite:case("counts through the lowercase alias", function(assert)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:findFirstChild()"), 1)
+	end)
+
+	suite:case("skips a call whose last argument may supply several values", function(assert)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:FindFirstChild(...)\nlocal function f(g) return p:FindFirstChild(g()) end"), 0)
+	end)
+
+	suite:case("only checks method calls on a resolved receiver", function(assert)
+		assert.eq(#violations(wrongArgumentCount, "local t = {}\nt:FindFirstChild()\nlocal f = Instance.FindFirstChild\nf()"), 0)
+	end)
+
+	suite:case("has nothing to report without a dump", function(assert)
+		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:FindFirstChild()', nil, docsOnly()), 0)
+	end)
+
+	suite:case("uses the dump's parameters when one is configured", function(assert)
+		-- The mini dump's Instance:OldName takes no parameters.
+		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:OldName(1)', { reportExtra = true }, config({ dump = DUMP })), 1)
+	end)
+end)
+
+test.suite("wrong_argument_count and hand-parsed functions", function(suite)
+	suite:case("does not check a CustomLuaState function, whose dump parameters understate what it accepts", function(assert)
+		-- WaitForChild lists `timeOut` with no default, but WaitForChild("a") works.
+		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:WaitForChild("a")'), 0)
 	end)
 end)

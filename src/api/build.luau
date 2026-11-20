@@ -20,6 +20,11 @@ export type Member = {
 	deprecationMessage: string?,
 	preferred: string?,
 	valueClass: string?,
+	-- Argument counts for a Function, from its parameter list. Dump only: documentation.json defaults are empty
+	-- strings for optional and required parameters alike. Parameters that accept being omitted (a default,
+	-- a Variant, a `T?`) do not count toward minArgs; maxArgs is nil when a Tuple makes it unbounded.
+	minArgs: number?,
+	maxArgs: number?,
 }
 
 export type Class = {
@@ -110,6 +115,23 @@ local MEMBER_SECTIONS: { { section: string, kind: "Property" | "Function" | "Eve
 	{ section = "callbacks", kind = "Callback" },
 }
 
+-- A parameter the engine accepts as missing: it has a default, or its type takes nil (`Variant`, `T?`) or
+-- spreads (`Tuple`). `SetAttribute("a")` and `Create(instance, info)` work without their last value.
+local function argRange(params: { { type: string?, optional: boolean } }): (number, number?)
+	local minArgs = 0
+	local maxArgs: number? = #params
+	for i, param in params do
+		local typeName = param.type or ""
+		if typeName == "Tuple" then
+			maxArgs = nil
+		end
+		if not (param.optional or typeName == "Variant" or typeName == "Tuple" or typeName:sub(-1) == "?") then
+			minArgs = i
+		end
+	end
+	return minArgs, maxArgs
+end
+
 local function docDeprecation(docClasses: Map<any>, className: string, memberName: string): string?
 	local cls = docClasses[className]
 	if not cls then
@@ -185,6 +207,15 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 			member.preferred = preferred
 			-- Property value types and function return types let the resolver follow
 			-- chains like `workspace.CurrentCamera:ScreenPointToRay(...)`.
+			-- CustomLuaState functions parse their own arguments: WaitForChild(name) works though the dump lists
+			-- `timeOut` without a default.
+			if m.MemberType == "Function" and not mtags.CustomLuaState then
+				local params = {}
+				for _, p in list(m.Parameters) do
+					table.insert(params, { type = p.Type and p.Type.Name, optional = p.Default ~= nil })
+				end
+				member.minArgs, member.maxArgs = argRange(params)
+			end
 			local valueType = if m.MemberType == "Property" then m.ValueType else m.ReturnType
 			if valueType and valueType.Category == "Class" then
 				member.valueClass = valueType.Name
@@ -448,6 +479,7 @@ local function fillMember(member: Member, other: Member): Member
 		or (other.valueClass and not member.valueClass)
 		or (other.notScriptable and not member.notScriptable)
 		or (other.readOnly and not member.readOnly)
+		or (other.minArgs and not member.minArgs)
 	if not needsFill then
 		return member
 	end
@@ -459,6 +491,9 @@ local function fillMember(member: Member, other: Member): Member
 	filled.valueClass = filled.valueClass or other.valueClass
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
+	if not filled.minArgs then
+		filled.minArgs, filled.maxArgs = other.minArgs, other.maxArgs
+	end
 	return filled
 end
 

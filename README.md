@@ -16,6 +16,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `prefer_canonical_case` | info | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`) |
 | `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
 | `not_scriptable_member` | error | members tagged `NotScriptable`, which scripts cannot reach |
+| `wrong_argument_count` | error | method calls with too few arguments (`part:FindFirstChild()`); `options.reportExtra = true` also warns about extra ones, which the engine ignores. Needs a Full API dump: a docs-only config has no argument data |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)

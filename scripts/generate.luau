@@ -121,6 +121,12 @@ for _, name in sortedKeys(data.classes) do
 		if m.valueClass then
 			table.insert(mfields, `valueClass = {q(m.valueClass)}`)
 		end
+		if m.minArgs then
+			table.insert(mfields, `minArgs = {m.minArgs}`)
+			if m.maxArgs then
+				table.insert(mfields, `maxArgs = {m.maxArgs}`)
+			end
+		end
 		emit(`\t\t\t[{q(memberName)}] = \{ {table.concat(mfields, ", ")} },`)
 	end
 	emit("\t\t} },")
