@@ -27,6 +27,10 @@ export type Member = {
 	maxArgs: number?,
 	-- A function whose parameters the dump cannot describe (CustomLuaState). No source's counts apply to it.
 	argsUnchecked: boolean?,
+	-- What the engine allows from a parallel phase (after task.desynchronize or in a ConnectParallel callback):
+	-- Safe is fully usable, ReadSafe can be read but not written, Unsafe throws "not safe to access in
+	-- parallel". Dump only.
+	threadSafety: "Safe" | "ReadSafe" | "Unsafe"?,
 }
 
 export type Class = {
@@ -210,6 +214,9 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 				member.deprecationMessage = docDeprecation(docClasses, cls.Name, m.Name)
 			end
 			member.preferred = preferred
+			if m.ThreadSafety == "Safe" or m.ThreadSafety == "ReadSafe" or m.ThreadSafety == "Unsafe" then
+				member.threadSafety = m.ThreadSafety
+			end
 			-- CustomLuaState functions parse their own arguments: WaitForChild(name) works though the dump lists
 			-- `timeOut` without a default. They are marked so a merge cannot fill counts back in.
 			if m.MemberType == "Function" then
@@ -500,9 +507,22 @@ local function mergeArgs(member: Member, other: Member): (number?, number?, bool
 	return math.min(member.minArgs, other.minArgs), maxArgs, nil
 end
 
+local THREAD_SAFETY_RANK = { Unsafe = 1, ReadSafe = 2, Safe = 3 }
+
+-- The most permissive of two sources, so parallel code is reported only when every source rejects it.
+local function mergeThreadSafety(member: Member, other: Member): "Safe" | "ReadSafe" | "Unsafe"?
+	local a, b = member.threadSafety, other.threadSafety
+	if not a or not b then
+		return a or b
+	end
+	return if THREAD_SAFETY_RANK[a] >= THREAD_SAFETY_RANK[b] then a else b
+end
+
 local function fillMember(member: Member, other: Member): Member
 	local minArgs, maxArgs, argsUnchecked = mergeArgs(member, other)
+	local threadSafety = mergeThreadSafety(member, other)
 	local needsFill = (other.deprecated and not member.deprecated)
+		or threadSafety ~= member.threadSafety
 		or (other.deprecationMessage and not member.deprecationMessage)
 		or (other.preferred and not member.preferred)
 		or (other.valueClass and not member.valueClass)
@@ -523,6 +543,7 @@ local function fillMember(member: Member, other: Member): Member
 	filled.notScriptable = filled.notScriptable or other.notScriptable
 	filled.readOnly = filled.readOnly or other.readOnly
 	filled.minArgs, filled.maxArgs, filled.argsUnchecked = minArgs, maxArgs, argsUnchecked
+	filled.threadSafety = threadSafety
 	return filled
 end
 

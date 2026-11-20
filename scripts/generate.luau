@@ -130,6 +130,9 @@ for _, name in sortedKeys(data.classes) do
 		if m.argsUnchecked then
 			table.insert(mfields, "argsUnchecked = true")
 		end
+		if m.threadSafety then
+			table.insert(mfields, `threadSafety = {q(m.threadSafety)}`)
+		end
 		emit(`\t\t\t[{q(memberName)}] = \{ {table.concat(mfields, ", ")} },`)
 	end
 	emit("\t\t} },")
