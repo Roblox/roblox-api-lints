@@ -9,7 +9,9 @@ local test = require("@std/test")
 
 local deprecatedApi = require("@rules/deprecated_api")
 local invalidClassName = require("@rules/invalid_class_name")
+local assignToReadonly = require("@rules/assign_to_readonly")
 local preferCanonicalCase = require("@rules/prefer_canonical_case")
+local notScriptableMember = require("@rules/not_scriptable_member")
 local unknownEnum = require("@rules/unknown_enum")
 local unknownMember = require("@rules/unknown_member")
 
@@ -217,6 +219,7 @@ test.suite("merging keeps what any source reports", function(suite)
 			datatypes = {},
 			libraries = {},
 			globals = {},
+			deprecatedGlobals = {},
 		}
 	end
 
@@ -448,7 +451,7 @@ end)
 
 test.suite("merging fills every field a source can leave out", function(suite)
 	local function data(cls: any, item: any): any
-		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {} }
+		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {}, deprecatedGlobals = {} }
 	end
 	local bare = data({ members = { m = { kind = "Property" } } }, {})
 	local rich = data({
@@ -548,5 +551,70 @@ test.suite("prefer_canonical_case", function(suite)
 		local src = part .. "local a = p.anchored"
 		assert.eq(#violations(preferCanonicalCase, src, nil, config({ dump = DUMP })), 0)
 		assert.eq(#violations(preferCanonicalCase, 'local p = Instance.new("Part")\np:destroy()', nil, config({ dump = DUMP })), 1)
+	end)
+end)
+
+test.suite("assign_to_readonly", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("reports an assignment to a read-only property", function(assert)
+		local found = violations(assignToReadonly, part .. 'p.ClassName = "Foo"')
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.neq(string.find(found[1].message, "Object.ClassName is read-only", 1, true), nil)
+	end)
+
+	suite:case("covers compound assignment and the lowercase spelling", function(assert)
+		assert.eq(#violations(assignToReadonly, part .. 'p.className ..= "x"'), 1)
+	end)
+
+	suite:case("allows reads and writable properties", function(assert)
+		assert.eq(#violations(assignToReadonly, part .. "local c = p.ClassName\np.Anchored = true\np.Name = 'x'"), 0)
+	end)
+
+	suite:case("does not report a receiver it cannot resolve", function(assert)
+		assert.eq(#violations(assignToReadonly, "local t = {}\nt.ClassName = 'x'"), 0)
+	end)
+end)
+
+test.suite("not_scriptable_member", function(suite)
+	suite:case("reports a member the dump marks NotScriptable", function(assert)
+		local found = violations(notScriptableMember, 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState')
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.neq(string.find(found[1].message, "Accoutrement.BackendAccoutrementState is not scriptable", 1, true), nil)
+	end)
+
+	suite:case("allows scriptable members", function(assert)
+		assert.eq(#violations(notScriptableMember, 'local h = Instance.new("Accessory")\nlocal s = h.AccessoryType'), 0)
+	end)
+end)
+
+test.suite("deprecated globals", function(suite)
+	suite:case("reports wait, spawn and delay with the docs' replacement", function(assert)
+		local found = violations(deprecatedApi, "wait(1)\nspawn(f)\ndelay(1, f)")
+		assert.eq(#found, 3)
+		assert.neq(string.find(found[1].message, "task.wait()", 1, true), nil)
+	end)
+
+	suite:case("is quiet about task.wait and a local named wait", function(assert)
+		assert.eq(#violations(deprecatedApi, "task.wait(1)\nlocal wait = function() end\nwait()"), 0)
+	end)
+
+	suite:case("is quiet without documentation data", function(assert)
+		assert.eq(#violations(deprecatedApi, "wait(1)", nil, config({ dump = DUMP })), 0)
+	end)
+end)
+
+test.suite("receiver resolution", function(suite)
+	suite:case("ignores an annotation that names a type the file declares", function(assert)
+		-- StyleRule is also an engine class, but here it is the file's own table type.
+		local src = "type StyleRule = { attributes: { number }? }\nlocal function f(rule: StyleRule)\n\tlocal a = rule.attributes\nend"
+		assert.eq(#violations(notScriptableMember, src), 0)
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+	end)
+
+	suite:case("still resolves an annotation that names an engine class", function(assert)
+		assert.eq(#violations(preferCanonicalCase, "local function f(p: Part)\n\tlocal a = p.anchored\nend"), 1)
 	end)
 end)

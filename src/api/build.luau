@@ -45,6 +45,8 @@ export type ApiData = {
 	datatypes: Map<Datatype>,
 	libraries: Map<Map<boolean>>,
 	globals: Map<boolean>,
+	-- Deprecated global and library functions (`wait`, `table.getn`) mapped to the docs' message. Docs only.
+	deprecatedGlobals: Map<string>,
 }
 
 -- `dumpV2` is the v2 API dump. It lists every enum item, including deprecated ones that the v1 dump
@@ -327,12 +329,20 @@ local LEGACY_STATIC_ALIASES: Map<Map<string>> = {
 	Vector3 = { fromAxis = "FromAxis", fromNormalId = "FromNormalId" },
 }
 
-local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)
+-- Names in documentation.json are already qualified for library functions (`table.getn`).
+local function noteDeprecation(into: Map<string>, m: any)
+	if type(m.deprecation_message) == "string" and m.deprecation_message ~= "" then
+		into[m.name] = firstSentence(m.deprecation_message) or "Deprecated."
+	end
+end
+
+local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>, Map<string>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
 	local globals: Map<boolean> = {}
+	local deprecatedGlobals: Map<string> = {}
 	if not docs then
-		return datatypes, libraries, globals
+		return datatypes, libraries, globals, deprecatedGlobals
 	end
 
 	for name, dt in entries(docs.datatypes) do
@@ -369,6 +379,9 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 		for _, section in { "functions", "properties" } do
 			for _, m in list(lib[section]) do
 				members[shortName(m.name)] = true
+				if section == "functions" then
+					noteDeprecation(deprecatedGlobals, m)
+				end
 			end
 		end
 		libraries[name] = members
@@ -378,11 +391,14 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 		for _, section in { "functions", "properties" } do
 			for _, m in list(g[section]) do
 				globals[m.name] = true
+				if section == "functions" then
+					noteDeprecation(deprecatedGlobals, m)
+				end
 			end
 		end
 	end
 
-	return datatypes, libraries, globals
+	return datatypes, libraries, globals, deprecatedGlobals
 end
 
 local function build(inputs: Inputs): ApiData
@@ -402,7 +418,7 @@ local function build(inputs: Inputs): ApiData
 	if dumpV2 then
 		addEnumsFromV2(enums, dumpV2, docs)
 	end
-	local datatypes, libraries, globals = docExtras(docs)
+	local datatypes, libraries, globals, deprecatedGlobals = docExtras(docs)
 
 	return {
 		version = inputs.version or "unknown",
@@ -411,6 +427,7 @@ local function build(inputs: Inputs): ApiData
 		datatypes = datatypes,
 		libraries = libraries,
 		globals = globals,
+		deprecatedGlobals = deprecatedGlobals,
 	}
 end
 
@@ -470,6 +487,7 @@ local function merge(sources: { ApiData }): ApiData
 		datatypes = {},
 		libraries = {},
 		globals = {},
+		deprecatedGlobals = {},
 	}
 	local versions = {}
 
@@ -530,6 +548,9 @@ local function merge(sources: { ApiData }): ApiData
 		end
 
 		addMissing(merged.globals, source.globals)
+		for name, message in source.deprecatedGlobals do
+			merged.deprecatedGlobals[name] = merged.deprecatedGlobals[name] or message
+		end
 	end
 
 	merged.version = table.concat(versions, " + ")

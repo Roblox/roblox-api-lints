@@ -256,6 +256,11 @@ function api.legacyStaticAlias(typeName: string, name: string): string?
 	return if datatype and datatype.static[canonical :: string] then canonical else nil
 end
 
+--- The docs' deprecation message for a global (`wait`) or library function (`table.getn`), or nil.
+function api.deprecatedGlobal(name: string): string?
+	return current.deprecatedGlobals[name]
+end
+
 function api.classNames(): { string }
 	local names = {}
 	for name in classes do
@@ -292,6 +297,10 @@ end
 
 function api.datatypeUrl(name: string): string
 	return `{DOCS}/datatypes/{name}`
+end
+
+function api.globalUrl(name: string): string
+	return `{DOCS}/globals/LuaGlobals#{name}`
 end
 
 function api.libraryUrl(name: string): string
