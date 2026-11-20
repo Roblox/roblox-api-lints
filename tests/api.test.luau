@@ -15,6 +15,7 @@ local preferCanonicalCase = require("@rules/prefer_canonical_case")
 local notScriptableMember = require("@rules/not_scriptable_member")
 local unknownEnum = require("@rules/unknown_enum")
 local unknownMember = require("@rules/unknown_member")
+local wrongArgumentCount = require("@rules/wrong_argument_count")
 
 type Rule = typeof(unknownEnum)
 
@@ -647,6 +648,166 @@ test.suite("dot_method_call", function(suite)
 
 	suite:case("covers the lowercase alias", function(assert)
 		assert.eq(#violations(dotMethodCall, part .. "p.destroy()"), 1)
+	end)
+end)
+
+test.suite("wrong_argument_count", function(suite)
+	local part = 'local p = Instance.new("Part")\n'
+
+	suite:case("reports a call with too few arguments as an error", function(assert)
+		local found = violations(wrongArgumentCount, part .. "p:FindFirstChild()")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.neq(string.find(found[1].message, "Instance:FindFirstChild needs at least 1 argument, but is called with 0", 1, true), nil)
+	end)
+
+	suite:case("reports extra arguments as a warning when asked to", function(assert)
+		local found = violations(wrongArgumentCount, part .. "p:GetChildren(true)", { reportExtra = true })
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "warning")
+	end)
+
+	suite:case("ignores extra arguments by default", function(assert)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:GetChildren(true)"), 0)
+	end)
+
+	suite:case("accepts omitted defaults and Variant values", function(assert)
+		local src = part .. "p:FindFirstChild('a')\np:FindFirstChild('a', true)\np:SetAttribute('a')\np:GetChildren()"
+		assert.eq(#violations(wrongArgumentCount, src), 0)
+	end)
+
+	suite:case("counts through the lowercase alias", function(assert)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:findFirstChild()"), 1)
+	end)
+
+	suite:case("skips a call whose last argument may supply several values", function(assert)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:FindFirstChild(...)\nlocal function f(g) return p:FindFirstChild(g()) end"), 0)
+	end)
+
+	suite:case("only checks method calls on a resolved receiver", function(assert)
+		assert.eq(#violations(wrongArgumentCount, "local t = {}\nt:FindFirstChild()\nlocal f = Instance.FindFirstChild\nf()"), 0)
+	end)
+
+	suite:case("has nothing to report without a dump", function(assert)
+		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:FindFirstChild()', nil, docsOnly()), 0)
+	end)
+
+	suite:case("uses the dump's parameters when one is configured", function(assert)
+		-- The mini dump's Instance:OldName takes no parameters.
+		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:OldName(1)', { reportExtra = true }, config({ dump = DUMP })), 1)
+	end)
+end)
+
+test.suite("wrong_argument_count and hand-parsed functions", function(suite)
+	suite:case("does not check a CustomLuaState function, whose dump parameters understate what it accepts", function(assert)
+		-- WaitForChild lists `timeOut` with no default, but WaitForChild("a") works.
+		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:WaitForChild("a")'), 0)
+	end)
+end)
+
+local function dumpWith(members: { any }): any
+	return { Classes = { { Name = "C", Superclass = "<<<ROOT>>>", Tags = {}, Members = members } }, Enums = {} }
+end
+
+local function fn(fnName: string, params: { any }, tags: { string }?): any
+	return { MemberType = "Function", Name = fnName, Tags = tags or {}, Parameters = params }
+end
+
+local function param(paramName: string, typeName: string, default: string?): any
+	return { Name = paramName, Type = { Category = "Primitive", Name = typeName }, Default = default }
+end
+
+test.suite("argument ranges from a dump's parameter lists", function(suite)
+	local data = build.build({
+		dump = dumpWith({
+			fn("Defaulted", { param("a", "string"), param("b", "bool", "false") }),
+			fn("Variadic", { param("a", "string"), param("b", "Variant") }),
+			fn("Nilable", { param("a", "string"), param("b", "Dictionary?") }),
+			fn("Spread", { param("a", "string"), param("rest", "Tuple") }),
+			fn("RequiredAfterOptional", { param("a", "bool", "false"), param("b", "string") }),
+			fn("HandParsed", { param("a", "string"), param("b", "double") }, { "CustomLuaState" }),
+			fn("NoParameters", {}),
+		}),
+	})
+	local members = data.classes.C.members
+
+	suite:case("a default makes a parameter optional", function(assert)
+		assert.eq({ members.Defaulted.minArgs, members.Defaulted.maxArgs }, { 1, 2 })
+	end)
+
+	suite:case("Variant and T? may be omitted", function(assert)
+		assert.eq({ members.Variadic.minArgs, members.Variadic.maxArgs }, { 1, 2 })
+		assert.eq({ members.Nilable.minArgs, members.Nilable.maxArgs }, { 1, 2 })
+	end)
+
+	suite:case("a Tuple makes the maximum unbounded", function(assert)
+		assert.eq(members.Spread.minArgs, 1)
+		assert.eq(members.Spread.maxArgs, nil)
+	end)
+
+	suite:case("a required parameter after an omittable one still counts everything before it", function(assert)
+		assert.eq(members.RequiredAfterOptional.minArgs, 2)
+	end)
+
+	suite:case("a CustomLuaState function is marked unchecked and has no counts", function(assert)
+		assert.eq(members.HandParsed.argsUnchecked, true)
+		assert.eq(members.HandParsed.minArgs, nil)
+	end)
+
+	suite:case("a function without parameters takes none", function(assert)
+		assert.eq({ members.NoParameters.minArgs, members.NoParameters.maxArgs }, { 0, 0 })
+	end)
+end)
+
+test.suite("merging argument ranges", function(suite)
+	local function member(source: any, fnName: string): any
+		return source.classes.C.members[fnName]
+	end
+
+	suite:case("keeps the widest range any source accepts", function(assert)
+		local older = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "string") }) }) })
+		local newer = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "string", "x") }) }) })
+		local merged = member(build.merge({ older, newer }), "F")
+		assert.eq({ merged.minArgs, merged.maxArgs }, { 1, 2 })
+		local reversed = member(build.merge({ newer, older }), "F")
+		assert.eq({ reversed.minArgs, reversed.maxArgs }, { 1, 2 })
+	end)
+
+	suite:case("an unbounded maximum stays unbounded", function(assert)
+		local bounded = build.build({ dump = dumpWith({ fn("F", { param("a", "string") }) }) })
+		local spread = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("r", "Tuple") }) }) })
+		assert.eq(member(build.merge({ bounded, spread }), "F").maxArgs, nil)
+	end)
+
+	suite:case("a hand-parsed function cannot be filled in by another source", function(assert)
+		local custom = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }, { "CustomLuaState" }) }) })
+		local plain = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }) }) })
+		for _, merged in { build.merge({ custom, plain }), build.merge({ plain, custom }) } do
+			assert.eq(member(merged, "F").argsUnchecked, true)
+			assert.eq(member(merged, "F").minArgs, nil)
+		end
+	end)
+end)
+
+test.suite("wrong_argument_count on receivers and trailing values", function(suite)
+	suite:case("a lower-bound receiver is skipped when a subclass declares the method unchecked", function(assert)
+		-- CollectionService:AddTag is CustomLuaState; Instance:AddTag is 1..1.
+		assert.eq(#violations(wrongArgumentCount, 'local function f(i: Instance)\n\ti:AddTag(1, "t")\nend', { reportExtra = true }), 0)
+	end)
+
+	suite:case("a lower-bound receiver is still checked when every declaration rejects the call", function(assert)
+		assert.eq(#violations(wrongArgumentCount, "local function f(i: Instance)\n\ti:FindFirstChild()\nend"), 1)
+	end)
+
+	suite:case("a method declared only on subclasses is checked against all of them", function(assert)
+		assert.eq(#violations(wrongArgumentCount, "local function f(i: Instance)\n\ti:PivotTo()\nend"), 1)
+	end)
+
+	suite:case("a trailing call exempts the too-few check but not the extra check", function(assert)
+		local part = 'local p = Instance.new("Part")\n'
+		assert.eq(#violations(wrongArgumentCount, part .. "p:FindFirstChild(f())\np:FindFirstChild(...)"), 0)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:GetChildren(1, f())", { reportExtra = true }), 1)
+		assert.eq(#violations(wrongArgumentCount, part .. "p:GetChildren(f())", { reportExtra = true }), 0)
 	end)
 end)
 
