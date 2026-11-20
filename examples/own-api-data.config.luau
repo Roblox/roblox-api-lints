@@ -11,7 +11,7 @@ return {
 			rulepaths = { "./Packages/_Index/RobloxApiLints/RobloxApiLints/rules" },
 			globals = {
 				robloxApiLints = {
-					docs = "build/hotrod/documentation.json",
+					docs = "build/documentation.json",
 					bundled = true,
 				},
 			},

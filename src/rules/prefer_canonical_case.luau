@@ -5,7 +5,7 @@
 -- or silence it per project with `severity` or `off` in the rule's config.
 --
 -- Assigning to a property is different: `part.anchored = true` and `part.size += v` throw "is not a valid
--- member" (verified in robloxdev-cli), so those are errors.
+-- member" (verified against the engine), so those are errors.
 --
 -- Names the dump lists itself as deprecated aliases (`archivable`) are deprecated_api's, not this
 -- rule's, so nothing is reported twice.

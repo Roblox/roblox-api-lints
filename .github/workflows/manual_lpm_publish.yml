@@ -26,10 +26,17 @@ jobs:
         with:
           ref: main
 
+      - name: Generate access token
+        uses: Roblox-ActionsCache/tibdex-github-app-token@v1.4.0
+        id: setup_token
+        with:
+          app_id: ${{ secrets.TOKENS_APP_LUA_ECOSYSTEM_DEPENDENCIES_ID }}
+          private_key: ${{ secrets.TOKENS_APP_LUA_ECOSYSTEM_DEPENDENCIES_KEY }}
+
       - name: Set up Foreman
         uses: Roblox/setup-foreman@v3
         with:
-          token: ${{ github.token }}
+          token: ${{ steps.setup_token.outputs.token }}
           version: "1.6.1"
           allow-external-github-orgs: true
 
@@ -41,12 +48,13 @@ jobs:
 
       - name: Publish package
         env:
+          REGISTRY_DOMAIN: ${{ vars.REGISTRY_DOMAIN || secrets.REGISTRY_DOMAIN }}
           REGISTRY_TOKEN: ${{ secrets.ROBLOX_ARTIFACTORY_CI_PUBLISH_BEARER_TOKEN }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             lute pkg publish --dry-run
           else
-            lute pkg auth --domain apis.simulprod.com --token "$REGISTRY_TOKEN"
+            lute pkg auth --domain "$REGISTRY_DOMAIN" --token "$REGISTRY_TOKEN"
             lute pkg publish
           fi
