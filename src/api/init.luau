@@ -247,6 +247,12 @@ function api.memberNames(className: string): { string }
 	return names
 end
 
+--- The name a lowercase datatype static is an older alias of: `Vector3.fromAxis` -> `FromAxis`.
+function api.legacyStaticAlias(typeName: string, name: string): string?
+	local aliases = build.LEGACY_STATIC_ALIASES[typeName]
+	return aliases and aliases[name]
+end
+
 function api.classNames(): { string }
 	local names = {}
 	for name in classes do

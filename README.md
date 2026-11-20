@@ -13,6 +13,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
 | `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
 | `deprecated_api` | warning | deprecated classes / members / enum items, with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
+| `prefer_canonical_case` | info | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`) |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
@@ -74,7 +75,7 @@ The engine accepts a lowercase first letter on any member of an instance, servic
 
 This was checked by running each name in `robloxdev-cli`, not inferred from the data: the dumps and docs do not list these aliases.
 
-To find and fix the member names, set `reportLegacyAliases = true` in the `deprecated_api` rule options. It then gives a `hint` with a fix for each lowercase member name on a class the rules can resolve. It does not cover the datatype statics.
+`prefer_canonical_case` reports the lowercase member names and `Vector3.fromAxis` / `fromNormalId` as `info`, with the capitalized name as the fix. `Vector3.min`, `max` and `BrickColor.random` have no canonical twin and are not reported. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
 
 ## Data
 
