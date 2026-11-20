@@ -910,6 +910,10 @@ test.suite("dot_method_call review fixes", function(suite)
 		assert.eq(#violations(dotMethodCall, src), 0)
 	end)
 
+	suite:case("an InstanceHandle unwraps to an Instance that could be the explicit self", function(assert)
+		assert.eq(#violations(dotMethodCall, "workspace.FindFirstChild(InstanceHandle.new(x):Get(), 'y')"), 0)
+	end)
+
 	suite:case("a Vector3 or Enum value is still never the instance", function(assert)
 		assert.eq(#violations(dotMethodCall, "workspace.Raycast(Vector3.new(0, 1, 0), Vector3.one)\nworkspace.Raycast(Enum.Material.Plastic)"), 2)
 	end)

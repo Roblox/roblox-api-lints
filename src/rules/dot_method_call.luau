@@ -42,8 +42,9 @@ local function unwrap(expr: syntax.CstExpr): syntax.CstExpr
 	return cursor
 end
 
--- Datatype globals that produce or hold an Instance: `Instance.new("Part")`, `Content.fromObject(x).Object`.
-local INSTANCE_ROOTS: { [string]: true } = { Instance = true, Content = true }
+-- Datatype globals that produce or hold an Instance: `Instance.new("Part")`, `Content.fromObject(x).Object`,
+-- `InstanceHandle.new(x):Get()`.
+local INSTANCE_ROOTS: { [string]: true } = { Instance = true, Content = true, InstanceHandle = true }
 
 -- `Vector3.new(...)`, `CFrame.identity`, `Enum.Material.Plastic`: rooted in a datatype or Enum global.
 local function isDatatypeValue(expr: syntax.CstExpr): boolean
