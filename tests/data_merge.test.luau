@@ -1,0 +1,157 @@
+--!strict
+local test = require("@std/test")
+local api = require("@api")
+local build = require("@api/build")
+
+local invalidClassName = require("@rules/invalid_class_name")
+local unknownEnum = require("@rules/unknown_enum")
+local unknownMember = require("@rules/unknown_member")
+
+local helpers = require("./helpers")
+local FIXTURE = helpers.FIXTURE
+local config = helpers.config
+local messages = helpers.messages
+local fixes = helpers.fixes
+local dumpWith = helpers.dumpWith
+local fn = helpers.fn
+local param = helpers.param
+
+test.suite("merging with the bundled snapshot", function(suite)
+	local both = config({ docs = FIXTURE, bundled = true })
+
+	suite:case("accepts what either source knows", function(assert)
+		api.use({ globals = both })
+		assert.neq(api.findMember("Part", "FixtureOnlyMethod"), nil)
+		assert.neq(api.findMember("Players", "GetPlayerByUserId"), nil)
+		assert.neq(api.enum("FixtureOnlyEnum"), nil)
+		assert.neq(api.enum("KeyCode"), nil)
+		api.use({ globals = {} })
+	end)
+
+	suite:case("keeps class kinds the bundled snapshot knows", function(assert)
+		api.use({ globals = both })
+		assert.eq(api.kindsKnown("Players"), true)
+		assert.eq(api.class("Players").service, true)
+		assert.eq(api.class("BasePart").notCreatable, true)
+		api.use({ globals = {} })
+	end)
+
+	suite:case("rules flag only what no source knows", function(assert)
+		local src = "local p = Instance.new('Part')\np:FixtureOnlyMethod()\np:Destory()\nlocal e = Enum.KeyCode.E\nlocal n = Enum.FixtureOnlyEnum.A"
+		assert.eq(fixes(unknownMember, src, both), { "Destroy" })
+		assert.eq(#messages(unknownEnum, src, both), 0)
+		assert.eq(#messages(invalidClassName, 'local a = Instance.new("BasePart")', both), 1)
+	end)
+
+	suite:case("a source with nothing to read is an error", function(assert)
+		local ok, err = pcall(api.use, { globals = config({}) })
+		assert.eq(ok, false)
+		assert.neq(string.find(tostring(err), "at least one of", 1, true), nil)
+		api.use({ globals = {} })
+	end)
+end)
+
+test.suite("merging keeps what any source reports", function(suite)
+	local function data(member: { [string]: unknown }, enumItem: { [string]: unknown }): any
+		return {
+			version = "v",
+			classes = { X = { members = { m = member } } },
+			enums = { E = { i = enumItem } },
+			datatypes = {},
+			libraries = {},
+			globals = {},
+			deprecatedGlobals = {},
+		}
+	end
+
+	local plain = data({ kind = "Function" }, {})
+	local deprecated = data({ kind = "Function", deprecated = true, deprecationMessage = "Use n." }, { deprecated = true })
+
+	suite:case("a deprecation in a later source is kept", function(assert)
+		local merged = build.merge({ plain, deprecated })
+		assert.eq(merged.classes.X.members.m.deprecated, true)
+		assert.eq(merged.classes.X.members.m.deprecationMessage, "Use n.")
+		assert.eq(merged.enums.E.i.deprecated, true)
+	end)
+
+	suite:case("a deprecation in an earlier source is kept", function(assert)
+		local merged = build.merge({ deprecated, plain })
+		assert.eq(merged.classes.X.members.m.deprecated, true)
+		assert.eq(merged.enums.E.i.deprecated, true)
+	end)
+
+	suite:case("the sources are not modified", function(assert)
+		build.merge({ plain, deprecated })
+		assert.eq(plain.classes.X.members.m.deprecated, nil)
+		assert.eq(plain.enums.E.i.deprecated, nil)
+	end)
+
+	suite:case("the earlier source wins on security", function(assert)
+		local locked = data({ kind = "Function", security = "PluginSecurity" }, {})
+		assert.eq(build.merge({ plain, locked }).classes.X.members.m.security, nil)
+		assert.eq(build.merge({ locked, plain }).classes.X.members.m.security, "PluginSecurity")
+	end)
+end)
+
+test.suite("merging fills every field a source can leave out", function(suite)
+	local function data(cls: any, item: any): any
+		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {}, deprecatedGlobals = {} }
+	end
+	local bare = data({ members = { m = { kind = "Property" } } }, {})
+	local rich = data({
+		super = "Base",
+		deprecated = true,
+		deprecationMessage = "Gone.",
+		members = { m = { kind = "Property", preferred = "N", valueClass = "Player", notScriptable = true, readOnly = true } },
+	}, { deprecated = true, deprecationMessage = "Item gone." })
+
+	suite:case("class, member and enum item fields come from a later source", function(assert)
+		local merged = build.merge({ bare, rich })
+		assert.eq(merged.classes.X.super, "Base")
+		assert.eq(merged.classes.X.deprecated, true)
+		assert.eq(merged.classes.X.deprecationMessage, "Gone.")
+		local m = merged.classes.X.members.m
+		assert.eq(m.preferred, "N")
+		assert.eq(m.valueClass, "Player")
+		assert.eq(m.notScriptable, true)
+		assert.eq(m.readOnly, true)
+		assert.eq(merged.enums.E.i.deprecationMessage, "Item gone.")
+	end)
+
+	suite:case("the sources are left as they were", function(assert)
+		build.merge({ bare, rich })
+		assert.eq(bare.classes.X.deprecated, nil)
+		assert.eq(bare.classes.X.members.m.preferred, nil)
+		assert.eq(bare.enums.E.i.deprecationMessage, nil)
+	end)
+end)
+
+test.suite("merging argument ranges", function(suite)
+	local function member(source: any, fnName: string): any
+		return source.classes.C.members[fnName]
+	end
+
+	suite:case("keeps the widest range any source accepts", function(assert)
+		local older = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "string") }) }) })
+		local newer = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "string", "x") }) }) })
+		local merged = member(build.merge({ older, newer }), "F")
+		assert.eq({ merged.minArgs, merged.maxArgs }, { 1, 2 })
+		local reversed = member(build.merge({ newer, older }), "F")
+		assert.eq({ reversed.minArgs, reversed.maxArgs }, { 1, 2 })
+	end)
+
+	suite:case("an unbounded maximum stays unbounded", function(assert)
+		local bounded = build.build({ dump = dumpWith({ fn("F", { param("a", "string") }) }) })
+		local spread = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("r", "Tuple") }) }) })
+		assert.eq(member(build.merge({ bounded, spread }), "F").maxArgs, nil)
+	end)
+
+	suite:case("a hand-parsed function cannot be filled in by another source", function(assert)
+		local custom = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }, { "CustomLuaState" }) }) })
+		local plain = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }) }) })
+		for _, merged in { build.merge({ custom, plain }), build.merge({ plain, custom }) } do
+			assert.eq(member(merged, "F").argsUnchecked, true)
+			assert.eq(member(merged, "F").minArgs, nil)
+		end
+	end)
+end)
