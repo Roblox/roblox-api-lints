@@ -301,6 +301,13 @@ local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any)
 	end
 end
 
+-- Static functions the engine has but neither the dumps nor the docs list. Each was checked by
+-- calling it in robloxdev-cli; `Vector3.dot` and the lowercase statics of other datatypes fail.
+local UNLISTED_STATICS: Map<{ string }> = {
+	Vector2 = { "max", "min" },
+	Vector3 = { "max", "min" },
+}
+
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
@@ -327,6 +334,15 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 			end
 		end
 		datatypes[name] = { static = static, instance = instance }
+	end
+
+	for name, statics in UNLISTED_STATICS do
+		local datatype = datatypes[name]
+		if datatype then
+			for _, staticName in statics do
+				datatype.static[staticName] = true
+			end
+		end
 	end
 
 	for name, lib in entries(docs.libraries) do
