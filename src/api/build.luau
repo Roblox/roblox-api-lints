@@ -316,15 +316,15 @@ end
 -- an uppercase letter, only `Vector3.FromAxis` and `Vector3.FromNormalId` have a lowercase twin, and
 -- `CFrame.angles`, `Vector3.dot` and `BrickColor.red` fail. (`BrickColor.random` also works, but the
 -- docs already list it.)
+local UNLISTED_STATICS: Map<{ string }> = {
+	Vector2 = { "max", "min" },
+	Vector3 = { "fromAxis", "fromNormalId", "max", "min" },
+}
+
 -- Lowercase statics that are another static under an older name. `Vector3.min` and `max` are not here:
 -- there is no `Min` to prefer (`Vector2.Max(a, b)` fails).
 local LEGACY_STATIC_ALIASES: Map<Map<string>> = {
 	Vector3 = { fromAxis = "FromAxis", fromNormalId = "FromNormalId" },
-}
-
-local UNLISTED_STATICS: Map<{ string }> = {
-	Vector2 = { "max", "min" },
-	Vector3 = { "fromAxis", "fromNormalId", "max", "min" },
 }
 
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)

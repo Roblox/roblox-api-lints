@@ -248,9 +248,12 @@ function api.memberNames(className: string): { string }
 end
 
 --- The name a lowercase datatype static is an older alias of: `Vector3.fromAxis` -> `FromAxis`.
+--- Only when the current data lists the canonical name, or the fix would trade one unknown-member error for another.
 function api.legacyStaticAlias(typeName: string, name: string): string?
 	local aliases = build.LEGACY_STATIC_ALIASES[typeName]
-	return aliases and aliases[name]
+	local canonical = aliases and aliases[name]
+	local datatype = canonical and datatypes[typeName]
+	return if datatype and datatype.static[canonical :: string] then canonical else nil
 end
 
 function api.classNames(): { string }

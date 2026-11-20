@@ -51,8 +51,8 @@ local function lint(
 			local canonical = api.legacyStaticAlias(datatype, key)
 			if canonical then
 				report(node, canonical, api.datatypeUrl(datatype))
+				return true
 			end
-			return true
 		end
 
 		local receiver = resolver.classOf(node.expression)
@@ -63,8 +63,9 @@ local function lint(
 		if not member or not owner or not canonical then
 			return true
 		end
-		-- deprecated_api would give this token a different fix, and two fixes on one token conflict.
-		if member.deprecated and member.preferred and member.preferred ~= canonical then
+		-- deprecated_api owns every deprecated member; a second fix on the token would conflict, and the
+		-- capitalized name may itself be deprecated.
+		if member.deprecated then
 			return true
 		end
 		report(node, canonical, api.classUrl(owner, canonical))

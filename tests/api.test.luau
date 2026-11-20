@@ -497,7 +497,24 @@ test.suite("prefer_canonical_case", function(suite)
 	end)
 
 	suite:case("is quiet about canonical names", function(assert)
-		assert.eq(#violations(preferCanonicalCase, part .. "p:GetFullName()\nlocal a = p.Anchored\nrunService.RenderStepped:Connect(f)"), 0)
+		local src = part .. "p:GetFullName()\nlocal a = p.Anchored\nlocal runService = game:GetService('RunService')\nrunService.RenderStepped:Connect(f)"
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+		assert.eq(#violations(preferCanonicalCase, src:gsub("RenderStepped", "renderStepped")), 1)
+	end)
+
+	suite:case("covers members read off game, workspace and script", function(assert)
+		assert.eq(fixes(preferCanonicalCase, "local a = workspace.terrain\nlocal b = workspace.streamingEnabled\nlocal c = game.jobId"), { "Terrain", "StreamingEnabled", "JobId" })
+	end)
+
+	suite:case("does not rewrite to a canonical name that is itself deprecated", function(assert)
+		assert.eq(#violations(preferCanonicalCase, "local a = workspace:findPartOnRay(r)"), 0)
+	end)
+
+	suite:case("offers a static fix only when the configured data lists the new name", function(assert)
+		local src = "local a = Vector3.fromAxis(x)"
+		assert.eq(#violations(preferCanonicalCase, src), 1)
+		-- The mini docs list no `FromAxis`, so the fix would be an unknown member.
+		assert.eq(#violations(preferCanonicalCase, src, nil, docsOnly()), 0)
 	end)
 
 	suite:case("leaves names the dump lists as deprecated aliases to deprecated_api", function(assert)
