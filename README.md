@@ -12,8 +12,10 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `invalid_class_name` | error | `Instance.new("Prat")`, `Instance.new("BasePart")` (not creatable), `game:GetService("Part")`, `inst:IsA("Modle")` |
 | `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
 | `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
-| `deprecated_api` | warning | deprecated classes / members / enum items, with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
+| `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
 | `prefer_canonical_case` | info | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`) |
+| `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
+| `not_scriptable_member` | error | members tagged `NotScriptable`, which scripts cannot reach |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)

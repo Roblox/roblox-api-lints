@@ -166,6 +166,12 @@ emit("\tglobals = {")
 emitNameSet("\t\t", data.globals)
 emit("\t},")
 
+emit("\tdeprecatedGlobals = {")
+for _, name in sortedKeys(data.deprecatedGlobals) do
+	emit(`\t\t[{q(name)}] = {q(data.deprecatedGlobals[name])},`)
+end
+emit("\t},")
+
 emit("})")
 
 fs.writeStringToFile("src/api/generated.luau", table.concat(out, "\n") .. "\n")

@@ -46,13 +46,15 @@ local function stringValue(expr: syntax.CstExpr?): string?
 	return nil
 end
 
-local function classFromType(annotation: syntax.CstType?): string?
+-- `shadowed` holds the names the file declares with `type X = ...`; those are not engine classes even when
+-- an engine class has the same name (`type StyleRule = { ... }`).
+local function classFromType(annotation: syntax.CstType?, shadowed: { [string]: true }): string?
 	if not annotation then
 		return nil
 	end
 	if annotation.tag == "reference" then
 		local ref = annotation :: syntax.CstTypeReference
-		if not ref.prefix and not ref.parameters and api.class(ref.name.text) then
+		if not ref.prefix and not ref.parameters and not shadowed[ref.name.text] and api.class(ref.name.text) then
 			return ref.name.text
 		end
 	elseif annotation.tag == "union" then
@@ -63,7 +65,7 @@ local function classFromType(annotation: syntax.CstType?): string?
 				if found then
 					return nil
 				end
-				found = classFromType(t)
+				found = classFromType(t, shadowed)
 				if not found then
 					return nil
 				end
@@ -71,7 +73,7 @@ local function classFromType(annotation: syntax.CstType?): string?
 		end
 		return found
 	elseif annotation.tag == "group" then
-		return classFromType((annotation :: any).type)
+		return classFromType((annotation :: any).type, shadowed)
 	end
 	return nil
 end
@@ -79,6 +81,7 @@ end
 local function create(root: syntax.CstStatBlock): Resolver
 	local initializers: { [syntax.CstLocal]: syntax.CstExpr } = {}
 	local reassigned: { [syntax.CstLocal]: true } = {}
+	local declaredTypes: { [string]: true } = {}
 
 	local collector = visitor.create()
 	collector.visitStatLocalDeclaration = function(node: syntax.CstStatLocal)
@@ -95,6 +98,10 @@ local function create(root: syntax.CstStatBlock): Resolver
 				initializers[var] = value
 			end
 		end
+		return true
+	end
+	collector.visitStatTypeAlias = function(node: syntax.CstStatTypeAlias)
+		declaredTypes[node.name.text] = true
 		return true
 	end
 	local function markAssigned(target: syntax.CstExpr)
@@ -210,13 +217,13 @@ local function create(root: syntax.CstStatBlock): Resolver
 		if tag == "group" then
 			return classOf((expr :: syntax.CstExprGroup).expression)
 		elseif tag == "cast" then
-			local className = classFromType((expr :: syntax.CstExprTypeAssertion).annotation)
+			local className = classFromType((expr :: syntax.CstExprTypeAssertion).annotation, declaredTypes)
 			return if className then { className = className, exact = false } else nil
 		elseif tag == "global" then
 			return GLOBALS[(expr :: syntax.CstExprGlobal).name.text]
 		elseif tag == "local" then
 			local binding = (expr :: syntax.CstExprLocal)["local"]
-			local annotated = classFromType(binding.annotation)
+			local annotated = classFromType(binding.annotation, declaredTypes)
 			if annotated then
 				return { className = annotated, exact = false }
 			end

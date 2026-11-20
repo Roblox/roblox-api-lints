@@ -1,5 +1,5 @@
 --!strict
--- Flags deprecated classes, members and enum items, with the reference docs'
+-- Flags deprecated classes, members, enum items and global or library functions (`wait`), with the reference docs'
 -- deprecation message. Members whose dump entry names a PreferredDescriptorName
 -- (e.g. `archivable` -> `Archivable`) get an autofix. Lowercase names the engine merely tolerates
 -- (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
@@ -41,6 +41,16 @@ local function lint(
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
 		local key = node.index.text
 
+		-- table.getn: a library function the docs deprecate.
+		if node.expression.tag == "global" and node.accessor.text == "." then
+			local library = (node.expression :: syntax.CstExprGlobal).name.text
+			local message = api.deprecatedGlobal(`{library}.{key}`)
+			if message then
+				report(node.indexLocation, `{library}.{key}`, message, api.libraryUrl(library))
+				return true
+			end
+		end
+
 		-- Enum.X.Y
 		if node.expression.tag == "indexname" and node.accessor.text == "." then
 			local parent = node.expression :: syntax.CstExprIndexName
@@ -74,6 +84,14 @@ local function lint(
 				api.classUrl(owner, shown),
 				deprecationFix
 			)
+		end
+		return true
+	end
+
+	v.visitExprGlobal = function(node: syntax.CstExprGlobal)
+		local message = api.deprecatedGlobal(node.name.text)
+		if message then
+			report(node.location, node.name.text, message, api.globalUrl(node.name.text))
 		end
 		return true
 	end
