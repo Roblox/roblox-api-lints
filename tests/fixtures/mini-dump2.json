@@ -1,0 +1,7 @@
+{
+  "classes": [],
+  "enums": [
+    { "name": "Material", "items": { "Plastic": 256, "Old": 1 }, "deprecatedItems": ["Old"], "isUserFacing": true },
+    { "name": "V2OnlyEnum", "items": { "X": 0 }, "deprecatedItems": [], "isUserFacing": true }
+  ]
+}

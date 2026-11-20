@@ -31,10 +31,10 @@ local function lint(
 	local resolver = resolve.create(root)
 	local assignTargets: { [syntax.CstExpr]: true } = {}
 
-	local function lookup(receiver: resolve.Resolved, key: string, kind: string?): api.Member?
+	local function lookup(receiver: resolve.Resolved, key: string, kind: string?, exactName: boolean?): api.Member?
 		return if receiver.exact
-			then (api.findMember(receiver.className, key))
-			else api.findMemberInHierarchy(receiver.className, key, kind)
+			then (api.findMember(receiver.className, key, exactName))
+			else api.findMemberInHierarchy(receiver.className, key, kind, exactName)
 	end
 
 	local function namesOfKind(className: string, kind: string?): { string }
@@ -133,7 +133,7 @@ local function lint(
 			return true
 		end
 		local func = call.func :: syntax.CstExprIndexName
-		if func.accessor.text ~= ":" or func.index.text ~= "GetPropertyChangedSignal" then
+		if func.accessor.text ~= ":" or api.canonicalName(func.index.text) ~= "GetPropertyChangedSignal" then
 			return true
 		end
 		local receiver = resolver.classOf(func.expression)
@@ -146,7 +146,8 @@ local function lint(
 			return true
 		end
 		local str = arg :: syntax.CstExprConstantString
-		local member = lookup(receiver, str.value.text, "Property")
+		-- A property name is a string the engine looks up as is: it rejects `"anchored"`.
+		local member = lookup(receiver, str.value.text, "Property", true)
 		if not member or member.kind ~= "Property" then
 			report(
 				str.location,

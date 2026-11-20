@@ -95,6 +95,7 @@ local function lint(
 			return true
 		end
 
+		method = api.canonicalName(method)
 		local receiver = resolver.classOf(func.expression)
 		if not receiver then
 			return true

@@ -1,7 +1,8 @@
 --!strict
 -- Flags deprecated classes, members and enum items, with the reference docs'
 -- deprecation message. Members whose dump entry names a PreferredDescriptorName
--- (e.g. `archivable` -> `Archivable`) get an autofix.
+-- (e.g. `archivable` -> `Archivable`) get an autofix. `options.reportLegacyAliases = true` also
+-- hints at lowercase-first-letter member names the engine still accepts (`renderStepped`).
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -21,6 +22,7 @@ local function lint(
 	api.use(context)
 	local violations = {}
 	local resolver = resolve.create(root)
+	local reportAliases = context.options.reportLegacyAliases == true
 
 	local function report(location: syntax.Span, what: string, message: string?, target: string, fix: { location: syntax.Span, fix: string }?)
 		local v = violation(
@@ -59,16 +61,33 @@ local function lint(
 		end
 		-- Only the declared hierarchy: a deprecated member on some subclass says
 		-- nothing about a non-exact receiver.
-		local member, owner = api.findMember(receiver.className, key)
+		local member, owner, canonical = api.findMember(receiver.className, key)
+		-- Messages and doc links use the real name; `findPartOnRay` has no anchor of its own.
+		local shown = canonical or key
+		local deprecationFix = if member and member.deprecated and member.preferred and member.preferred ~= shown
+			then { location = node.index.location, fix = member.preferred }
+			else nil
+		-- Two fixes on one token would conflict, so the alias hint yields to a preferred name.
+		if canonical and reportAliases and not deprecationFix then
+			local hint = violation(
+				name,
+				sourcepath,
+				node.indexLocation,
+				`'{key}' is a legacy lowercase alias. Use '{canonical}' instead.`,
+				"hint",
+				api.classUrl(owner or receiver.className, canonical),
+				{ location = node.index.location, fix = canonical }
+			)
+			hint.tags = { "deprecated" }
+			table.insert(violations, hint)
+		end
 		if member and member.deprecated and owner then
 			report(
 				node.indexLocation,
-				`{owner}.{key}`,
+				`{owner}.{shown}`,
 				member.deprecationMessage,
-				api.classUrl(owner, key),
-				if member.preferred and member.preferred ~= key
-					then { location = node.index.location, fix = member.preferred }
-					else nil
+				api.classUrl(owner, shown),
+				deprecationFix
 			)
 		end
 		return true
@@ -78,7 +97,8 @@ local function lint(
 		if call.func.tag ~= "indexname" then
 			return true
 		end
-		local method = (call.func :: syntax.CstExprIndexName).index.text
+		local func = call.func :: syntax.CstExprIndexName
+		local method = if func.accessor.text == ":" then api.canonicalName(func.index.text) else func.index.text
 		if method ~= "new" and method ~= "GetService" then
 			return true
 		end

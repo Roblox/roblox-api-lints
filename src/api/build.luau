@@ -47,7 +47,9 @@ export type ApiData = {
 	globals: Map<boolean>,
 }
 
-export type Inputs = { dump: any?, docs: any?, version: string? }
+-- `dumpV2` is the v2 API dump. It lists every enum item, including deprecated ones that the v1 dump
+-- leaves out, so it is only read for enums.
+export type Inputs = { dump: any?, docs: any?, dumpV2: any?, version: string? }
 
 -- documentation.json arrays and maps carry a non-string marker key; skip it.
 local function entries(t: any): Map<any>
@@ -55,6 +57,19 @@ local function entries(t: any): Map<any>
 	if type(t) == "table" then
 		for k, v in t do
 			if type(k) == "string" and type(v) == "table" then
+				out[k] = v
+			end
+		end
+	end
+	return out
+end
+
+-- The v2 dump maps item names to values; the marker key JSON objects carry is skipped.
+local function entriesByName(t: any): Map<number>
+	local out = {}
+	if type(t) == "table" then
+		for k, v in t do
+			if type(k) == "string" and type(v) == "number" then
 				out[k] = v
 			end
 		end
@@ -264,6 +279,48 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 	return classes, enums
 end
 
+local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any, docs: any?)
+	local docEnums = if docs then entries(docs.enums) else {}
+	for _, enum in list(dumpV2.enums) do
+		local docItems: Map<any> = {}
+		for _, item in list(docEnums[enum.name] and docEnums[enum.name].items) do
+			docItems[item.name] = item
+		end
+		local items = enums[enum.name]
+		if not items then
+			items = {}
+			enums[enum.name] = items
+		end
+		local deprecated: Map<boolean> = {}
+		for _, itemName in list(enum.deprecatedItems) do
+			deprecated[itemName] = true
+		end
+		for itemName in entriesByName(enum.items) do
+			local existing = items[itemName]
+			if not existing then
+				items[itemName] = if deprecated[itemName]
+					then { deprecated = true, deprecationMessage = firstSentence(docItems[itemName] and docItems[itemName].deprecation_message) }
+					else {}
+			elseif deprecated[itemName] and not existing.deprecated then
+				items[itemName] = {
+					deprecated = true,
+					deprecationMessage = existing.deprecationMessage or firstSentence(docItems[itemName] and docItems[itemName].deprecation_message),
+				}
+			end
+		end
+	end
+end
+
+-- Static functions the engine has but neither the dumps nor the docs list. Each was checked by
+-- calling it in robloxdev-cli. This is a list and not a rule: of the 11 statics whose name starts with
+-- an uppercase letter, only `Vector3.FromAxis` and `Vector3.FromNormalId` have a lowercase twin, and
+-- `CFrame.angles`, `Vector3.dot` and `BrickColor.red` fail. (`BrickColor.random` also works, but the
+-- docs already list it.)
+local UNLISTED_STATICS: Map<{ string }> = {
+	Vector2 = { "max", "min" },
+	Vector3 = { "fromAxis", "fromNormalId", "max", "min" },
+}
+
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
@@ -292,6 +349,15 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 		datatypes[name] = { static = static, instance = instance }
 	end
 
+	for name, statics in UNLISTED_STATICS do
+		local datatype = datatypes[name]
+		if datatype then
+			for _, staticName in statics do
+				datatype.static[staticName] = true
+			end
+		end
+	end
+
 	for name, lib in entries(docs.libraries) do
 		local members: Map<boolean> = {}
 		for _, section in { "functions", "properties" } do
@@ -314,16 +380,21 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 end
 
 local function build(inputs: Inputs): ApiData
-	local dump, docs = inputs.dump, inputs.docs
-	if not dump and not docs then
-		error("build needs a Full API dump, documentation.json, or both")
+	local dump, docs, dumpV2 = inputs.dump, inputs.docs, inputs.dumpV2
+	if not dump and not docs and not dumpV2 then
+		error("build needs a Full API dump, documentation.json, or a v2 dump")
 	end
 
 	local classes, enums
 	if dump then
 		classes, enums = fromDump(dump, docs)
-	else
+	elseif docs then
 		classes, enums = fromDocs(docs)
+	else
+		classes, enums = {}, {}
+	end
+	if dumpV2 then
+		addEnumsFromV2(enums, dumpV2, docs)
 	end
 	local datatypes, libraries, globals = docExtras(docs)
 
@@ -345,8 +416,42 @@ local function addMissing(into: Map<boolean>, from: Map<boolean>)
 	end
 end
 
---- Accepts everything any of `sources` knows. Earlier sources win where they overlap, and a
---- class's kind (service, creatable) is known if any source that has the class knows it.
+-- What a member says about itself that one source can leave out. Security is deliberately not
+-- here: when sources disagree about it, the earlier source wins.
+local function fillMember(member: Member, other: Member): Member
+	local needsFill = (other.deprecated and not member.deprecated)
+		or (other.deprecationMessage and not member.deprecationMessage)
+		or (other.preferred and not member.preferred)
+		or (other.valueClass and not member.valueClass)
+		or (other.notScriptable and not member.notScriptable)
+		or (other.readOnly and not member.readOnly)
+	if not needsFill then
+		return member
+	end
+	-- Sources share their member tables, so copy before changing one.
+	local filled = table.clone(member)
+	filled.deprecated = filled.deprecated or other.deprecated
+	filled.deprecationMessage = filled.deprecationMessage or other.deprecationMessage
+	filled.preferred = filled.preferred or other.preferred
+	filled.valueClass = filled.valueClass or other.valueClass
+	filled.notScriptable = filled.notScriptable or other.notScriptable
+	filled.readOnly = filled.readOnly or other.readOnly
+	return filled
+end
+
+local function fillEnumItem(item: EnumItem, other: EnumItem): EnumItem
+	if (other.deprecated and not item.deprecated) or (other.deprecationMessage and not item.deprecationMessage) then
+		return {
+			deprecated = item.deprecated or other.deprecated,
+			deprecationMessage = item.deprecationMessage or other.deprecationMessage,
+		}
+	end
+	return item
+end
+
+--- Accepts everything any of `sources` knows, and keeps a deprecation any of them reports.
+--- Earlier sources win where they disagree on anything else, and a class's kind (service,
+--- creatable) is known if any source that has the class knows it.
 local function merge(sources: { ApiData }): ApiData
 	if #sources == 1 then
 		return sources[1]
@@ -373,15 +478,16 @@ local function merge(sources: { ApiData }): ApiData
 				merged.classes[name] = into
 			else
 				into.super = into.super or cls.super
+				into.deprecated = into.deprecated or cls.deprecated
+				into.deprecationMessage = into.deprecationMessage or cls.deprecationMessage
 				if not cls.kindUnknown then
 					into.service = into.service or cls.service
 					into.notCreatable = into.notCreatable or cls.notCreatable
 					into.kindUnknown = nil
 				end
 				for memberName, member in cls.members do
-					if not into.members[memberName] then
-						into.members[memberName] = member
-					end
+					local existing = into.members[memberName]
+					into.members[memberName] = if existing then fillMember(existing, member) else member
 				end
 			end
 		end
@@ -392,9 +498,8 @@ local function merge(sources: { ApiData }): ApiData
 				merged.enums[name] = table.clone(items)
 			else
 				for itemName, item in items do
-					if not into[itemName] then
-						into[itemName] = item
-					end
+					local existing = into[itemName]
+					into[itemName] = if existing then fillEnumItem(existing, item) else item
 				end
 			end
 		end
