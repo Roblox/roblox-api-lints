@@ -6,6 +6,7 @@
 --   a table.sort comparator                   table.sort(t, function(a, b) task.wait() ... end)
 --   a string.gsub replacement function        s:gsub("x", function() part:WaitForChild("y") end)
 --   a metamethod, except __call               setmetatable(t, { __index = function() task.wait() end })
+--                                             function Class.__tostring(self) task.wait() end
 --   a generic-for iterator function           for x in function() task.wait() end do end
 --
 -- Event handlers, pcall bodies, coroutines, task.spawn and BindableFunction callbacks may yield, so they
@@ -66,6 +67,14 @@ local function alwaysYields(call: syntax.CstExprCall): string?
 	local fname = indexed.index.text
 	if (library == "task" and fname == "wait") or (library == "coroutine" and fname == "yield") then
 		return `{library}.{fname}`
+	end
+	return nil
+end
+
+-- The name a field is written with, for `.name`, `["name"]` and `name =`; nil for any other key.
+local function fieldName(key: syntax.CstExpr | syntax.Token | nil): string?
+	if key and (key :: any).tag == "string" then
+		return ((key :: any).value.text :: string)
 	end
 	return nil
 end
@@ -178,18 +187,21 @@ local function lint(
 	-- `{ __index = function() ... end }`: any table constructor, since a metatable is rarely recognizable.
 	v.visitExprTable = function(node: syntax.CstExprTable)
 		for _, item in node.entries do
+			local key: string? = nil
 			if item.kind == "record" then
-				local record = item :: syntax.CstTableExprRecordItem
-				local key = (record.key :: any).text :: string
-				if UNYIELDABLE_METAMETHODS[key] and record.value.tag == "function" then
-					scan(record.value :: syntax.CstExprFunction, `the {key} metamethod`)
-				end
+				key = ((item :: syntax.CstTableExprRecordItem).key :: any).text
+			elseif item.kind == "general" then
+				key = fieldName((item :: syntax.CstTableExprGeneralItem).key :: any)
+			end
+			local value = (item :: any).value :: syntax.CstExpr
+			if key and UNYIELDABLE_METAMETHODS[key] and value.tag == "function" then
+				scan(value :: syntax.CstExprFunction, `the {key} metamethod`)
 			end
 		end
 		return true
 	end
 
-	-- `Class.__index = function() ... end`
+	-- `Class.__index = function() ... end` and `Class["__index"] = function() ... end`
 	v.visitStatAssign = function(node: syntax.CstStatAssign)
 		local values: { syntax.CstExpr } = {}
 		for _, value in node.values do
@@ -199,11 +211,27 @@ local function lint(
 		for _, var in node.variables do
 			i += 1
 			local value = values[i]
-			if var.tag == "indexname" and value and value.tag == "function" then
-				local key = (var :: syntax.CstExprIndexName).index.text
-				if UNYIELDABLE_METAMETHODS[key] then
+			if value and value.tag == "function" then
+				local key: string? = nil
+				if var.tag == "indexname" then
+					key = (var :: syntax.CstExprIndexName).index.text
+				elseif var.tag == "index" then
+					key = fieldName((var :: any).index)
+				end
+				if key and UNYIELDABLE_METAMETHODS[key] then
 					scan(value :: syntax.CstExprFunction, `the {key} metamethod`)
 				end
+			end
+		end
+		return true
+	end
+
+	-- `function Class.__tostring(self) ... end` and `function Class:__len() ... end`
+	v.visitStatFunction = function(node: syntax.CstStatFunction)
+		if node.name.tag == "indexname" then
+			local key = (node.name :: syntax.CstExprIndexName).index.text
+			if UNYIELDABLE_METAMETHODS[key] then
+				scan(node.func, `the {key} metamethod`)
 			end
 		end
 		return true
