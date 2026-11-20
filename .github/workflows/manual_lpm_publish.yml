@@ -1,0 +1,52 @@
+name: LPM Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Build the package and run every check without uploading it
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lpm-publish-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # The registry is only reachable from internal runners.
+    runs-on: [self-hosted, generic-linux]
+    container: docker.artifactory.rbx.com/rbx-lua-build-tools:v2.0.0
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Foreman
+        uses: Roblox/setup-foreman@v3
+        with:
+          token: ${{ github.token }}
+          version: "1.6.1"
+          allow-external-github-orgs: true
+
+      - name: Install pinned Lute
+        run: foreman install
+
+      - name: Test
+        run: lute test tests
+
+      - name: Publish package
+        env:
+          REGISTRY_TOKEN: ${{ secrets.ROBLOX_ARTIFACTORY_CI_PUBLISH_BEARER_TOKEN }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            lute pkg publish --dry-run
+          else
+            lute pkg auth --domain apis.simulprod.com --token "$REGISTRY_TOKEN"
+            lute pkg publish
+          fi
