@@ -58,6 +58,31 @@ test.suite("ignoreFiles globs", function(suite)
 		assert.eq(ignore.skipped(path.resolve("legacy/old.lua"), { ignoreFiles = { "/nowhere/**" } }), false)
 	end)
 
+	suite:case("treats a trailing slash as a directory", function(assert)
+		assert.eq(skipped("legacy/old.lua", { "legacy/" }), true)
+		assert.eq(skipped("legacy/deep/er/old.lua", { "legacy/" }), true)
+		assert.eq(skipped("src/legacy/old.lua", { "legacy/" }), false)
+		assert.eq(skipped("legacyx/old.lua", { "legacy/" }), false)
+		assert.eq(skipped("src/legacy/old.lua", { "**/legacy/" }), true)
+	end)
+
+	suite:case("matches ? against a whole UTF-8 character", function(assert)
+		assert.eq(skipped("caf\u{E9}.luau", { "caf?.luau" }), true)
+		assert.eq(skipped("caf\u{E9}.luau", { "caf??.luau" }), false)
+		assert.eq(skipped("cafe.luau", { "caf?.luau" }), true)
+		assert.eq(skipped("cafe.luau", { "caf??.luau" }), false)
+		assert.eq(skipped("a\u{1F600}b.luau", { "a?b.luau" }), true)
+		assert.eq(skipped("ab.luau", { "a?b.luau" }), false)
+	end)
+
+	suite:case("treats a drive-letter glob as rooted, so it can be written on Windows", function(assert)
+		assert.eq(ignore.globMatches("C:/repo/legacy/**", "C:/repo/legacy/a.lua", "legacy/a.lua"), true)
+		assert.eq(ignore.globMatches("C:/repo/legacy/**", "C:/repo/src/a.lua", "src/a.lua"), false)
+		assert.eq(ignore.globMatches("C:/repo/legacy/", "C:/repo/legacy/a.lua", "legacy/a.lua"), true)
+		-- A relative glob is still matched against the relative path.
+		assert.eq(ignore.globMatches("legacy/**", "C:/repo/legacy/a.lua", "legacy/a.lua"), true)
+	end)
+
 	suite:case("uses the first glob that matches", function(assert)
 		assert.eq(skipped("b.lua", { "a.lua", "b.lua" }), true)
 	end)
@@ -82,12 +107,49 @@ test.suite("ignoreFiles in a rule", function(suite)
 		assert.eq(#lintAs(unknownEnum, "legacy/old.lua", src, { ignoreFiles = { "legacy/**" } }), 0)
 	end)
 
-	suite:case("every rule honors the option, so a new rule cannot forget it", function(assert)
+	-- One snippet per rule that the rule reports, so each rule can be run with and without a matching `ignoreFiles`.
+	local TYPES = helpers.config({ dump = "tests/fixtures/types-dump.json" })
+	local PART = 'local p = Instance.new("Part")\n'
+	local CASES: { [string]: { src: string, globals: { [string]: unknown }? } } = {
+		assign_to_readonly = { src = PART .. 'p.ClassName = "Foo"' },
+		comparison_type_mismatch = { src = PART .. "local _ = p.Name == 5", globals = TYPES },
+		deprecated_api = { src = "wait(1)" },
+		dot_method_call = { src = PART .. "p.Destroy()" },
+		invalid_class_name = { src = 'local _ = Instance.new("Prat")' },
+		literal_argument_type = { src = PART .. 'p:IsDescendantOf("x")', globals = TYPES },
+		not_scriptable_member = { src = 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState' },
+		prefer_canonical_case = { src = PART .. "local _ = p.anchored" },
+		prefer_enum_item = { src = PART .. 'p.Material = "Plastic"', globals = TYPES },
+		property_type_mismatch = { src = PART .. "p.Size = 5", globals = TYPES },
+		restricted_security = { src = "game:GetService('Selection'):Get()" },
+		unknown_datatype_member = { src = "local _ = Vector3.nwe(1, 2, 3)" },
+		unknown_enum = { src = "local _ = Enum.Matrial.Plastic" },
+		unknown_member = { src = PART .. "p:Destory()" },
+		unsafe_in_parallel = {
+			src = PART .. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\nend)",
+		},
+		wrong_argument_count = { src = PART .. "p:FindFirstChild()" },
+		yield_in_unyieldable = { src = "table.sort({}, function(a, b) task.wait() return true end)" },
+	}
+
+	suite:case("every rule skips a file that ignoreFiles matches, and still reports in others", function(assert)
+		for name, case in CASES do
+			local rule = require(`@rules/{name}`)
+			local globals = case.globals or {}
+			local function count(file: string, options: { [string]: unknown }): number
+				return #rule.lint(parser.parse(case.src).root, path.resolve(file), { globals = globals, options = options })
+			end
+			assert.eq(count("src/a.lua", {}) > 0, true, `{name}: the snippet should report`)
+			assert.eq(count("legacy/a.lua", { ignoreFiles = { "legacy/**" } }), 0, `{name}: a matching glob should skip the file`)
+			assert.eq(count("src/a.lua", { ignoreFiles = { "legacy/**" } }) > 0, true, `{name}: a glob for another path should not skip it`)
+		end
+	end)
+
+	suite:case("the table above has a case for every rule, so a new rule cannot be left out", function(assert)
 		for _, file in fs.listDirectory("src/rules") do
-			local name = file.name
-			if name:match("%.luau$") then
-				local source = fs.readFileToString("src/rules/" .. name)
-				assert.neq(source:find("ignore.skipped(sourcepath, context.options)", 1, true), nil, `{name} does not call ignore.skipped`)
+			if file.name:match("%.luau$") then
+				local name = file.name:gsub("%.luau$", "")
+				assert.neq(CASES[name], nil, `{name} has no ignoreFiles case; add one to CASES`)
 			end
 		end
 	end)

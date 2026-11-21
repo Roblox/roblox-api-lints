@@ -7,7 +7,8 @@
 -- A glob is matched against the file's path relative to the directory lute runs from, or the absolute path when
 -- the file is outside it. `*` matches within one path segment, `?` one character of one segment, and `**` any
 -- number of segments, including none. A glob with no `/` matches the file name in any directory, as in a
--- .gitignore. A glob starting with `/` is matched against the absolute path.
+-- .gitignore, and a glob ending in `/` names a directory (`legacy/` is `legacy/**`). A glob starting with `/`
+-- or a drive letter (`C:/`) is matched against the absolute path. `?` is one UTF-8 character.
 
 local path = require("@std/path")
 local process = require("@std/process")
@@ -22,7 +23,8 @@ end
 local function segmentMatches(glob: string, segment: string): boolean
 	-- Escape Lua pattern characters, then turn the two glob wildcards into patterns.
 	local escaped = glob:gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%0")
-	local pattern = "^" .. escaped:gsub("%*", ".*"):gsub("%?", ".") .. "$"
+	-- `?` is a whole UTF-8 character: a lead byte followed by its continuation bytes.
+	local pattern = "^" .. escaped:gsub("%*", ".*"):gsub("%?", "[\0-\127\194-\253][\128-\191]*") .. "$"
 	return segment:find(pattern) ~= nil
 end
 
@@ -54,7 +56,11 @@ local function matchFrom(globs: { string }, gi: number, parts: { string }, pi: n
 end
 
 local function globMatches(glob: string, absolute: string, relative: string): boolean
-	if glob:sub(1, 1) == "/" then
+	-- A trailing slash names a directory.
+	if glob:sub(-1) == "/" then
+		glob ..= "**"
+	end
+	if glob:sub(1, 1) == "/" or glob:match("^%a:/") ~= nil then
 		return matchFrom(split(glob), 1, split(absolute), 1)
 	end
 	glob = glob:gsub("^%./", "")
