@@ -68,9 +68,6 @@ export type ApiData = {
 	globals: Map<boolean>,
 	-- Deprecated global and library functions (`wait`, `table.getn`) mapped to the docs' message. Docs only.
 	deprecatedGlobals: Map<DeprecatedGlobal>,
-	-- Names of the code samples the docs attach to a deprecated class, member or global function. Such a sample
-	-- exists to show the deprecated API, so deprecated_api does not report in it. Docs only.
-	deprecatedSamples: Map<boolean>,
 }
 
 -- `page` is the reference page a global is documented on (`RobloxGlobals`); library functions have none.
@@ -456,46 +453,6 @@ local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string
 	end
 end
 
--- The code samples the docs link to a deprecated entry: a deprecated class's own samples, and the samples on a
--- deprecated member, global function or library function. An entry is deprecated when the docs give it a
--- deprecation message or the dump tags it (`classes` is built from the dump, which is where deprecated_api reads
--- a tag from), the same two sources the rule reports from.
-local function deprecatedSamplesOf(docs: any?, classes: Map<Class>): Map<boolean>
-	local out: Map<boolean> = {}
-	if not docs then
-		return out
-	end
-	local function take(entry: any, deprecated: boolean?)
-		if deprecated or (type(entry.deprecation_message) == "string" and entry.deprecation_message ~= "") then
-			for _, sample in list(entry.code_samples) do
-				if type(sample) == "string" then
-					out[sample] = true
-				end
-			end
-		end
-	end
-	for className, cls in entries(docs.classes) do
-		local built = classes[className]
-		take(cls, built and built.deprecated)
-		for _, entry in MEMBER_SECTIONS do
-			for _, m in list(cls[entry.section]) do
-				local member = if built then built.members[shortName(m.name)] else nil
-				take(m, member and member.deprecated)
-			end
-		end
-	end
-	for _, collection in { docs.globals, docs.libraries } do
-		for _, group in entries(collection) do
-			for _, section in { "functions", "properties" } do
-				for _, m in list(group[section]) do
-					take(m)
-				end
-			end
-		end
-	end
-	return out
-end
-
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>, Map<DeprecatedGlobal>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
@@ -588,7 +545,6 @@ local function build(inputs: Inputs): ApiData
 		libraries = libraries,
 		globals = globals,
 		deprecatedGlobals = deprecatedGlobals,
-		deprecatedSamples = deprecatedSamplesOf(docs, classes),
 	}
 end
 
@@ -705,7 +661,6 @@ local function merge(sources: { ApiData }): ApiData
 		libraries = {},
 		globals = {},
 		deprecatedGlobals = {},
-		deprecatedSamples = {},
 	}
 	local versions = {}
 
@@ -769,7 +724,6 @@ local function merge(sources: { ApiData }): ApiData
 		for name, entry in source.deprecatedGlobals do
 			merged.deprecatedGlobals[name] = merged.deprecatedGlobals[name] or entry
 		end
-		addMissing(merged.deprecatedSamples, source.deprecatedSamples)
 	end
 
 	merged.version = table.concat(versions, " + ")

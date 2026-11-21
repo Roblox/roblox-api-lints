@@ -6,6 +6,7 @@
 -- docs are incomplete; `options.allow` takes `"lib.member"` names to accept.
 
 local api = require("@api")
+local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local suggest = require("@util/suggest")
@@ -21,6 +22,9 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
+	if ignore.skipped(sourcepath, context.options) then
+		return {}
+	end
 	local violations = {}
 	local allow: { [string]: true } = {}
 	for _, entry in (context.options.allow :: { string }?) or {} do

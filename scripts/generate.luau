@@ -197,10 +197,6 @@ for _, name in sortedKeys(data.deprecatedGlobals) do
 end
 emit("\t},")
 
-emit("\tdeprecatedSamples = {")
-emitNameSet("\t\t", data.deprecatedSamples)
-emit("\t},")
-
 emit("})")
 
 fs.writeStringToFile("src/api/generated.luau", table.concat(out, "\n") .. "\n")

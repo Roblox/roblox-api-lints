@@ -12,7 +12,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `invalid_class_name` | error | `Instance.new("Prat")`, `Instance.new("BasePart")` (not creatable), `game:GetService("Part")`, `inst:IsA("Modle")` |
 | `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
 | `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
-| `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`). For linting the docs' own code samples, `ruleconfigs = { deprecated_api = { options = { samplesRoot = "code_samples" } } }` skips a file under that directory when the docs attach it to a deprecated API (`Instance-Remove1.lua` for `Instance:Remove`), because it exists to show that API; any other sample that uses one still is reported, and without the option nothing is skipped |
+| `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
 | `prefer_canonical_case` | info / error | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`); an error when the name is assigned |
 | `prefer_enum_item` | info | an enum item written as a string where the engine takes the enum (`part.Material = "Plastic"`, `humanoid:ChangeState("Jumping")`); the standard form is `Enum.Material.Plastic`, and the fix writes it. The string works, so this is low severity. Unknown names and numbers are not reported. Needs a Full API dump |
 | `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
@@ -25,6 +25,18 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `comparison_type_mismatch` | error | a property compared with a literal of another type, which is always false (`==`) or always true (`~=`): `part.Material == "Plastic"` (an EnumItem never equals a string; fix `Enum.Material.Plastic`), `part.Name == 5`, `part.Anchored == "true"`. `nil` is left alone. Needs a Full API dump |
 | `yield_in_unyieldable` | error / warning | a yield inside a function the engine runs where yielding throws: a `table.sort` comparator, a `string.gsub` callback, a metamethod other than `__call` (`__index`, `__tostring`, ...) or a generic-for iterator function. `task.wait()`, `wait()`, `coroutine.yield()` and `event:Wait()` are errors; a method the dump tags `Yields` (`GetProductInfo`, `WaitForChild`) is a warning. Only calls written directly in the function are found. Needs a Full API dump for the methods |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
+
+### Skipping files for one rule
+
+Every rule accepts `ignoreFiles`, a list of globs for files that rule leaves alone, while the others still check them (lute's own `ignores` skips every rule):
+
+```luau
+ruleconfigs = {
+	deprecated_api = { options = { ignoreFiles = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } } },
+}
+```
+
+A glob is matched against the path relative to the directory lute runs from (or the absolute path for a file outside it). `*` matches within one path segment, `?` one character, and `**` any number of segments. A glob with no `/` matches the file name in any directory, and one starting with `/` is matched against the absolute path. Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. A config can load the list from a generated file with `require`.
 
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.

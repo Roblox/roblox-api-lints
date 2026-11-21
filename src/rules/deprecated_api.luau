@@ -3,15 +3,9 @@
 -- deprecation message. Members whose dump entry names a PreferredDescriptorName
 -- (e.g. `archivable` -> `Archivable`) get an autofix. Lowercase names the engine merely tolerates
 -- (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
---
--- `options.samplesRoot` is for linting the docs' own code samples. A sample the docs attach to a deprecated API
--- exists to show that API, so nothing is reported in a file under that directory whose name without its extension
--- is such a sample (as the docs name it). That keeps `Instance:Remove` from being flagged in
--- `Instance-Remove1.lua` with no ignore comment in the sample, which the docs would render. A sample that uses a
--- deprecated API only incidentally is not attached to it and is still reported. Without the option nothing is
--- skipped, because an ordinary project file can share a name with a sample (`AnimationController.luau`).
 
 local api = require("@api")
+local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
@@ -27,15 +21,10 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	local violations = {}
-	local samplesRoot = context.options.samplesRoot
-	if type(samplesRoot) == "string" and sourcepath then
-		local file = path.format(sourcepath):gsub("\\", "/")
-		local inRoot = file:find(`/{samplesRoot:gsub("^/+", ""):gsub("/+$", "")}/`, 1, true) ~= nil
-		if inRoot and api.isDeprecatedSample(file:match("([^/]+)%.[%w]+$") or "") then
-			return violations
-		end
+	if ignore.skipped(sourcepath, context.options) then
+		return {}
 	end
+	local violations = {}
 	local resolver = resolve.create(root)
 
 	local function report(location: syntax.Span, what: string, message: string?, target: string, fix: { location: syntax.Span, fix: string }?)

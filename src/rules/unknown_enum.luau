@@ -2,6 +2,7 @@
 -- `Enum.Foo` must name an enum; `Enum.Foo.Bar` must name one of its items.
 
 local api = require("@api")
+local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local suggest = require("@util/suggest")
@@ -21,6 +22,9 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
+	if ignore.skipped(sourcepath, context.options) then
+		return {}
+	end
 	local violations = {}
 
 	local function report(node: syntax.CstExprIndexName, message: string, target: string, candidates: { string })
