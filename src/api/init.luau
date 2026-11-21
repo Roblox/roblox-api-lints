@@ -269,6 +269,11 @@ function api.deprecatedGlobal(name: string): build.DeprecatedGlobal?
 	return current.deprecatedGlobals[name]
 end
 
+--- Whether the docs attach the code sample named `name` (a file name without its extension) to a deprecated API.
+function api.isDeprecatedSample(name: string): boolean
+	return current.deprecatedSamples[name] == true
+end
+
 function api.classNames(): { string }
 	local names = {}
 	for name in classes do

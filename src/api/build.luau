@@ -68,6 +68,9 @@ export type ApiData = {
 	globals: Map<boolean>,
 	-- Deprecated global and library functions (`wait`, `table.getn`) mapped to the docs' message. Docs only.
 	deprecatedGlobals: Map<DeprecatedGlobal>,
+	-- Names of the code samples the docs attach to a deprecated class, member or global function. Such a sample
+	-- exists to show the deprecated API, so deprecated_api does not report in it. Docs only.
+	deprecatedSamples: Map<boolean>,
 }
 
 -- `page` is the reference page a global is documented on (`RobloxGlobals`); library functions have none.
@@ -453,6 +456,40 @@ local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string
 	end
 end
 
+-- The code samples the docs link to a deprecated entry: a deprecated class's own samples, and the samples on a
+-- deprecated member or global function.
+local function deprecatedSamplesOf(docs: any?): Map<boolean>
+	local out: Map<boolean> = {}
+	if not docs then
+		return out
+	end
+	local function take(entry: any)
+		if type(entry.deprecation_message) == "string" and entry.deprecation_message ~= "" then
+			for _, sample in list(entry.code_samples) do
+				if type(sample) == "string" then
+					out[sample] = true
+				end
+			end
+		end
+	end
+	for _, cls in entries(docs.classes) do
+		take(cls)
+		for _, entry in MEMBER_SECTIONS do
+			for _, m in list(cls[entry.section]) do
+				take(m)
+			end
+		end
+	end
+	for _, group in entries(docs.globals) do
+		for _, section in { "functions", "properties" } do
+			for _, m in list(group[section]) do
+				take(m)
+			end
+		end
+	end
+	return out
+end
+
 local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>, Map<DeprecatedGlobal>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Map<boolean>> = {}
@@ -545,6 +582,7 @@ local function build(inputs: Inputs): ApiData
 		libraries = libraries,
 		globals = globals,
 		deprecatedGlobals = deprecatedGlobals,
+		deprecatedSamples = deprecatedSamplesOf(docs),
 	}
 end
 
@@ -661,6 +699,7 @@ local function merge(sources: { ApiData }): ApiData
 		libraries = {},
 		globals = {},
 		deprecatedGlobals = {},
+		deprecatedSamples = {},
 	}
 	local versions = {}
 
@@ -724,6 +763,7 @@ local function merge(sources: { ApiData }): ApiData
 		for name, entry in source.deprecatedGlobals do
 			merged.deprecatedGlobals[name] = merged.deprecatedGlobals[name] or entry
 		end
+		addMissing(merged.deprecatedSamples, source.deprecatedSamples)
 	end
 
 	merged.version = table.concat(versions, " + ")

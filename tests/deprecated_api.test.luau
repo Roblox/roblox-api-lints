@@ -51,3 +51,30 @@ test.suite("deprecated globals from configured docs", function(suite)
 		assert.eq(found[1].target, "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#getfenv")
 	end)
 end)
+
+test.suite("deprecated_api in a sample the docs attach to a deprecated API", function(suite)
+	local parser = require("@std/syntax/parser")
+	local path = require("@std/path")
+	local function lintAs(file: string, src: string): { any }
+		return deprecatedApi.lint(parser.parse(src).root, path.resolve(file), { globals = helpers.docsOnly(), options = {} })
+	end
+	local use = 'local p = Instance.new("Part")\nlocal _ = p.OldProp'
+
+	suite:case("reports the use in an ordinary file", function(assert)
+		assert.eq(#lintAs("Other-sample.lua", use), 1)
+	end)
+
+	suite:case("reports nothing in the sample attached to the deprecated member", function(assert)
+		assert.eq(#lintAs("code_samples/Instance/OldProp-example.lua", use), 0)
+	end)
+
+	suite:case("is quiet about a deprecated global in the sample attached to it", function(assert)
+		assert.eq(#lintAs("code_samples/wait-example.lua", "wait(1)"), 0)
+		assert.eq(#lintAs("code_samples/other.lua", "wait(1)"), 1)
+	end)
+
+	suite:case("matches the file name without its extension, not a prefix", function(assert)
+		assert.eq(#lintAs("code_samples/OldProp-example2.lua", use), 1)
+		assert.eq(#lintAs("code_samples/xOldProp-example.lua", use), 1)
+	end)
+end)

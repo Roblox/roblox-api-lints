@@ -61,6 +61,7 @@ test.suite("merging keeps what any source reports", function(suite)
 			libraries = {},
 			globals = {},
 			deprecatedGlobals = {},
+			deprecatedSamples = {},
 		}
 	end
 
@@ -95,7 +96,7 @@ end)
 
 test.suite("merging fills every field a source can leave out", function(suite)
 	local function data(cls: any, item: any): any
-		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {}, deprecatedGlobals = {} }
+		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {}, deprecatedGlobals = {}, deprecatedSamples = {} }
 	end
 	local bare = data({ members = { m = { kind = "Property" } } }, {})
 	local rich = data({

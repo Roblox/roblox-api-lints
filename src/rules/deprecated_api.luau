@@ -3,6 +3,11 @@
 -- deprecation message. Members whose dump entry names a PreferredDescriptorName
 -- (e.g. `archivable` -> `Archivable`) get an autofix. Lowercase names the engine merely tolerates
 -- (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
+--
+-- A code sample the docs attach to a deprecated API exists to show that API, so nothing is reported in it
+-- (a sample is matched by its file name without the extension, as the docs name it). That keeps `Instance:Remove`
+-- from being flagged in `Instance-Remove1.lua` with no ignore comment in the sample, which the docs would render.
+-- A sample that uses a deprecated API incidentally is not attached to it and is still reported.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -21,6 +26,9 @@ local function lint(
 ): { lintTypes.LintViolation }
 	api.use(context)
 	local violations = {}
+	if sourcepath and api.isDeprecatedSample(path.format(sourcepath):match("([^/\\]+)%.[%w]+$") or "") then
+		return violations
+	end
 	local resolver = resolve.create(root)
 
 	local function report(location: syntax.Span, what: string, message: string?, target: string, fix: { location: syntax.Span, fix: string }?)

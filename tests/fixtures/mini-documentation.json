@@ -5,7 +5,7 @@
       "properties": [
         { "name": "Name", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
         { "name": "Parent", "type": "Instance", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
-        { "name": "OldProp", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "This property is deprecated. Use Name instead." }
+        { "name": "OldProp", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "This property is deprecated. Use Name instead.", "code_samples": ["OldProp-example"] }
       ],
       "methods": [
         { "name": "Destroy", "security": "None", "returns": [], "deprecation_message": "" },
@@ -62,6 +62,6 @@
     "table": { "functions": [ { "name": "table.getn", "deprecation_message": "This function has been superseded by the length operator `#`. It should not be used." } ], "properties": [] }
   },
   "globals": {
-    "Roblox globals": { "functions": [ { "name": "print" }, { "name": "wait", "deprecation_message": "This method has been superseded by `Library.task.wait()` and should not be used." } ], "properties": [ { "name": "game" }, { "name": "workspace" } ] }
+    "Roblox globals": { "functions": [ { "name": "print" }, { "name": "wait", "deprecation_message": "This method has been superseded by `Library.task.wait()` and should not be used.", "code_samples": ["wait-example"] } ], "properties": [ { "name": "game" }, { "name": "workspace" } ] }
   }
 }
