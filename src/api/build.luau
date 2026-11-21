@@ -457,14 +457,16 @@ local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string
 end
 
 -- The code samples the docs link to a deprecated entry: a deprecated class's own samples, and the samples on a
--- deprecated member or global function.
-local function deprecatedSamplesOf(docs: any?): Map<boolean>
+-- deprecated member, global function or library function. An entry is deprecated when the docs give it a
+-- deprecation message or the dump tags it (`classes` is built from the dump, which is where deprecated_api reads
+-- a tag from), the same two sources the rule reports from.
+local function deprecatedSamplesOf(docs: any?, classes: Map<Class>): Map<boolean>
 	local out: Map<boolean> = {}
 	if not docs then
 		return out
 	end
-	local function take(entry: any)
-		if type(entry.deprecation_message) == "string" and entry.deprecation_message ~= "" then
+	local function take(entry: any, deprecated: boolean?)
+		if deprecated or (type(entry.deprecation_message) == "string" and entry.deprecation_message ~= "") then
 			for _, sample in list(entry.code_samples) do
 				if type(sample) == "string" then
 					out[sample] = true
@@ -472,18 +474,22 @@ local function deprecatedSamplesOf(docs: any?): Map<boolean>
 			end
 		end
 	end
-	for _, cls in entries(docs.classes) do
-		take(cls)
+	for className, cls in entries(docs.classes) do
+		local built = classes[className]
+		take(cls, built and built.deprecated)
 		for _, entry in MEMBER_SECTIONS do
 			for _, m in list(cls[entry.section]) do
-				take(m)
+				local member = if built then built.members[shortName(m.name)] else nil
+				take(m, member and member.deprecated)
 			end
 		end
 	end
-	for _, group in entries(docs.globals) do
-		for _, section in { "functions", "properties" } do
-			for _, m in list(group[section]) do
-				take(m)
+	for _, collection in { docs.globals, docs.libraries } do
+		for _, group in entries(collection) do
+			for _, section in { "functions", "properties" } do
+				for _, m in list(group[section]) do
+					take(m)
+				end
 			end
 		end
 	end
@@ -582,7 +588,7 @@ local function build(inputs: Inputs): ApiData
 		libraries = libraries,
 		globals = globals,
 		deprecatedGlobals = deprecatedGlobals,
-		deprecatedSamples = deprecatedSamplesOf(docs),
+		deprecatedSamples = deprecatedSamplesOf(docs, classes),
 	}
 end
 

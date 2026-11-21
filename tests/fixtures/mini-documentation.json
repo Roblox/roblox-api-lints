@@ -3,12 +3,13 @@
     "Instance": {
       "name": "Instance", "inherits": [], "deprecation_message": "",
       "properties": [
-        { "name": "Name", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
+        { "name": "Name", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "", "code_samples": ["Name-example"] },
         { "name": "Parent", "type": "Instance", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
         { "name": "OldProp", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "This property is deprecated. Use Name instead.", "code_samples": ["OldProp-example"] }
       ],
       "methods": [
         { "name": "Destroy", "security": "None", "returns": [], "deprecation_message": "" },
+        { "name": "OldName", "security": "None", "returns": [], "deprecation_message": "", "code_samples": ["OldName-example"] },
         { "name": "FixtureOnlyMethod", "security": "None", "returns": [], "deprecation_message": "" },
         { "name": "PluginOnlyMethod", "security": "PluginSecurity", "returns": [], "deprecation_message": "" }
       ],
@@ -22,7 +23,8 @@
       "events": [], "callbacks": []
     },
     "Part": { "name": "Part", "inherits": ["BasePart"], "deprecation_message": "", "properties": [], "methods": [], "events": [], "callbacks": [] },
-    "Message": { "name": "Message", "inherits": ["Instance"], "deprecation_message": "Messages are deprecated. Use TextLabel instead.", "properties": [], "methods": [], "events": [], "callbacks": [] },
+    "OldClass": { "name": "OldClass", "inherits": ["Instance"], "deprecation_message": "", "code_samples": ["OldClass-example"], "properties": [], "methods": [], "events": [], "callbacks": [] },
+    "Message": { "name": "Message", "inherits": ["Instance"], "deprecation_message": "Messages are deprecated. Use TextLabel instead.", "code_samples": ["Message-example"], "properties": [], "methods": [], "events": [], "callbacks": [] },
     "Workspace": {
       "name": "Workspace", "inherits": ["Instance"], "deprecation_message": "",
       "properties": [ { "name": "Gravity", "type": "number", "security": { "read": "None", "write": "None" }, "deprecation_message": "" } ],
@@ -59,7 +61,7 @@
   },
   "libraries": {
     "task": { "functions": [ { "name": "task.wait" }, { "name": "task.spawn" } ], "properties": [] },
-    "table": { "functions": [ { "name": "table.getn", "deprecation_message": "This function has been superseded by the length operator `#`. It should not be used." } ], "properties": [] }
+    "table": { "functions": [ { "name": "table.getn", "deprecation_message": "This function has been superseded by the length operator `#`. It should not be used.", "code_samples": ["getn-example"] } ], "properties": [] }
   },
   "globals": {
     "Roblox globals": { "functions": [ { "name": "print" }, { "name": "wait", "deprecation_message": "This method has been superseded by `Library.task.wait()` and should not be used.", "code_samples": ["wait-example"] } ], "properties": [ { "name": "game" }, { "name": "workspace" } ] }

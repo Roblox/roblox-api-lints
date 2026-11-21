@@ -4,10 +4,12 @@
 -- (e.g. `archivable` -> `Archivable`) get an autofix. Lowercase names the engine merely tolerates
 -- (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
 --
--- A code sample the docs attach to a deprecated API exists to show that API, so nothing is reported in it
--- (a sample is matched by its file name without the extension, as the docs name it). That keeps `Instance:Remove`
--- from being flagged in `Instance-Remove1.lua` with no ignore comment in the sample, which the docs would render.
--- A sample that uses a deprecated API incidentally is not attached to it and is still reported.
+-- `options.samplesRoot` is for linting the docs' own code samples. A sample the docs attach to a deprecated API
+-- exists to show that API, so nothing is reported in a file under that directory whose name without its extension
+-- is such a sample (as the docs name it). That keeps `Instance:Remove` from being flagged in
+-- `Instance-Remove1.lua` with no ignore comment in the sample, which the docs would render. A sample that uses a
+-- deprecated API only incidentally is not attached to it and is still reported. Without the option nothing is
+-- skipped, because an ordinary project file can share a name with a sample (`AnimationController.luau`).
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -26,8 +28,13 @@ local function lint(
 ): { lintTypes.LintViolation }
 	api.use(context)
 	local violations = {}
-	if sourcepath and api.isDeprecatedSample(path.format(sourcepath):match("([^/\\]+)%.[%w]+$") or "") then
-		return violations
+	local samplesRoot = context.options.samplesRoot
+	if type(samplesRoot) == "string" and sourcepath then
+		local file = path.format(sourcepath):gsub("\\", "/")
+		local inRoot = file:find(`/{samplesRoot:gsub("^/+", ""):gsub("/+$", "")}/`, 1, true) ~= nil
+		if inRoot and api.isDeprecatedSample(file:match("([^/]+)%.[%w]+$") or "") then
+			return violations
+		end
 	end
 	local resolver = resolve.create(root)
 
