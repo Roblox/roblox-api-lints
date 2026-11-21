@@ -26,6 +26,18 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `yield_in_unyieldable` | error / warning | a yield inside a function the engine runs where yielding throws: a `table.sort` comparator, a `string.gsub` callback, a metamethod other than `__call` (`__index`, `__tostring`, ...) or a generic-for iterator function. `task.wait()`, `wait()`, `coroutine.yield()` and `event:Wait()` are errors; a method the dump tags `Yields` (`GetProductInfo`, `WaitForChild`) is a warning. Only calls written directly in the function are found. Needs a Full API dump for the methods |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
+### Skipping files for one rule
+
+Every rule accepts `ignoreFiles`, a list of globs for files that rule leaves alone, while the others still check them (lute's own `ignores` skips every rule):
+
+```luau
+ruleconfigs = {
+	deprecated_api = { options = { ignoreFiles = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } } },
+}
+```
+
+A glob is matched against the path relative to the directory lute runs from (or the absolute path for a file outside it). `*` matches within one path segment, `?` one UTF-8 character, and `**` any number of segments. A glob with no `/` matches the file name in any directory, one ending in `/` names a directory (`legacy/` is `legacy/**`), and one starting with `/` or a drive letter (`C:/`) is matched against the absolute path. Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. A config can load the list from a generated file with `require`.
+
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.
 
