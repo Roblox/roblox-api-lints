@@ -35,6 +35,27 @@
 --
 -- A function written inside the loop is not searched (it may run later, or never), and a `Connect` in an event
 -- handler that fires repeatedly is not a loop here. `Once` is not checked, since it disconnects itself.
+--
+-- What it misses, on purpose. Each is a real leak that cannot yet be told from a case that is fine, and is pinned by
+-- a test in `connect_in_loop known gaps` (tests/connect_in_loop.test.luau) that must be flipped when it is found.
+-- In rough order of value and of how safe they are to add:
+--
+--   1. A signal held in a local (`local touched = part.Touched` ... `touched:Connect(f)`). Safe: resolve the local's
+--      initializer to an event the way `resolve.classOf` follows a never-reassigned local.
+--   2. A connection overwritten each pass (`conn = ev:Connect(f)` with no `conn:Disconnect()` before it). Needs a
+--      look at the statements between the assignments, but the shape is narrow.
+--   3. A connect in an event handler that fires repeatedly (Heartbeat, RenderStepped, Changed, InputChanged,
+--      PlayerAdded). The loop is the event, so it needs a list of events known to fire more than once, and the same
+--      same-receiver and one-shot-guard checks.
+--   4. A property chain or child lookup that does not change (`workspace.CurrentCamera.Changed`,
+--      `player.PlayerGui.ChildAdded`). Needs a per-property answer for "can this be replaced"; the API dump has none.
+--      Alternatively trust it when the loop body never yields, since nothing else can replace it between passes.
+--   5. A connect in a function the loop calls. Follow a local function one call deep, then apply the rules above.
+--   6. A connect under an `if` the rule cannot call one-shot (`if f() then`, `if part.Anchored then`). A flag the
+--      block itself sets (`if not on then on = true ... end`) is one-shot; a condition that sets nothing is not.
+--      Reporting these as `info` rather than `warning` is the cheapest way to surface them without noise.
+--   7. A service named by a variable, or a receiver behind a function call or table index. Needs type information
+--      that lint rules do not have; likely never.
 
 local api = require("@api")
 local ignore = require("@util/ignore")

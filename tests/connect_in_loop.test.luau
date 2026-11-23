@@ -188,3 +188,48 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local function onTouch() end\nwhile true do part.Touched:Connect(onTouch) end"), 1)
 	end)
 end)
+
+-- Every case below is a real leak the rule does not report today, because telling it apart from the exempt cases
+-- above needs more analysis than the rule does. They assert 0 on purpose: the rule favors missing a leak over
+-- reporting a connect that is fine. When one of these starts being found, this test fails; move the case into the
+-- suite above and change its count to 1. The plan for each is in the header of src/rules/connect_in_loop.luau.
+test.suite("connect_in_loop known gaps", function(suite)
+	suite:case("misses a connect guarded by a call or property that is true on most passes", function(assert)
+		assert.eq(#check("while true do if f() then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("while true do if part.Anchored then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("for i = 1, 3 do if i > 0 then part.Touched:Connect(f) end end"), 0)
+	end)
+
+	suite:case("misses a connection stored in a variable that each pass overwrites", function(assert)
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local conn\nwhile true do if conn then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
+	end)
+
+	suite:case("misses a connect in an event handler that fires repeatedly", function(assert)
+		assert.eq(#check('game:GetService("RunService").Heartbeat:Connect(function() part.Touched:Connect(f) end)'), 0)
+		assert.eq(#check("Players.PlayerAdded:Connect(function(p) Players.PlayerRemoving:Connect(f) end)"), 0)
+	end)
+
+	suite:case("misses a connect in a function the loop calls", function(assert)
+		assert.eq(#check("local function setup() part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
+	end)
+
+	suite:case("misses a signal held in a local", function(assert)
+		assert.eq(#check("local touched = part.Touched\nwhile true do touched:Connect(f) end"), 0)
+	end)
+
+	suite:case("misses an event read through a property chain or child lookup that does not change", function(assert)
+		assert.eq(#check("while true do workspace.CurrentCamera.Changed:Connect(f) end"), 0)
+		assert.eq(#check('while true do workspace:FindFirstChild("Folder").ChildAdded:Connect(f) end'), 0)
+		assert.eq(#check("local player = Players.LocalPlayer\nwhile true do player.PlayerGui.ChildAdded:Connect(f) end"), 0)
+	end)
+
+	suite:case("misses an event on a service named by a variable", function(assert)
+		assert.eq(#check("local n = 'Players'\nwhile true do game:GetService(n).PlayerAdded:Connect(f) end"), 0)
+	end)
+
+	suite:case("misses a connect on a receiver the class resolver cannot follow", function(assert)
+		assert.eq(#check("local function getPart() return part end\nwhile true do getPart().Touched:Connect(f) end"), 0)
+		assert.eq(#check("local parts = { part }\nwhile true do parts[1].Touched:Connect(f) end"), 0)
+	end)
+end)
