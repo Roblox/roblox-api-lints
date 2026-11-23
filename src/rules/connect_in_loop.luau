@@ -17,13 +17,21 @@
 --   * The call is a statement, so the connection is not kept. `local c = ev:Connect(f)` and
 --     `table.insert(connections, ev:Connect(f))` are left alone.
 --   * The receiver is a known event of a known class (`part.Touched`, `Players.PlayerAdded`) or a
---     `:GetPropertyChangedSignal("P")` / `:GetAttributeChangedSignal("A")` call, and it is the same signal on every
---     iteration: built only from globals, locals the loop does not declare and the file never assigns, `GetService` /
---     `FindFirstChild*` calls and property reads. `for _, part in parts do part.Touched:Connect(f) end` connects a
---     different signal each time, and so does `Instance.new("Part").Touched:Connect(f)`; neither is reported.
+--     `:GetPropertyChangedSignal("P")` / `:GetAttributeChangedSignal("A")` call, read directly off a value that is the
+--     same on every iteration: a local or global the loop does not declare and the file never assigns, a
+--     `GetService` / `FindService` call, or `game.<Service>`. A property read or child lookup is not trusted, since
+--     it can name a new instance each pass (`player.Character.PrimaryPart.Touched` after a respawn).
+--     `for _, part in parts do part.Touched:Connect(f) end` and `Instance.new("Part").Touched:Connect(f)` connect a
+--     different signal each time; neither is reported.
 --   * The handler does not use a value that changes per iteration. `for _, a in actions do
 --     input.InputBegan:Connect(function() use(a) end) end` makes one distinct handler per iteration on purpose.
---   * The connect is not followed by a `break` or `return` in its own block, which would run it only once.
+--     The same goes for a handler the loop defines (`local function`, `function name()`) or keeps in a local it
+--     reassigns.
+--   * The connect is not followed by a `break` or `return` in its own block, which would run it only once. A `break`
+--     counts only for the loop it leaves, so an inner loop's `break` does not hide a connect an outer loop repeats.
+--   * The connect is not inside an `if` whose condition can change (it reads a call, a property, an assigned
+--     variable or a loop variable): `if not connected then connected = true ev:Connect(f) end` runs once.
+--   * The loop can run more than once: `repeat ... until true`, `while false` and `for i = 1, 1` are not checked.
 --
 -- A function written inside the loop is not searched (it may run later, or never), and a `Connect` in an event
 -- handler that fires repeatedly is not a loop here. `Once` is not checked, since it disconnects itself.
@@ -41,24 +49,18 @@ local name = "connect_in_loop"
 
 local CONNECT_METHODS: { [string]: true } = { Connect = true, ConnectParallel = true }
 
--- Methods that return the same instance or signal when called again with the same arguments.
-local STABLE_METHODS: { [string]: true } = {
-	GetService = true,
-	FindService = true,
-	FindFirstChild = true,
-	FindFirstChildOfClass = true,
-	FindFirstChildWhichIsA = true,
-	FindFirstAncestor = true,
-	FindFirstAncestorOfClass = true,
-	FindFirstAncestorWhichIsA = true,
-	WaitForChild = true,
-	GetPropertyChangedSignal = true,
-	GetAttributeChangedSignal = true,
-}
+-- Services are the one lookup that returns the same instance on every call.
+local SERVICE_METHODS: { [string]: true } = { GetService = true, FindService = true }
 
 local SIGNAL_METHODS: { [string]: true } = { GetPropertyChangedSignal = true, GetAttributeChangedSignal = true }
 
 local CONSTANT_TAGS: { [string]: true } = { string = true, number = true, boolean = true, ["nil"] = true }
+
+-- Globals the engine defines and no script reassigns; any other global may be set from another file.
+local ENGINE_GLOBALS: { [string]: true } = { game = true, workspace = true, script = true, plugin = true }
+
+-- What a loop makes new on each pass or a file assigns: a local's `CstLocal`, or a global's name.
+type Marks = { [any]: true }
 
 -- Parentheses and `:: T` do not change what a value is.
 local function unwrap(expr: syntax.CstExpr): syntax.CstExpr
@@ -69,6 +71,24 @@ local function unwrap(expr: syntax.CstExpr): syntax.CstExpr
 			else (cursor :: syntax.CstExprTypeAssertion).operand
 	end
 	return cursor
+end
+
+-- The local or global a name starts from: `M` in `M.handler`. nil for anything else.
+local function rootOf(expr: syntax.CstExpr): any
+	local cursor = unwrap(expr)
+	while cursor.tag == "indexname" do
+		cursor = unwrap((cursor :: syntax.CstExprIndexName).expression)
+	end
+	if cursor.tag == "local" then
+		return (cursor :: syntax.CstExprLocal)["local"]
+	elseif cursor.tag == "global" then
+		return (cursor :: syntax.CstExprGlobal).name.text
+	end
+	return nil
+end
+
+local function isConstant(expr: syntax.CstExpr): boolean
+	return CONSTANT_TAGS[unwrap(expr).tag] == true
 end
 
 local function lint(
@@ -84,11 +104,12 @@ local function lint(
 	local resolver = resolve.create(root)
 	local reported: { [syntax.CstExprCall]: true } = {}
 
-	-- A local assigned anywhere in the file can be swapped by a function the loop calls, so it is never trusted.
-	local reassigned: { [syntax.CstLocal]: true } = {}
+	-- A local or global assigned anywhere in the file can be swapped by a function the loop calls, so it is never
+	-- trusted. Only the name itself counts: `t.x = 1` does not reassign `t`.
+	local reassigned: Marks = {}
 	local function markReassigned(target: syntax.CstExpr)
-		if target.tag == "local" then
-			reassigned[(target :: syntax.CstExprLocal)["local"]] = true
+		if target.tag == "local" or target.tag == "global" then
+			reassigned[rootOf(target)] = true
 		end
 	end
 	local collector = visitor.create()
@@ -108,12 +129,10 @@ local function lint(
 	end
 	visitor.visit(root, collector)
 
-	-- The locals a loop makes new on each pass: its own variables and anything declared in its body.
-	local function changingLocals(
-		body: syntax.CstStatBlock,
-		variables: { syntax.CstLocal }
-	): { [syntax.CstLocal]: true }
-		local changing: { [syntax.CstLocal]: true } = {}
+	-- What a loop makes new on each pass: its own variables, anything declared in its body, and the name of any
+	-- function it defines with a `function` statement.
+	local function changingNames(body: syntax.CstStatBlock, variables: { syntax.CstLocal }): Marks
+		local changing: Marks = {}
 		for _, var in variables do
 			changing[var] = true
 		end
@@ -146,7 +165,12 @@ local function lint(
 			changing[node.name] = true
 			return false
 		end
-		declarations.visitStatFunction = function()
+		declarations.visitStatFunction = function(node: syntax.CstStatFunction)
+			-- `function name()` and `function M.name()` make a new closure each pass.
+			local defined = rootOf(node.name)
+			if defined ~= nil then
+				changing[defined] = true
+			end
 			return false
 		end
 		declarations.visitExprFunction = function()
@@ -157,31 +181,68 @@ local function lint(
 		return changing
 	end
 
-	-- True when `expr` names the same value on every iteration. Anything not listed is unknown, so it is not trusted.
-	local function isStable(expr: syntax.CstExpr, changing: { [syntax.CstLocal]: true }): boolean
+	-- True when `expr` is the same instance on every pass: a local or global nothing assigns, a service, or
+	-- `game.<Service>`. A property read or a child lookup is not, since it can name a different instance each pass.
+	local function isSameValue(expr: syntax.CstExpr, changing: Marks): boolean
 		local inner = unwrap(expr)
 		local tag = inner.tag
-		if CONSTANT_TAGS[tag] or tag == "global" then
-			return true
+		if tag == "global" then
+			local global = (inner :: syntax.CstExprGlobal).name.text
+			return not reassigned[global] and not changing[global]
 		elseif tag == "local" then
 			local binding = (inner :: syntax.CstExprLocal)["local"]
 			return not changing[binding] and not reassigned[binding]
 		elseif tag == "indexname" then
-			return isStable((inner :: syntax.CstExprIndexName).expression, changing)
+			-- A service is always parented to the DataModel under its class name.
+			local indexed = inner :: syntax.CstExprIndexName
+			local base = unwrap(indexed.expression)
+			if base.tag ~= "global" or (base :: syntax.CstExprGlobal).name.text ~= "game" or reassigned.game then
+				return false
+			end
+			local cls = api.class(indexed.index.text)
+			return cls ~= nil and (cls.service == true or not api.kindsKnown(indexed.index.text))
 		elseif tag == "call" then
 			local call = inner :: syntax.CstExprCall
 			if call.func.tag ~= "indexname" then
 				return false
 			end
 			local func = call.func :: syntax.CstExprIndexName
-			if func.accessor.text ~= ":" or not STABLE_METHODS[api.canonicalName(func.index.text)] then
+			if func.accessor.text ~= ":" or not SERVICE_METHODS[api.canonicalName(func.index.text)] then
 				return false
 			end
-			if not isStable(func.expression, changing) then
+			if not isSameValue(func.expression, changing) then
 				return false
 			end
 			for _, arg in call.arguments do
-				if not isStable(arg, changing) then
+				if not isConstant(arg) then
+					return false
+				end
+			end
+			return true
+		end
+		return false
+	end
+
+	-- True when a `:Connect` receiver is the same signal on every pass: an event read straight off a same value, or a
+	-- property / attribute signal asked of one.
+	local function isSameSignal(receiver: syntax.CstExpr, changing: Marks): boolean
+		local inner = unwrap(receiver)
+		if inner.tag == "indexname" then
+			return isSameValue((inner :: syntax.CstExprIndexName).expression, changing)
+		elseif inner.tag == "call" then
+			local call = inner :: syntax.CstExprCall
+			if call.func.tag ~= "indexname" then
+				return false
+			end
+			local func = call.func :: syntax.CstExprIndexName
+			if func.accessor.text ~= ":" or not SIGNAL_METHODS[api.canonicalName(func.index.text)] then
+				return false
+			end
+			if not isSameValue(func.expression, changing) then
+				return false
+			end
+			for _, arg in call.arguments do
+				if not isConstant(arg) and not isSameValue(arg, changing) then
 					return false
 				end
 			end
@@ -225,8 +286,9 @@ local function lint(
 		return nil, nil
 	end
 
-	-- A handler that uses a changing local is a different handler on each pass.
-	local function usesChanging(args: { syntax.CstExpr }, changing: { [syntax.CstLocal]: true }): boolean
+	-- A different handler on each pass: one that uses a value the loop makes new, one the loop defines, or one kept
+	-- in a local the loop reassigns.
+	local function usesChanging(args: { syntax.CstExpr }, changing: Marks): boolean
 		local found = false
 		local scan = visitor.create()
 		scan.visitExprLocal = function(node: syntax.CstExprLocal)
@@ -235,17 +297,103 @@ local function lint(
 			end
 			return not found
 		end
-		for _, arg in args do
-			visitor.visit(arg :: any, scan)
+		scan.visitExprGlobal = function(node: syntax.CstExprGlobal)
+			if changing[node.name.text] then
+				found = true
+			end
+			return not found
 		end
-		return found
+		for _, arg in args do
+			local direct = unwrap(arg)
+			if direct.tag == "local" and reassigned[(direct :: syntax.CstExprLocal)["local"]] then
+				return true
+			end
+			visitor.visit(arg :: any, scan)
+			if found then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- True when an `if` condition can differ from one pass to the next: it calls something, reads a property, or uses
+	-- a variable that changes or is assigned. A condition made only of constants and same values is the same each pass.
+	local function conditionVaries(condition: syntax.CstExpr, changing: Marks): boolean
+		local varies = false
+		local scan = visitor.create()
+		local function mark()
+			varies = true
+			return false
+		end
+		scan.visitExprCall = mark
+		scan.visitExprIndexName = mark
+		scan.visitExprIndexExpr = mark
+		scan.visitExprLocal = function(node: syntax.CstExprLocal)
+			local binding = node["local"]
+			if changing[binding] or reassigned[binding] then
+				varies = true
+			end
+			return not varies
+		end
+		scan.visitExprGlobal = function(node: syntax.CstExprGlobal)
+			local global = node.name.text
+			if not ENGINE_GLOBALS[global] or reassigned[global] or changing[global] then
+				varies = true
+			end
+			return not varies
+		end
+		visitor.visit(condition :: any, scan)
+		return varies
 	end
 
 	local function checkLoop(body: syntax.CstStatBlock, variables: { syntax.CstLocal })
-		local changing = changingLocals(body, variables)
+		local changing = changingNames(body, variables)
 
-		-- A connect followed by `break` or `return` in its own block runs once per entry to the loop.
+		-- Connects that run once however often the loop would: followed by a `break` or `return` in their own block,
+		-- or inside an `if` whose condition can change.
 		local exits: { [syntax.CstStat]: true } = {}
+
+		-- The blocks of loops nested in this one. A `break` in them leaves that loop, not this one.
+		local nested: { [syntax.CstStatBlock]: true } = {}
+		local function markNested(loopBody: syntax.CstStatBlock)
+			local marker = visitor.create()
+			marker.visitStatBlock = function(block: syntax.CstStatBlock)
+				nested[block] = true
+				return true
+			end
+			visitor.visit(loopBody :: any, marker)
+		end
+		local finder = visitor.create()
+		finder.visitStatFor = function(node: syntax.CstStatFor)
+			markNested(node.body)
+			return true
+		end
+		finder.visitStatForIn = function(node: syntax.CstStatForIn)
+			markNested(node.body)
+			return true
+		end
+		finder.visitStatWhile = function(node: syntax.CstStatWhile)
+			markNested(node.body)
+			return true
+		end
+		finder.visitStatRepeat = function(node: syntax.CstStatRepeat)
+			markNested(node.body)
+			return true
+		end
+		visitor.visit(body :: any, finder)
+
+		-- Marks every call statement inside `node`, which runs once per entry to the loop.
+		local function markOnce(node: any)
+			if not node then
+				return
+			end
+			local marker = visitor.create()
+			marker.visitStatExpr = function(statement: syntax.CstStatExpr)
+				exits[statement] = true
+				return true
+			end
+			visitor.visit(node, marker)
+		end
 
 		local v = visitor.create()
 		v.visitExprFunction = function()
@@ -265,13 +413,29 @@ local function lint(
 			local exitAt = 0
 			for i = #statements, 1, -1 do
 				local tag = statements[i].tag
-				if tag == "break" or tag == "return" then
+				if tag == "return" or (tag == "break" and not nested[block]) then
 					exitAt = i
 					break
 				end
 			end
+			-- Everything before the exit runs once per entry, including inside a loop nested before it: that loop's
+			-- own pass reports it if it repeats.
 			for i = 1, exitAt - 1 do
-				exits[statements[i]] = true
+				markOnce(statements[i])
+			end
+			return true
+		end
+		v.visitStatIf = function(node: syntax.CstStatIf)
+			local varies = conditionVaries(node.condition, changing)
+			for _, branch in node.elseifs do
+				varies = varies or conditionVaries(branch.condition, changing)
+			end
+			if varies then
+				markOnce(node.thenBlock)
+				for _, branch in node.elseifs do
+					markOnce(branch.thenBlock)
+				end
+				markOnce(node.elseBlock)
 			end
 			return true
 		end
@@ -285,10 +449,11 @@ local function lint(
 				return true
 			end
 			local func = connect.func :: syntax.CstExprIndexName
-			if func.accessor.text ~= ":" or not CONNECT_METHODS[func.index.text] then
+			local method = api.canonicalName(func.index.text)
+			if func.accessor.text ~= ":" or not CONNECT_METHODS[method] then
 				return true
 			end
-			if not isStable(func.expression, changing) then
+			if not isSameSignal(func.expression, changing) then
 				return true
 			end
 			local event, url = describeEvent(func.expression)
@@ -310,7 +475,7 @@ local function lint(
 					name,
 					sourcepath,
 					func.indexLocation,
-					`{event}:{func.index.text}() runs on every pass of this loop and drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it.`,
+					`{event}:{method}() runs on every pass of this loop and drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it.`,
 					"warning",
 					url
 				)
@@ -322,7 +487,15 @@ local function lint(
 
 	local v = visitor.create()
 	v.visitStatFor = function(node: syntax.CstStatFor)
-		checkLoop(node.body, { node.variable })
+		-- A literal range of at most one pass (`for i = 1, 1`) does not repeat.
+		local from, to = node.from, node.to
+		local once = not node.step
+			and from.tag == "number"
+			and to.tag == "number"
+			and (to :: syntax.CstExprConstantNumber).value - (from :: syntax.CstExprConstantNumber).value < 1
+		if not once then
+			checkLoop(node.body, { node.variable })
+		end
 		return true
 	end
 	v.visitStatForIn = function(node: syntax.CstStatForIn)
@@ -334,11 +507,18 @@ local function lint(
 		return true
 	end
 	v.visitStatWhile = function(node: syntax.CstStatWhile)
-		checkLoop(node.body, {})
+		local never = node.condition.tag == "boolean" and (node.condition :: syntax.CstExprConstantBool).value == false
+		if not never then
+			checkLoop(node.body, {})
+		end
 		return true
 	end
 	v.visitStatRepeat = function(node: syntax.CstStatRepeat)
-		checkLoop(node.body, {})
+		-- `repeat ... until true` is a block that runs once.
+		local once = node.condition.tag == "boolean" and (node.condition :: syntax.CstExprConstantBool).value == true
+		if not once then
+			checkLoop(node.body, {})
+		end
 		return true
 	end
 	visitor.visit(root, v)

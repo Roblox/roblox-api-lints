@@ -114,4 +114,77 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("part.Touched:Connect(f)"), 0)
 		assert.eq(#check("local function g() part.Touched:Connect(f) end"), 0)
 	end)
+
+	suite:case("leaves a connect guarded by a condition that can change", function(assert)
+		-- The one-shot flag.
+		assert.eq(
+			#check(
+				"local connected = false\nwhile true do task.wait(1) if not connected then connected = true Players.PlayerAdded:Connect(f) end end"
+			),
+			0
+		)
+		assert.eq(#check("for i = 1, 3 do if i == 1 then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("for i = 1, 3 do if i == 1 then elseif i == 2 then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("while true do if f() then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("while true do if state.ready then part.Touched:Connect(f) end end"), 0)
+		-- An unknown global may be set from another file.
+		assert.eq(#check("while true do if debugMode then part.Touched:Connect(f) end end"), 0)
+		-- A condition that is the same on every pass does not stop the repeat.
+		assert.eq(#check("local on = true\nwhile true do if on then part.Touched:Connect(f) end end"), 1)
+	end)
+
+	suite:case("does not trust a property read or child lookup to be the same instance", function(assert)
+		local player = "local player = Players.LocalPlayer\n"
+		assert.eq(#check(player .. "while true do player.CharacterAdded:Wait() player.Character.PrimaryPart.Touched:Connect(f) end"), 0)
+		assert.eq(#check(player .. 'while true do (player.Character:WaitForChild("Humanoid") :: Humanoid).Died:Connect(f) end'), 0)
+		assert.eq(#check('while true do workspace:FindFirstChildOfClass("Folder").ChildAdded:Connect(f) end'), 0)
+		assert.eq(#check("while true do workspace.CurrentCamera.Changed:Connect(f) end"), 0)
+		-- The player itself is a local that never changes.
+		assert.eq(#check(player .. "while true do player.CharacterAdded:Connect(f) end"), 1)
+		assert.eq(#check("while true do game.Players.PlayerAdded:Connect(f) end"), 1)
+		assert.eq(#check("while true do workspace.ChildAdded:Connect(f) end"), 1)
+	end)
+
+	suite:case("does not trust a global the file assigns", function(assert)
+		assert.eq(
+			#check('for _, attr in {"A", "B"} do signalName = attr part:GetAttributeChangedSignal(signalName):Connect(f) end'),
+			0
+		)
+		assert.eq(#check("current = part\nwhile true do (current :: BasePart).Touched:Connect(f) current = part:Clone() end"), 0)
+		assert.eq(#check("function current() end\nwhile true do (current :: BasePart).Touched:Connect(f) end"), 0)
+		assert.eq(#check("while true do (current :: BasePart).Touched:Connect(f) end"), 1)
+	end)
+
+	suite:case("skips a loop that runs at most once, but still checks the loops inside it", function(assert)
+		assert.eq(#check("repeat part.Touched:Connect(f) until true"), 0)
+		assert.eq(#check("while false do part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("for i = 1, 1 do part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("for i = 3, 1 do part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("for i = 1, 3, 2 do part.Touched:Connect(f) end"), 1)
+		assert.eq(#check("repeat part.Touched:Connect(f) until false"), 1)
+		assert.eq(#check("repeat while true do part.Touched:Connect(f) end until true"), 1)
+	end)
+
+	suite:case("counts a break only for the loop it leaves", function(assert)
+		-- The inner loop connects once per entry, but the outer loop enters it three times.
+		assert.eq(#check("for i = 1, 3 do while true do part.Touched:Connect(f) break end end"), 1)
+		assert.eq(#check("for i = 1, 3 do while true do part.Touched:Connect(f) return end end"), 0)
+		assert.eq(#check("while true do while true do part.Touched:Connect(f) break end break end"), 0)
+	end)
+
+	suite:case("matches the lowercase connect alias", function(assert)
+		local found = check("while true do workspace.ChildAdded:connect(f) end")
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, "Instance.ChildAdded:Connect()", 1, true), nil)
+	end)
+
+	suite:case("leaves a handler the loop defines or reassigns", function(assert)
+		assert.eq(#check("while true do local function onTouch() end part.Touched:Connect(onTouch) end"), 0)
+		assert.eq(#check("while true do function onTouch() end part.Touched:Connect(onTouch) end"), 0)
+		assert.eq(#check("local M = {}\nwhile true do function M.onTouch() end part.Touched:Connect(M.onTouch) end"), 0)
+		assert.eq(#check("local handler\nfor _, a in {1} do handler = function() print(a) end part.Touched:Connect(handler) end"), 0)
+		-- A handler defined before the loop is the same one each pass.
+		assert.eq(#check("local function onTouch() end\nwhile true do part.Touched:Connect(onTouch) end"), 1)
+	end)
 end)
