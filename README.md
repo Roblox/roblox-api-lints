@@ -25,7 +25,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `wrong_argument_count` | error | method calls with too few arguments (`part:FindFirstChild()`); `options.reportExtra = true` also warns about extra ones, which the engine ignores. Needs a Full API dump: a docs-only config has no argument data |
 | `comparison_type_mismatch` | error | a property compared with a literal of another type, which is always false (`==`) or always true (`~=`): `part.Material == "Plastic"` (an EnumItem never equals a string; fix `Enum.Material.Plastic`), `part.Name == 5`, `part.Anchored == "true"`. `nil` is left alone. Needs a Full API dump |
 | `yield_in_unyieldable` | error / warning | a yield inside a function the engine runs where yielding throws: a `table.sort` comparator, a `string.gsub` callback, a metamethod other than `__call` (`__index`, `__tostring`, ...) or a generic-for iterator function. `task.wait()`, `wait()`, `coroutine.yield()` and `event:Wait()` are errors; a method the dump tags `Yields` (`GetProductInfo`, `WaitForChild`) is a warning. Only calls written directly in the function are found. Needs a Full API dump for the methods |
-| `wait_for_child_no_timeout` | info | `:WaitForChild(name)` with no timeout (`workspace:WaitForChild("Folder")`, `character:WaitForChild("Humanoid")`): it waits forever if the child never appears, and the engine only warns after 5 seconds. A second argument of any kind counts as a timeout. No fix, since the wait and the nil handling are the author's call. The receiver does not have to be resolved, since nothing but an Instance has a method of this name; `options.resolvedOnly = true` reports only receivers known to be an Instance. `script:WaitForChild(...)` is left alone, since a script's own children ship with it. A robustness hint rather than a bug, so `info`; raise it with `ruleconfigs = { wait_for_child_no_timeout = { severity = "warning" } }` |
+| `wait_for_child_no_timeout` | info, **off by default** | `:WaitForChild(name)` with no timeout (`workspace:WaitForChild("Folder")`, `character:WaitForChild("Humanoid")`): it waits forever if the child never appears, and the engine only warns after 5 seconds. A second argument of any kind counts as a timeout. No fix, since the wait and the nil handling are the author's call. The receiver does not have to be resolved, since nothing but an Instance has a method of this name; `options.resolvedOnly = true` reports only receivers known to be an Instance. `script:WaitForChild(...)` is left alone, since a script's own children ship with it. A robustness hint rather than a bug, and noisy where most waits are deliberate, so it is `info` and off until enabled with `ruleconfigs = { wait_for_child_no_timeout = { options = { enabled = true } } }`; raise it with `severity = "warning"` |
 | `service_via_dot` | info | a service read as a child of `game` (`game.Players`, `game.CoreGui`) instead of `game:GetService("Players")`: the child lookup errors for a service that has not been created yet and misses one that was renamed. Only a bare `game` and a name that is a service class are checked. Autofix to `game:GetService("X")`. Left alone: `game.Workspace` and `game.RunService`, which are real properties of DataModel; a write (`game.Players = x`) and a name in a function statement (`function game.Players.Remote.OnServerInvoke()`), where the fix would not parse; and code in a parallel phase, where `GetService` is not safe to call. `options.allow` lists more services to leave alone. A robustness hint, so `info` |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
@@ -40,6 +40,18 @@ ruleconfigs = {
 ```
 
 A glob is matched against the path relative to the directory lute runs from (or the absolute path for a file outside it). `*` matches within one path segment, `?` one UTF-8 character, and `**` any number of segments. A glob with no `/` matches the file name in any directory, one ending in `/` names a directory (`legacy/` is `legacy/**`), and one starting with `/` or a drive letter (`C:/`) is matched against the absolute path. Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. A config can load the list from a generated file with `require`.
+
+### Turning a rule on or off
+
+Every rule accepts `enabled`, which turns it on (`true`) or off (`false`) whatever its default. Most rules are on by default; a rule that is too noisy for that is off until asked for (the table marks it "off by default"):
+
+```luau
+ruleconfigs = {
+	wait_for_child_no_timeout = { options = { enabled = true } },
+}
+```
+
+lute's own `off = true` still turns any rule off.
 
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.

@@ -8,11 +8,28 @@ local violations = helpers.violations
 
 local PRELUDE = 'local Players = game:GetService("Players")\nlocal part = Instance.new("Part")\n'
 
+-- The rule is off unless `enabled` is set, so the cases turn it on.
+local function withOptions(extra: { [string]: unknown }?): { [string]: unknown }
+	local options: { [string]: unknown } = { enabled = true }
+	for key, value in extra or {} do
+		options[key] = value
+	end
+	return options
+end
+
 local function check(src: string): { any }
-	return violations(waitForChildNoTimeout, PRELUDE .. src)
+	return violations(waitForChildNoTimeout, PRELUDE .. src, withOptions())
 end
 
 test.suite("wait_for_child_no_timeout", function(suite)
+	suite:case("is off unless options.enabled is true", function(assert)
+		local src = PRELUDE .. 'local _ = part:WaitForChild("Mesh")'
+		assert.eq(#violations(waitForChildNoTimeout, src), 0)
+		assert.eq(#violations(waitForChildNoTimeout, src, { enabled = false }), 0)
+		assert.eq(#violations(waitForChildNoTimeout, src, { enabled = "yes" }), 0)
+		assert.eq(#violations(waitForChildNoTimeout, src, { enabled = true }), 1)
+	end)
+
 	suite:case("reports a WaitForChild with one argument on a known Instance", function(assert)
 		assert.eq(#check('local _ = workspace:WaitForChild("Baseplate")'), 1)
 		assert.eq(#check('local _ = part:WaitForChild("Mesh")'), 1)
@@ -75,7 +92,7 @@ test.suite("wait_for_child_no_timeout", function(suite)
 		local found = violations(
 			waitForChildNoTimeout,
 			PRELUDE .. 'local x: Object = workspace\nlocal _ = x:WaitForChild("Folder")',
-			{ resolvedOnly = true }
+			withOptions({ resolvedOnly = true })
 		)
 		assert.eq(#found, 0)
 	end)
@@ -107,7 +124,7 @@ test.suite("wait_for_child_no_timeout", function(suite)
 
 	suite:case("resolvedOnly reports only a receiver known to be an Instance", function(assert)
 		local function resolved(src: string): number
-			return #violations(waitForChildNoTimeout, PRELUDE .. src, { resolvedOnly = true })
+			return #violations(waitForChildNoTimeout, PRELUDE .. src, withOptions({ resolvedOnly = true }))
 		end
 		assert.eq(resolved('local _ = part:WaitForChild("Mesh")'), 1)
 		assert.eq(resolved('local function f(character) return character:WaitForChild("Humanoid") end'), 0)

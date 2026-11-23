@@ -110,7 +110,7 @@ test.suite("ignoreFiles in a rule", function(suite)
 	-- One snippet per rule that the rule reports, so each rule can be run with and without a matching `ignoreFiles`.
 	local TYPES = helpers.config({ dump = "tests/fixtures/types-dump.json" })
 	local PART = 'local p = Instance.new("Part")\n'
-	local CASES: { [string]: { src: string, globals: { [string]: unknown }? } } = {
+	local CASES: { [string]: { src: string, globals: { [string]: unknown }?, options: { [string]: unknown }? } } = {
 		assign_to_readonly = { src = PART .. 'p.ClassName = "Foo"' },
 		comparison_type_mismatch = { src = PART .. "local _ = p.Name == 5", globals = TYPES },
 		connect_in_loop = { src = PART .. "while true do p.Touched:Connect(print) end" },
@@ -130,7 +130,8 @@ test.suite("ignoreFiles in a rule", function(suite)
 		unsafe_in_parallel = {
 			src = PART .. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\nend)",
 		},
-		wait_for_child_no_timeout = { src = PART .. 'p:WaitForChild("Mesh")' },
+		-- Off by default, so the case turns it on.
+		wait_for_child_no_timeout = { src = PART .. 'p:WaitForChild("Mesh")', options = { enabled = true } },
 		wrong_argument_count = { src = PART .. "p:FindFirstChild()" },
 		yield_in_unyieldable = { src = "table.sort({}, function(a, b) task.wait() return true end)" },
 	}
@@ -140,11 +141,26 @@ test.suite("ignoreFiles in a rule", function(suite)
 			local rule = require(`@rules/{name}`)
 			local globals = case.globals or {}
 			local function count(file: string, options: { [string]: unknown }): number
-				return #rule.lint(parser.parse(case.src).root, path.resolve(file), { globals = globals, options = options })
+				local merged: { [string]: unknown } = table.clone(case.options or {})
+				for key, value in options do
+					merged[key] = value
+				end
+				return #rule.lint(parser.parse(case.src).root, path.resolve(file), { globals = globals, options = merged })
 			end
 			assert.eq(count("src/a.lua", {}) > 0, true, `{name}: the snippet should report`)
 			assert.eq(count("legacy/a.lua", { ignoreFiles = { "legacy/**" } }), 0, `{name}: a matching glob should skip the file`)
 			assert.eq(count("src/a.lua", { ignoreFiles = { "legacy/**" } }) > 0, true, `{name}: a glob for another path should not skip it`)
+		end
+	end)
+
+	suite:case("every rule honors enabled = false, and enabled = true overrides a rule that is off by default", function(assert)
+		for name, case in CASES do
+			local rule = require(`@rules/{name}`)
+			local function count(options: { [string]: unknown }): number
+				return #rule.lint(parser.parse(case.src).root, path.resolve("src/a.lua"), { globals = case.globals or {}, options = options })
+			end
+			assert.eq(count({ enabled = false }), 0, `{name}: enabled = false should turn it off`)
+			assert.eq(count({ enabled = true }) > 0, true, `{name}: enabled = true should report`)
 		end
 	end)
 

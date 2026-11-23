@@ -1,6 +1,14 @@
 --!strict
--- The `ignoreFiles` option every rule accepts: a list of globs for files the rule leaves alone, so one rule can skip a
--- directory the others still check (lute's own `ignores` skips every rule).
+-- The options every rule accepts, checked by the one `skipped` call each rule makes first.
+--
+-- `enabled`: `false` turns the rule off and `true` turns it on, whatever the rule's default. Most rules are on by
+-- default; a rule that is too noisy for that passes `false` as `skipped`'s third argument, so it reports only where
+-- a project asks (`options = { enabled = true }`). lute's own `off = true` still turns any rule off.
+--
+--   ruleconfigs = { wait_for_child_no_timeout = { options = { enabled = true } } }
+--
+-- `ignoreFiles`: a list of globs for files the rule leaves alone, so one rule can skip a directory the others still
+-- check (lute's own `ignores` skips every rule).
 --
 --   ruleconfigs = { deprecated_api = { options = { ignoreFiles = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } } } }
 --
@@ -71,8 +79,16 @@ local function globMatches(glob: string, absolute: string, relative: string): bo
 	return matchFrom(split(glob), 1, parts, 1)
 end
 
---- Whether `ignoreFiles` in a rule's options names this file. A rule returns no violations for such a file.
-local function skipped(sourcepath: path.Path?, options: { [string]: unknown }): boolean
+--- Whether a rule returns no violations for this file: it is disabled (`enabled` in its options, else `enabledByDefault`,
+--- which is true unless the rule says otherwise), or `ignoreFiles` names the file.
+local function skipped(sourcepath: path.Path?, options: { [string]: unknown }, enabledByDefault: boolean?): boolean
+	local enabled = if type(options) == "table" then options.enabled else nil
+	if enabled == nil or type(enabled) ~= "boolean" then
+		enabled = enabledByDefault ~= false
+	end
+	if not enabled then
+		return true
+	end
 	local globs = if type(options) == "table" then options.ignoreFiles else nil
 	if sourcepath == nil or type(globs) ~= "table" then
 		return false
