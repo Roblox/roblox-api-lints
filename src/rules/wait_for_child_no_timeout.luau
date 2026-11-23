@@ -21,6 +21,7 @@
 local api = require("@api")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
@@ -28,6 +29,25 @@ local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
 
 local name = "wait_for_child_no_timeout"
+
+-- An argument that can stand for several values: `...`, or `unpack(args)` / `table.unpack(args)`.
+local function expandsToManyValues(arg: syntax.CstExpr): boolean
+	local inner = literal.unwrap(arg)
+	if inner.tag == "vararg" then
+		return true
+	elseif inner.tag == "call" then
+		local func = (inner :: syntax.CstExprCall).func
+		if func.tag == "global" then
+			return (func :: syntax.CstExprGlobal).name.text == "unpack"
+		elseif func.tag == "indexname" then
+			local indexed = func :: syntax.CstExprIndexName
+			return indexed.index.text == "unpack"
+				and indexed.expression.tag == "global"
+				and (indexed.expression :: syntax.CstExprGlobal).name.text == "table"
+		end
+	end
+	return false
+end
 
 local function lint(
 	root: syntax.CstStatBlock,
@@ -53,41 +73,55 @@ local function lint(
 		end
 
 		local count = 0
-		for _ in call.arguments do
+		local last: syntax.CstExpr? = nil
+		for _, arg in call.arguments do
 			count += 1
+			last = arg
 		end
-		if count ~= 1 then
+		if count ~= 1 or not last then
+			return true
+		end
+		-- `inst:WaitForChild(...)` and `inst:WaitForChild(table.unpack(args))` can pass a timeout, so the argument
+		-- count is not known.
+		if expandsToManyValues(last) then
 			return true
 		end
 
 		-- A script's own children ship with it, so `script:WaitForChild("Module")` always returns.
-		if func.expression.tag == "global" and (func.expression :: syntax.CstExprGlobal).name.text == "script" then
+		local target = literal.unwrap(func.expression)
+		if target.tag == "global" and (target :: syntax.CstExprGlobal).name.text == "script" then
 			return true
 		end
 
 		-- A receiver the resolver cannot follow (an untyped parameter, the result of a project function, a reassigned
-		-- local) is reported too: nothing but an Instance has a method of this name in practice. `resolvedOnly` skips it.
+		-- local) is reported too: nothing but an Instance has a method of this name in practice. `resolvedOnly` skips
+		-- it. So is one annotated above Instance (`x: Object`), which the lookup cannot walk down from.
 		local owner = "Instance"
+		local resolved = false
 		local receiver = resolver.classOf(func.expression)
 		if receiver then
 			local member, declaredOn = api.findMember(receiver.className, "WaitForChild")
-			if not member or not declaredOn or member.kind ~= "Function" then
+			if member and declaredOn and member.kind == "Function" then
+				owner, resolved = declaredOn, true
+			elseif not api.isA("Instance", receiver.className) then
+				-- A class that is not an Instance or one of its ancestors does not have this method.
 				return true
 			end
-			owner = declaredOn
-		elseif context.options.resolvedOnly == true then
+		end
+		if not resolved and context.options.resolvedOnly == true then
 			return true
 		end
 
 		local child = resolver.stringArg(call, 1)
 		local shown = if child then `WaitForChild("{child}")` else "WaitForChild(...)"
+		local example = if child then `:WaitForChild("{child}", 5)` else ":WaitForChild(name, 5)"
 		table.insert(
 			violations,
 			violation(
 				name,
 				sourcepath,
 				func.indexLocation,
-				`{shown} has no timeout, so it waits forever if the child never appears (the engine only warns "Infinite yield possible" after 5 seconds). Pass a timeout, such as :WaitForChild("{child or "..."}", 5), and handle a nil result.`,
+				`{shown} has no timeout, so it waits forever if the child never appears (the engine only warns "Infinite yield possible" after 5 seconds). Pass a timeout, such as {example}, and handle a nil result.`,
 				"info",
 				api.classUrl(owner, "WaitForChild")
 			)

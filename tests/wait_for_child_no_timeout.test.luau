@@ -53,12 +53,41 @@ test.suite("wait_for_child_no_timeout", function(suite)
 		assert.eq(#check('local _ = part:WaitForChild("Mesh", nil)'), 0)
 	end)
 
+	suite:case("suggests a placeholder, not a quoted one, when the name is not a literal", function(assert)
+		local named = check('local _ = part:WaitForChild("Mesh")')
+		assert.neq(string.find(named[1].message, ':WaitForChild("Mesh", 5)', 1, true), nil)
+		local other = check("local n = 'x'\nlocal _ = part:WaitForChild(n)")
+		assert.neq(string.find(other[1].message, ":WaitForChild(name, 5)", 1, true), nil)
+		assert.eq(string.find(other[1].message, '"..."', 1, true), nil)
+	end)
+
+	suite:case("leaves a call whose single argument may expand to a timeout too", function(assert)
+		assert.eq(#check("local function f(...) return part:WaitForChild(...) end"), 0)
+		assert.eq(#check("local args = { 'Mesh', 5 }\nlocal _ = part:WaitForChild(table.unpack(args))"), 0)
+		assert.eq(#check("local args = { 'Mesh', 5 }\nlocal _ = part:WaitForChild(unpack(args))"), 0)
+		-- Any other call returns one value for the name.
+		assert.eq(#check("local _ = part:WaitForChild(string.lower('Mesh'))"), 1)
+	end)
+
+	suite:case("reports a receiver annotated above Instance", function(assert)
+		assert.eq(#check('local x: Object = workspace\nlocal _ = x:WaitForChild("Folder")'), 1)
+		-- resolvedOnly cannot vouch for it, so it stays quiet there.
+		local found = violations(
+			waitForChildNoTimeout,
+			PRELUDE .. 'local x: Object = workspace\nlocal _ = x:WaitForChild("Folder")',
+			{ resolvedOnly = true }
+		)
+		assert.eq(#found, 0)
+	end)
+
 	suite:case("leaves a wait on the script's own children, which ship with it", function(assert)
+		assert.eq(#check('local _ = (script):WaitForChild("Module")'), 0)
+		assert.eq(#check('local _ = (script :: Instance):WaitForChild("Module")'), 0)
 		assert.eq(#check('local _ = script:WaitForChild("Module")'), 0)
 		assert.eq(#check('local _ = script:WaitForChild("Module"):WaitForChild("Inner")'), 1)
 	end)
 
-	suite:case("leaves a call with no arguments, which wrong_argument_count reports", function(assert)
+	suite:case("leaves a call with no arguments, which is a different mistake (the engine rejects it)", function(assert)
 		assert.eq(#check("local _ = part:WaitForChild()"), 0)
 	end)
 
