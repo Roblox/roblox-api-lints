@@ -17,6 +17,7 @@
 local api = require("@api")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local parallel = require("@util/parallel")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
@@ -24,21 +25,6 @@ local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
 
 local name = "unsafe_in_parallel"
-
-local PARALLEL_CONNECTORS: { [string]: true } = { ConnectParallel = true, BindToMessageParallel = true }
-
--- `task.desynchronize()` -> "desynchronize"; any other call -> nil.
-local function phaseCall(call: syntax.CstExprCall): string?
-	if call.func.tag ~= "indexname" then
-		return nil
-	end
-	local func = call.func :: syntax.CstExprIndexName
-	if func.expression.tag ~= "global" or (func.expression :: syntax.CstExprGlobal).name.text ~= "task" then
-		return nil
-	end
-	local method = func.index.text
-	return if method == "desynchronize" or method == "synchronize" then method else nil
-end
 
 local function lint(
 	root: syntax.CstStatBlock,
@@ -52,7 +38,6 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 	local assignTargets: { [syntax.CstExpr]: true } = {}
-	local parallelBodies: { [syntax.CstStatBlock]: true } = {}
 	local reported: { [syntax.CstExpr]: true } = {}
 
 	local collector = visitor.create()
@@ -64,16 +49,6 @@ local function lint(
 	end
 	collector.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
 		assignTargets[node.variable] = true
-		return true
-	end
-	collector.visitExprCall = function(call: syntax.CstExprCall)
-		if call.func.tag == "indexname" and PARALLEL_CONNECTORS[(call.func :: syntax.CstExprIndexName).index.text] then
-			for _, arg in call.arguments do
-				if arg.tag == "function" then
-					parallelBodies[(arg :: syntax.CstExprFunction).body] = true
-				end
-			end
-		end
 		return true
 	end
 	visitor.visit(root, collector)
@@ -160,44 +135,9 @@ local function lint(
 		visitor.visit(statement :: any, v)
 	end
 
-	-- Whether a statement changes the phase somewhere inside it (below its own top-level call).
-	local function changesPhaseInside(statement: syntax.CstStat): boolean
-		local found = false
-		local v = visitor.create()
-		v.visitExprCall = function(call: syntax.CstExprCall)
-			if phaseCall(call) then
-				found = true
-			end
-			return true
-		end
-		visitor.visit(statement :: any, v)
-		return found
+	for _, statement in parallel.statements(root) do
+		scan(statement)
 	end
-
-	local blocks = visitor.create()
-	blocks.visitStatBlock = function(block: syntax.CstStatBlock)
-		local inParallel = parallelBodies[block] == true
-		for _, statement in block.statements do
-			local phase: string? = nil
-			if statement.tag == "expression" then
-				local expr = (statement :: syntax.CstStatExpr).expression
-				if expr.tag == "call" then
-					phase = phaseCall(expr :: syntax.CstExprCall)
-				end
-			end
-			if phase then
-				inParallel = phase == "desynchronize"
-			elseif inParallel then
-				if changesPhaseInside(statement) then
-					inParallel = false
-				else
-					scan(statement)
-				end
-			end
-		end
-		return true
-	end
-	visitor.visit(root, blocks)
 
 	return violations
 end

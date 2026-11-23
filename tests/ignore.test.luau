@@ -123,6 +123,7 @@ test.suite("ignoreFiles in a rule", function(suite)
 		prefer_enum_item = { src = PART .. 'p.Material = "Plastic"', globals = TYPES },
 		property_type_mismatch = { src = PART .. "p.Size = 5", globals = TYPES },
 		restricted_security = { src = "game:GetService('Selection'):Get()" },
+		service_via_dot = { src = "local _ = game.Players" },
 		unknown_datatype_member = { src = "local _ = Vector3.nwe(1, 2, 3)" },
 		unknown_enum = { src = "local _ = Enum.Matrial.Plastic" },
 		unknown_member = { src = PART .. "p:Destory()" },
