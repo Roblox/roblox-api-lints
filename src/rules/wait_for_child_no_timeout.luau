@@ -16,9 +16,9 @@
 --
 -- This is a robustness hint, not a bug: waiting forever is correct for a child that is guaranteed to arrive (a
 -- sibling module, a child the same script creates), so it is `info`, and it is off until asked for: most code that
--- waits does so on purpose, so the hint is noise unless a project wants to audit its waits. Turn it on with
--- `ruleconfigs = { wait_for_child_no_timeout = { options = { enabled = true } } }`, and raise it with
--- `severity = "warning"`.
+-- waits does so on purpose, so the hint is noise unless a project wants to audit its waits. Turn it on with the
+-- `enabled` option every rule has (see @util/ignore): `ruleconfigs = { wait_for_child_no_timeout = { options = {
+-- enabled = true } } }`, and raise it with `severity = "warning"`.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
@@ -57,7 +57,7 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if context.options.enabled ~= true or ignore.skipped(sourcepath, context.options) then
+	if ignore.skipped(sourcepath, context.options, false) then
 		return {}
 	end
 	local violations = {}

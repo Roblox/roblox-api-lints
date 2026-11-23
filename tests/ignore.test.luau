@@ -153,6 +153,17 @@ test.suite("ignoreFiles in a rule", function(suite)
 		end
 	end)
 
+	suite:case("every rule honors enabled = false, and enabled = true overrides a rule that is off by default", function(assert)
+		for name, case in CASES do
+			local rule = require(`@rules/{name}`)
+			local function count(options: { [string]: unknown }): number
+				return #rule.lint(parser.parse(case.src).root, path.resolve("src/a.lua"), { globals = case.globals or {}, options = options })
+			end
+			assert.eq(count({ enabled = false }), 0, `{name}: enabled = false should turn it off`)
+			assert.eq(count({ enabled = true }) > 0, true, `{name}: enabled = true should report`)
+		end
+	end)
+
 	suite:case("the table above has a case for every rule, so a new rule cannot be left out", function(assert)
 		for _, file in fs.listDirectory("src/rules") do
 			if file.name:match("%.luau$") then

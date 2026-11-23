@@ -41,6 +41,18 @@ ruleconfigs = {
 
 A glob is matched against the path relative to the directory lute runs from (or the absolute path for a file outside it). `*` matches within one path segment, `?` one UTF-8 character, and `**` any number of segments. A glob with no `/` matches the file name in any directory, one ending in `/` names a directory (`legacy/` is `legacy/**`), and one starting with `/` or a drive letter (`C:/`) is matched against the absolute path. Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. A config can load the list from a generated file with `require`.
 
+### Turning a rule on or off
+
+Every rule accepts `enabled`, which turns it on (`true`) or off (`false`) whatever its default. Most rules are on by default; a rule that is too noisy for that is off until asked for (the table marks it "off by default"):
+
+```luau
+ruleconfigs = {
+	wait_for_child_no_timeout = { options = { enabled = true } },
+}
+```
+
+lute's own `off = true` still turns any rule off.
+
 Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.
 
