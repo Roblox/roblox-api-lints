@@ -113,6 +113,7 @@ test.suite("ignoreFiles in a rule", function(suite)
 	local CASES: { [string]: { src: string, globals: { [string]: unknown }? } } = {
 		assign_to_readonly = { src = PART .. 'p.ClassName = "Foo"' },
 		comparison_type_mismatch = { src = PART .. "local _ = p.Name == 5", globals = TYPES },
+		connect_in_loop = { src = PART .. "while true do p.Touched:Connect(print) end" },
 		deprecated_api = { src = "wait(1)" },
 		dot_method_call = { src = PART .. "p.Destroy()" },
 		invalid_class_name = { src = 'local _ = Instance.new("Prat")' },
