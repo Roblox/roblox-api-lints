@@ -43,26 +43,64 @@ test.suite("service_via_dot", function(suite)
 		assert.eq(#violations(serviceViaDot, "game.Lighting.Gravity += 5"), 1)
 	end)
 
-	suite:case("leaves game.Workspace by default, since it always exists and has a global", function(assert)
+	suite:case("leaves a service that DataModel has as a real property", function(assert)
+		-- Workspace and RunService are read-only properties of DataModel, not child lookups.
 		assert.eq(#violations(serviceViaDot, "local w = game.Workspace"), 0)
 		assert.eq(#violations(serviceViaDot, "local c = game.Workspace.CurrentCamera"), 0)
+		assert.eq(#violations(serviceViaDot, "local r = game.RunService"), 0)
 		assert.eq(#violations(serviceViaDot, "local w = game.Workspace\nlocal p = game.Players"), 1)
 	end)
 
-	suite:case("allow replaces the list of services to leave alone", function(assert)
+	suite:case("allow lists services to leave alone", function(assert)
 		local function count(src: string, allow: { string }): number
 			return #violations(serviceViaDot, src, { allow = allow })
 		end
-		-- An empty list reports Workspace too.
-		assert.eq(count("local w = game.Workspace", {}), 1)
 		assert.eq(count("local p = game.Players", {}), 1)
-		-- A list replaces the default, so naming Players alone reports Workspace.
 		assert.eq(count("local p = game.Players", { "Players" }), 0)
-		assert.eq(count("local w = game.Workspace", { "Players" }), 1)
-		assert.eq(count("local w = game.Workspace\nlocal p = game.Players", { "Workspace", "Players" }), 0)
-		-- Something that is not a list of names is ignored, and the default applies.
-		assert.eq(#violations(serviceViaDot, "local w = game.Workspace", { allow = "Workspace" }), 0)
+		assert.eq(count("local l = game.Lighting", { "Players" }), 1)
+		assert.eq(count("local l = game.Lighting\nlocal p = game.Players", { "Lighting", "Players" }), 0)
+		-- Something that is not a list of names is ignored.
+		assert.eq(#violations(serviceViaDot, "local p = game.Players", { allow = "Players" }), 1)
 		assert.eq(#violations(serviceViaDot, "local p = game.Players", { allow = 5 }), 1)
+	end)
+
+	suite:case("says the lookup errors, not that it is nil", function(assert)
+		local found = violations(serviceViaDot, "local p = game.TweenService")
+		assert.neq(string.find(found[1].message, "errors if the service has not been created yet", 1, true), nil)
+		assert.eq(string.find(found[1].message, "is nil", 1, true), nil)
+	end)
+
+	suite:case("leaves a name in a function statement, where the fix would not parse", function(assert)
+		assert.eq(#violations(serviceViaDot, "function game.ReplicatedStorage.Remote.OnServerInvoke(player) end"), 0)
+		assert.eq(#violations(serviceViaDot, "function game.Players.Handler:method() end"), 0)
+		assert.eq(#violations(serviceViaDot, "function game.Players:method() end"), 0)
+		-- A read inside the body is still a read.
+		assert.eq(#violations(serviceViaDot, "function handler() return game.Players end"), 1)
+		assert.eq(#violations(serviceViaDot, "function M.run() return game.Players end"), 1)
+	end)
+
+	suite:case("leaves a read in a parallel phase, where GetService is not safe", function(assert)
+		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal p = game.Players"), 0)
+		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal p = game.Players.LocalPlayer"), 0)
+		assert.eq(
+			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game.Players\nend)"),
+			0
+		)
+		assert.eq(
+			#violations(serviceViaDot, "script:BindToMessageParallel('m', function()\nlocal p = game.Players\nend)"),
+			0
+		)
+	end)
+
+	suite:case("still reports a read outside the parallel phase", function(assert)
+		assert.eq(#violations(serviceViaDot, "local p = game.Players\ntask.desynchronize()"), 1)
+		assert.eq(#violations(serviceViaDot, "task.desynchronize()\ntask.synchronize()\nlocal p = game.Players"), 1)
+		-- A function written in the phase runs later, in an unknown phase.
+		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal f = function() return game.Players end"), 1)
+		assert.eq(
+			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:Connect(function()\nlocal p = game.Players\nend)"),
+			1
+		)
 	end)
 
 	suite:case("leaves GetService", function(assert)
