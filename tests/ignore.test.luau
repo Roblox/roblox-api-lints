@@ -129,6 +129,7 @@ test.suite("ignoreFiles in a rule", function(suite)
 		unsafe_in_parallel = {
 			src = PART .. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\nend)",
 		},
+		wait_for_child_no_timeout = { src = PART .. 'p:WaitForChild("Mesh")' },
 		wrong_argument_count = { src = PART .. "p:FindFirstChild()" },
 		yield_in_unyieldable = { src = "table.sort({}, function(a, b) task.wait() return true end)" },
 	}
