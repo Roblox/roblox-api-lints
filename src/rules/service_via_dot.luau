@@ -30,7 +30,9 @@ local parallel = require("@util/parallel")
 local path = require("@std/path")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
+local visit = require("@util/visit")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 local name = "service_via_dot"
 
@@ -58,16 +60,7 @@ local function lint(
 	-- Reads in a parallel phase. A nested function runs later, in an unknown phase, so it is not part of it.
 	local parallelReads: { [syntax.CstExpr]: true } = {}
 	for _, statement in parallel.statements(root) do
-		local scan = visitor.create()
-		scan.visitExprFunction = function()
-			return false
-		end
-		scan.visitStatFunction = function()
-			return false
-		end
-		scan.visitStatLocalFunction = function()
-			return false
-		end
+		local scan = visit.skipFunctions(visitor.create())
 		scan.visitExprIndexName = function(node: syntax.CstExprIndexName)
 			parallelReads[node] = true
 			return true
@@ -75,32 +68,10 @@ local function lint(
 		visitor.visit(statement :: any, scan)
 	end
 
-	-- A statement is visited before the expressions inside it, so these are known by the time the target is reached.
-	local written: { [syntax.CstExpr]: true } = {}
+	-- Includes every `.` link of a function statement's name (`function game.A.B.c()`), which is part of the name, not a read.
+	local written = writes.targets(root, true)
 
 	local v = visitor.create()
-	v.visitStatAssign = function(node: syntax.CstStatAssign)
-		for _, var in node.variables do
-			written[var] = true
-		end
-		return true
-	end
-	v.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
-		written[node.variable] = true
-		return true
-	end
-	v.visitStatFunction = function(node: syntax.CstStatFunction)
-		-- `function game.A.B.c()`: every `.` link of the name is part of the name, not a read.
-		local cursor: syntax.CstExpr = node.name
-		while true do
-			written[cursor] = true
-			if cursor.tag ~= "indexname" then
-				break
-			end
-			cursor = (cursor :: syntax.CstExprIndexName).expression
-		end
-		return true
-	end
 	v.visitExprIndexName = function(indexed: syntax.CstExprIndexName)
 		if indexed.accessor.text ~= "." or written[indexed] or parallelReads[indexed] then
 			return true

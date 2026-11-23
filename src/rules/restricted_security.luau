@@ -12,6 +12,7 @@ local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 local name = "restricted_security"
 
@@ -38,16 +39,7 @@ local function lint(
 	for _, level in allowedList do
 		allowed[level] = true
 	end
-	local assignTargets: { [syntax.CstExpr]: true } = {}
-
-	local collector = visitor.create()
-	collector.visitStatAssign = function(node: syntax.CstStatAssign)
-		for _, var in node.variables do
-			assignTargets[var] = true
-		end
-		return true
-	end
-	visitor.visit(root, collector)
+	local assignTargets = writes.targets(root)
 
 	local v = visitor.create()
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)

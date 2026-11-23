@@ -19,6 +19,7 @@
 -- `ruleconfigs = { wait_for_child_no_timeout = { severity = "warning" } }`, or silence it with `{ off = true }`.
 
 local api = require("@api")
+local calls = require("@util/calls")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local literal = require("@util/literal")
@@ -29,25 +30,6 @@ local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
 
 local name = "wait_for_child_no_timeout"
-
--- An argument that can stand for several values: `...`, or `unpack(args)` / `table.unpack(args)`.
-local function expandsToManyValues(arg: syntax.CstExpr): boolean
-	local inner = literal.unwrap(arg)
-	if inner.tag == "vararg" then
-		return true
-	elseif inner.tag == "call" then
-		local func = (inner :: syntax.CstExprCall).func
-		if func.tag == "global" then
-			return (func :: syntax.CstExprGlobal).name.text == "unpack"
-		elseif func.tag == "indexname" then
-			local indexed = func :: syntax.CstExprIndexName
-			return indexed.index.text == "unpack"
-				and indexed.expression.tag == "global"
-				and (indexed.expression :: syntax.CstExprGlobal).name.text == "table"
-		end
-	end
-	return false
-end
 
 local function lint(
 	root: syntax.CstStatBlock,
@@ -72,18 +54,13 @@ local function lint(
 			return true
 		end
 
-		local count = 0
-		local last: syntax.CstExpr? = nil
-		for _, arg in call.arguments do
-			count += 1
-			last = arg
-		end
-		if count ~= 1 or not last then
+		local args = calls.args(call)
+		if #args ~= 1 then
 			return true
 		end
 		-- `inst:WaitForChild(...)` and `inst:WaitForChild(table.unpack(args))` can pass a timeout, so the argument
 		-- count is not known.
-		if expandsToManyValues(last) then
+		if calls.mayExpand(args) then
 			return true
 		end
 

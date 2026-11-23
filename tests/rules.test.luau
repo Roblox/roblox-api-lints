@@ -204,4 +204,17 @@ test.suite("restricted_security", function(suite)
 	suite:case("flags Roblox-only APIs even in plugins", function(assert)
 		assert.eq(#messages(restrictedSecurity, "local _ = game:GetService('Players').FriendRequestEvent", { context = "plugin" }), 1)
 	end)
+
+	-- Workspace.FilteringEnabled can be read by any script and written only with PluginSecurity.
+	suite:case("asks for the write security when a member is assigned, not when it is read", function(assert)
+		assert.eq(#messages(restrictedSecurity, "local _ = workspace.FilteringEnabled"), 0)
+		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled = true"), 1)
+		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled = true", { context = "plugin" }), 0)
+	end)
+
+	suite:case("treats a compound assignment as a write too", function(assert)
+		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled ..= 'x'"), 1)
+		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled += 1"), 1)
+		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled += 1", { context = "plugin" }), 0)
+	end)
 end)
