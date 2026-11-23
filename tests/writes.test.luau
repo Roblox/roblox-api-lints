@@ -89,3 +89,21 @@ test.suite("writes.assignments", function(suite)
 		assert.eq(pairs[1].target.tag, "indexname")
 	end)
 end)
+
+test.suite("writes.compoundTargets", function(suite)
+	suite:case("marks only the variable of a compound assignment, which reads before it writes", function(assert)
+		local root = parser.parse("a.b += 1\na.c = 2\na.d ..= 'x'").root
+		local compound = writes.compoundTargets(root)
+		local names: { string } = {}
+		local v = visitor.create()
+		v.visitExprIndexName = function(node: syntax.CstExprIndexName)
+			if compound[node] then
+				table.insert(names, node.index.text)
+			end
+			return true
+		end
+		visitor.visit(root, v)
+		table.sort(names)
+		assert.eq(names, { "b", "d" })
+	end)
+end)

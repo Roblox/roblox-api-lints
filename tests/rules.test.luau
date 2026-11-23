@@ -217,4 +217,15 @@ test.suite("restricted_security", function(suite)
 		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled += 1"), 1)
 		assert.eq(#messages(restrictedSecurity, "workspace.FilteringEnabled += 1", { context = "plugin" }), 0)
 	end)
+
+	-- AvatarChatService.ServerFeatures is read with RobloxScriptSecurity and written with RobloxSecurity, so a list
+	-- that allows the write level but not the read level still has to report a compound write, which reads first.
+	suite:case("asks for the read security too when a compound assignment reads first", function(assert)
+		local allowed = { allowed = { "None", "RobloxSecurity" } }
+		local target = "game:GetService('AvatarChatService').ServerFeatures"
+		assert.eq(#messages(restrictedSecurity, target .. " = 1", allowed), 0)
+		local found = messages(restrictedSecurity, target .. " += 1", allowed)
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1], "RobloxScriptSecurity", 1, true), nil)
+	end)
 end)

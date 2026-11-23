@@ -41,6 +41,18 @@ local function targets(root: syntax.CstStatBlock, functionNames: boolean?): { [s
 	return written
 end
 
+-- The subset of `targets` that is also read: the variable of a compound assignment (`a.b += 1` reads `a.b`, then writes it).
+local function compoundTargets(root: syntax.CstStatBlock): { [syntax.CstExpr]: true }
+	local found: { [syntax.CstExpr]: true } = {}
+	local v = visitor.create()
+	v.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
+		found[node.variable] = true
+		return true
+	end
+	visitor.visit(root, v)
+	return found
+end
+
 -- The targets of an assignment statement paired with the value each receives, in order: `a, b = 1, 2` is
 -- `(a, 1), (b, 2)`. A target with no value in the list (`a, b = 1`, or a call that fills the rest) has `value = nil`.
 local function assignments(node: syntax.CstStatAssign): { Pair }
@@ -57,4 +69,4 @@ local function assignments(node: syntax.CstStatAssign): { Pair }
 	return found
 end
 
-return table.freeze({ targets = targets, assignments = assignments })
+return table.freeze({ targets = targets, compoundTargets = compoundTargets, assignments = assignments })

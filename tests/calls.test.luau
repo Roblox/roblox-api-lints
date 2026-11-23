@@ -38,7 +38,6 @@ test.suite("calls.mayExpand", function(suite)
 		assert.eq(calls.mayExpand(calls.args(callOf("f(1, ...)"))), true)
 		assert.eq(calls.mayExpand(calls.args(callOf("f(unpack(t))"))), true)
 		assert.eq(calls.mayExpand(calls.args(callOf("f(1, table.unpack(t))"))), true)
-		assert.eq(calls.mayExpand(calls.args(callOf("f((...))"))), true)
 	end)
 
 	suite:case("is false for anything else, including other calls and an empty list", function(assert)
@@ -46,6 +45,9 @@ test.suite("calls.mayExpand", function(suite)
 		assert.eq(calls.mayExpand(calls.args(callOf("f()"))), false)
 		assert.eq(calls.mayExpand(calls.args(callOf("f(string.lower(s))"))), false)
 		assert.eq(calls.mayExpand(calls.args(callOf("f(g(x))"))), false)
+		-- Parentheses cut a list to one value.
+		assert.eq(calls.mayExpand(calls.args(callOf("f((...))"))), false)
+		assert.eq(calls.mayExpand(calls.args(callOf("f((unpack(t)))"))), false)
 	end)
 
 	suite:case("only looks at the last argument", function(assert)

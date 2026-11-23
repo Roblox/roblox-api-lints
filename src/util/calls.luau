@@ -15,16 +15,19 @@ end
 
 -- True when the last argument can stand for several values (`...`, `unpack(t)`, `table.unpack(t)`), so the number of
 -- arguments the call really passes is not known. A rule that judges an argument count must not report such a call.
+-- Parentheses cut a list to one value, so `(...)` and `(unpack(t))` are not expanded. Any other trailing call could
+-- return several values in Luau, but it is not treated as one: most are ordinary functions that return one, and
+-- reporting a call with a trailing `name()` is what the rules using this want. `unpack` and `table.unpack` are the
+-- calls that spread a list on purpose.
 local function mayExpand(arguments: { syntax.CstExpr }): boolean
 	local last = arguments[#arguments]
 	if not last then
 		return false
 	end
-	local inner = literal.unwrap(last)
-	if inner.tag == "vararg" then
+	if last.tag == "vararg" then
 		return true
-	elseif inner.tag == "call" then
-		local func = (inner :: syntax.CstExprCall).func
+	elseif last.tag == "call" then
+		local func = (last :: syntax.CstExprCall).func
 		if func.tag == "global" then
 			return (func :: syntax.CstExprGlobal).name.text == "unpack"
 		elseif func.tag == "indexname" then

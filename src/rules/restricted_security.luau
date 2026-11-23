@@ -40,6 +40,7 @@ local function lint(
 		allowed[level] = true
 	end
 	local assignTargets = writes.targets(root)
+	local compoundTargets = writes.compoundTargets(root)
 
 	local v = visitor.create()
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
@@ -56,7 +57,12 @@ local function lint(
 			return true
 		end
 		local shown = canonical or node.index.text
+		-- A write needs the write level. A compound write (`x.p += 1`) reads first, so it needs the read level too, and
+		-- the read level is not always covered by the write level.
 		local level = if assignTargets[node] then member.writeSecurity or member.security else member.security
+		if compoundTargets[node] and member.security and not allowed[member.security] then
+			level = member.security
+		end
 		if level and not allowed[level] then
 			table.insert(
 				violations,
