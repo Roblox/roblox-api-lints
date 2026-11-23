@@ -3,6 +3,7 @@
 -- Rules that check the arguments of such a call share this, so each one only says what is wrong with them.
 
 local literal = require("@util/literal")
+local printer = require("@std/syntax/printer")
 local syntax = require("@std/syntax")
 
 -- The arguments of `Datatype.method(...)` when `call` is exactly that (the global `Datatype`, a `.` call), else nil.
@@ -65,8 +66,19 @@ local function numberValue(expr: syntax.CstExpr): number?
 	return nil
 end
 
+-- An argument as source text, for rebuilding a call in a fix. nil when it cannot be copied safely: a comment or a
+-- line break in it would change or break the line it is copied into.
+local function sourceText(expr: syntax.CstExpr): string?
+	local text = printer.printNode(expr):gsub("^%s+", ""):gsub("%s+$", "")
+	if text:find("--", 1, true) or text:find("\n", 1, true) then
+		return nil
+	end
+	return text
+end
+
 return table.freeze({
 	staticCall = staticCall,
 	mayExpand = mayExpand,
 	numberValue = numberValue,
+	sourceText = sourceText,
 })

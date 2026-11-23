@@ -85,3 +85,23 @@ test.suite("datatype_call.numberValue", function(suite)
 		assert.eq(valueOf("f(1)"), nil)
 	end)
 end)
+
+test.suite("datatype_call.sourceText", function(suite)
+	local function textOf(src: string): string?
+		local args = argsOf(src)
+		return datatypeCall.sourceText(args[1])
+	end
+
+	suite:case("returns an argument as written, without the whitespace around it", function(assert)
+		assert.eq(textOf("f(1)"), "1")
+		assert.eq(textOf("f(   x + 1   )"), "x + 1")
+		assert.eq(textOf("f(a.b:c(d))"), "a.b:c(d)")
+		assert.eq(textOf("f(-0.5)"), "-0.5")
+	end)
+
+	suite:case("is nil when a comment or a line break would not survive being copied", function(assert)
+		assert.eq(textOf("f(1 --[[why]])"), nil)
+		assert.eq(textOf("f((\n1\n))"), nil)
+		assert.eq(textOf("f(t[\n1\n])"), nil)
+	end)
+end)
