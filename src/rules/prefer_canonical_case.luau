@@ -13,10 +13,11 @@
 -- rule's, so nothing is reported twice.
 
 local api = require("@api")
+local calls = require("@util/calls")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
-local calls = require("@util/calls")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
@@ -60,10 +61,15 @@ local function lint(
 	local v = visitor.create()
 	v.visitExprCall = function(call: syntax.CstExprCall)
 		if call.func.tag == "global" and (call.func :: syntax.CstExprGlobal).name.text == "require" then
-			local node = calls.args(call)[1]
-			while node and node.tag == "indexname" do
-				requirePaths[node :: syntax.CstExprIndexName] = true
-				node = (node :: syntax.CstExprIndexName).expression
+			local first = calls.args(call)[1]
+			-- Look through `(...)` and `:: ModuleScript`, and through a `["child-module"]` step, which has no name
+			-- of its own to mark.
+			local node = if first then literal.unwrap(first) else nil
+			while node and (node.tag == "indexname" or node.tag == "index") do
+				if node.tag == "indexname" then
+					requirePaths[node :: syntax.CstExprIndexName] = true
+				end
+				node = literal.unwrap((node :: any).expression)
 			end
 		end
 		return true

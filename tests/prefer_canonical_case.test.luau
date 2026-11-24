@@ -84,6 +84,11 @@ test.suite("prefer_canonical_case", function(suite)
 		assert.eq(#violations(preferCanonicalCase, "local a = script.capabilities"), 1)
 	end)
 
+	suite:case("sees through a cast, parentheses and a bracket step in a require path", function(assert)
+		local src = "local a = require(script.capabilities :: ModuleScript)\nlocal b = require((script.hasTag))\nlocal c = require(script.capabilities[\"child-module\"])\nlocal d = require((script.Parent :: Instance).getDescendants)"
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+	end)
+
 	suite:case("works on configured data", function(assert)
 		local src = part .. "local a = p.anchored"
 		assert.eq(#violations(preferCanonicalCase, src, nil, config({ dump = DUMP })), 0)
