@@ -46,6 +46,18 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 
+	-- The value token's location starts on the opening quote and runs for `#value` columns, so it is not the name.
+	-- The literal's span is: one quote, or `2 + blockDepth` block brackets, on each side.
+	local function nameSpan(arg: syntax.CstExprConstantString): syntax.Span
+		local pad = if arg.quoteStyle == "block" then 2 + arg.blockDepth else 1
+		return syntax.span.create({
+			beginLine = arg.location.beginLine,
+			beginColumn = arg.location.beginColumn + pad,
+			endLine = arg.location.endLine,
+			endColumn = arg.location.endColumn - pad,
+		})
+	end
+
 	local function report(arg: syntax.CstExprConstantString, message: string, candidates: { string }?)
 		local className = arg.value.text
 		local suggestion = candidates and suggest(className, candidates)
@@ -58,7 +70,7 @@ local function lint(
 				if suggestion then `{message} Did you mean '{suggestion}'?` else message,
 				"error",
 				api.classUrl(suggestion or className),
-				if suggestion then { location = arg.value.location, fix = suggestion } else nil
+				if suggestion then { location = nameSpan(arg), fix = suggestion } else nil
 			)
 		)
 	end

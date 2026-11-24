@@ -30,13 +30,17 @@
 --
 -- What it leaves alone, because moving it would change what the code does:
 --
---   * a `GetService` that is not unconditional: inside a function, an `if`, a loop, an `and` / `or` or an `if`
---     expression, or after a top-level `return` that can skip it. Hoisting such a call makes it run on every load, and
---     the code around it often guards it for a reason. In a Studio play test `game:GetService("NetworkServer")` threw
---     on the client ("lacking capability RobloxEngine"), `TaskScheduler` and `LuaSettings` threw on both sides, and
---     `LoginService` returned nil, so a hoisted call to any of them would break the whole file at load. Such a use is
---     still renamed to the local when the file already declares one at the top, since that call runs at load anyway,
---     and is otherwise left alone and not reported.
+--   * a `GetService` that may not run on load: inside a function (`local function` and `function M.f` included), the
+--     body of an `if` / `while` / `for`, an `elseif` (its condition too), a branch of an `if` expression, the right
+--     side of `and` / `or`, a `typeof` (types are erased and never run), or after a top-level `return` that can skip
+--     it. The condition of an `if` or `while`, a `for`'s bounds and iterator, a `repeat` body and its `until`, and the
+--     left of `and` / `or` do run when that statement is reached, so those are moved. Hoisting a call that may not run
+--     makes it run on every load, and the code around it often guards it for a reason. In a Studio play test
+--     `game:GetService("NetworkServer")` threw on the client ("lacking capability RobloxEngine"), `TaskScheduler` and
+--     `LuaSettings` threw on both sides, and `LoginService` returned nil, so a hoisted call to any of them would break
+--     the whole file at load. Such a use is still renamed to the local when the file already declares one at the top,
+--     since that call runs at load anyway, and is otherwise left alone and not reported. A late declaration after a
+--     top-level `return` is not reported either: the message would say to move it above the guard.
 --   * a `GetService` inside the arguments of `pcall` or `xpcall`: the guard is the point, and moving the call out of it
 --     would turn a handled error into one at load time.
 --   * a name that cannot be added safely: the file already uses the service's name for something else, a late
@@ -44,8 +48,9 @@
 --     (a parameter, an inner local, `Players = nil`). These are still reported, without a fix.
 --   * a use above the first block of services, which would come before the local it needs.
 --   * a `game:GetService("X")` that is a statement of its own: a bare name there would not parse.
---   * a line another rule fixes (`game:getService`, a misspelled service), and a block that reuses one local name for
---     two services, whose order decides which one later code sees. lute does not apply fixes that overlap.
+--   * a line another rule fixes (`game:getService`, a misspelled service, a class that is not a service such as
+--     `"Player"`), and a block that reuses one local name for two services, whose order decides which one later code
+--     sees. lute does not apply fixes that overlap.
 --   * `game.Players` and `workspace`, which `service_via_dot` handles.
 --
 -- Hoisting an unconditional top-level call only reorders it among the other top-level statements. It runs once, at
@@ -241,13 +246,16 @@ local function lint(
 	local standalone: { [any]: true } = {}
 	local calls: { any } = {}
 	local statementOf: { [any]: number } = {}
-	-- Calls that may not run when the file loads: in a function, a branch, a loop, or the right side of `and` / `or`.
+	-- Calls that may not run when the file loads. See the header for which parts of a statement that is.
 	local conditional: { [any]: true } = {}
 	-- The first top-level statement that holds a `return` (outside nested functions); what follows may be skipped.
 	local firstReturn: number? = nil
 	for i, info in infos do
 		local scan = visitor.create()
-		local function markConditional(node: any): boolean
+		local function markCalls(node: any)
+			if not node then
+				return
+			end
 			local inside = visitor.create()
 			inside.visitExprCall = function(inner: any)
 				if serviceOf(inner) then
@@ -256,20 +264,54 @@ local function lint(
 				return true
 			end
 			visitor.visit(node, inside)
+		end
+		-- `local function` and `function M.f` are walked through `visitExprFunction`, so this covers both.
+		scan.visitExprFunction = function(node: any)
+			markCalls(node)
 			return true
 		end
-		scan.visitExprFunction = markConditional
-		scan.visitStatIf = markConditional
-		scan.visitStatWhile = markConditional
-		scan.visitStatRepeat = markConditional
-		scan.visitStatFor = markConditional
-		scan.visitStatForIn = markConditional
-		scan.visitExprIfElse = markConditional
+		-- The condition, the bounds and the iterator run whenever the statement is reached. An `elseif` may not,
+		-- so its condition is conditional too. A `repeat` body and its `until` run at least once, so neither is marked.
+		scan.visitStatIf = function(node: any)
+			markCalls(node.thenBlock)
+			for _, branch in node.elseifs do
+				markCalls(branch.condition)
+				markCalls(branch.thenBlock)
+			end
+			markCalls(node.elseBlock)
+			return true
+		end
+		scan.visitStatWhile = function(node: any)
+			markCalls(node.body)
+			return true
+		end
+		scan.visitStatFor = function(node: any)
+			markCalls(node.body)
+			return true
+		end
+		scan.visitStatForIn = function(node: any)
+			markCalls(node.body)
+			return true
+		end
+		scan.visitExprIfElse = function(node: any)
+			markCalls(node.thenExpr)
+			for _, branch in node.elseifs do
+				markCalls(branch.condition)
+				markCalls(branch.thenExpr)
+			end
+			markCalls(node.elseExpr)
+			return true
+		end
 		scan.visitExprBinary = function(node: any)
 			local operator = node.operator.text
 			if operator == "and" or operator == "or" then
-				markConditional(node)
+				markCalls(node.rhsOperand)
 			end
+			return true
+		end
+		-- `typeof` is erased. The operand never runs, so hoisting it would add a real call.
+		scan.visitTypeTypeof = function(node: any)
+			markCalls(node.expression)
 			return true
 		end
 		if not firstReturn then
@@ -373,8 +415,14 @@ local function lint(
 	local function canonical(call: any): boolean
 		return call.func.index.text == "GetService"
 	end
+	-- A class the data knows is not a service (`"Player"`) is fixed in place by invalid_class_name. Rewriting it
+	-- here would overlap that fix. A class whose kind the data does not record is still accepted.
+	local function knownService(service: string): boolean
+		local cls = api.class(service)
+		return cls ~= nil and not (api.kindsKnown(service) and not cls.service)
+	end
 	local function rewritable(info: Info): boolean
-		return canonical(info.stat.values[1]) and api.class(info.service :: string) ~= nil
+		return canonical(info.stat.values[1]) and knownService(info.service :: string)
 	end
 	-- A block can be rewritten when every line can, and no local name is reused for two services: sorting would
 	-- change which one later code sees.
@@ -446,7 +494,7 @@ local function lint(
 	-- A call can be rewritten when nothing else fixes it in place (`game:getService`, a service that is not a class),
 	-- and it is not a statement of its own.
 	local function rewritableCall(call: any): boolean
-		return canonical(call) and not standalone[call] and api.class(serviceOf(call) :: string) ~= nil
+		return canonical(call) and not standalone[call] and knownService(serviceOf(call) :: string)
 	end
 	-- First the new locals, which only an unconditional call may ask for. That call runs at load already, so the new
 	-- local at the top changes nothing; a use in a function takes the local's name below.
@@ -642,6 +690,10 @@ local function lint(
 
 	-- Late declarations: deleted where they are when the block adds them.
 	for _, info in late do
+		-- Following "move this to the top" would put the call above a `return` that can skip it.
+		if not reached(info.index) then
+			continue
+		end
 		local service = info.service :: string
 		local entry = need[service]
 		local fix: Fix? = nil

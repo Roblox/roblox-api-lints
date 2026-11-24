@@ -184,7 +184,10 @@ test.suite("services_at_top", function(suite)
 			"local x = cond and game:GetService('Players')\n",
 			"local x = if cond then game:GetService('Players') else nil\n",
 			"local x = cond or game:GetService('Players')\n",
+			"if cond then\nelseif game:GetService('Players') then\nend\n",
+			"if cond and game:GetService('Players') then\nend\n",
 			"game.Loaded:Connect(function()\n\tprint(game:GetService('Players'))\nend)\n",
+			"function M.f()\n\treturn game:GetService('Players')\nend\n",
 		} do
 			local src = declaration("Workspace") .. body
 			assert.eq(#check(src), 0, body)
@@ -195,13 +198,69 @@ test.suite("services_at_top", function(suite)
 		assert.eq(fixed(src), declaration("Players") .. declaration("Workspace") .. "do\n\tprint(Players)\nend\n")
 	end)
 
+	suite:case("hoists a call that runs once when its statement is reached", function(assert)
+		local cases = {
+			{
+				"if game:GetService('RunService'):IsStudio() then\nend\n",
+				declaration("RunService") .. declaration("Workspace") .. "if RunService:IsStudio() then\nend\n",
+			},
+			{
+				"for _, p in game:GetService('Players'):GetPlayers() do\nend\n",
+				declaration("Players") .. declaration("Workspace") .. "for _, p in Players:GetPlayers() do\nend\n",
+			},
+			{
+				"for i = 1, #game:GetService('Players'):GetPlayers() do\nend\n",
+				declaration("Players") .. declaration("Workspace") .. "for i = 1, #Players:GetPlayers() do\nend\n",
+			},
+			{
+				"while game:GetService('RunService'):IsRunning() do\nend\n",
+				declaration("RunService") .. declaration("Workspace") .. "while RunService:IsRunning() do\nend\n",
+			},
+			{
+				"local x = game:GetService('Players') and cond\n",
+				declaration("Players") .. declaration("Workspace") .. "local x = Players and cond\n",
+			},
+			{
+				"local x = if game:GetService('RunService'):IsStudio() then 1 else 0\n",
+				declaration("RunService") .. declaration("Workspace") .. "local x = if RunService:IsStudio() then 1 else 0\n",
+			},
+			{
+				"repeat\n\tprint(game:GetService('Players'))\nuntil cond\n",
+				declaration("Players") .. declaration("Workspace") .. "repeat\n\tprint(Players)\nuntil cond\n",
+			},
+			{
+				"repeat\nuntil game:GetService('RunService'):IsRunning()\n",
+				declaration("RunService") .. declaration("Workspace") .. "repeat\nuntil RunService:IsRunning()\n",
+			},
+		}
+		for _, pair in cases do
+			local src = declaration("Workspace") .. pair[1]
+			assert.eq(fixed(src), pair[2], pair[1])
+		end
+	end)
+
+	suite:case("does not hoist a GetService that only appears in a type", function(assert)
+		for _, src in {
+			"type Net = typeof(game:GetService('NetworkServer'))\n",
+			"local x: typeof(game:GetService('NetworkServer')) = nil\n",
+			"local function f(): typeof(game:GetService('Players'))\n\treturn nil\nend\n",
+		} do
+			assert.eq(#check(src), 0, src)
+			assert.eq(fixed(src), src)
+		end
+		-- The call never runs, but an existing top local can still name it.
+		local src = declaration("Players") .. "type P = typeof(game:GetService('Players'))\n"
+		assert.eq(fixed(src), declaration("Players") .. "type P = typeof(Players)\n")
+	end)
+
 	suite:case("does not hoist past an earlier top-level return", function(assert)
 		local src = declaration("Workspace") .. "if not ok then\n\treturn\nend\nprint(game:GetService('Players'))\n"
 		-- It may not run at all, so it is neither moved nor reported.
 		assert.eq(#check(src), 0)
 		assert.eq(fixed(src), src)
-		-- A late declaration after one is reported where it is, not moved up.
-		local late = declaration("Workspace") .. "if not ok then\n\treturn\nend\n" .. declaration("Players")
+		-- A late declaration after one is not reported: the advice would move it above the guard.
+		local late = declaration("RunService") .. "if not RunService:IsServer() then\n\treturn\nend\n" .. declaration("NetworkServer")
+		assert.eq(#check(late), 0)
 		assert.eq(fixed(late), late)
 		-- Code before the return, and the return itself, always run.
 		local before = declaration("Workspace") .. "print(game:GetService('Players'))\nreturn\n"
@@ -213,6 +272,8 @@ test.suite("services_at_top", function(suite)
 	suite:case("a return inside a function does not stop the hoist", function(assert)
 		local src = declaration("Workspace") .. "local function f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
 		assert.eq(fixed(src), declaration("Players") .. declaration("Workspace") .. "local function f()\n\treturn 1\nend\nprint(Players)\n")
+		local method = declaration("Workspace") .. "function M.f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
+		assert.eq(fixed(method), declaration("Players") .. declaration("Workspace") .. "function M.f()\n\treturn 1\nend\nprint(Players)\n")
 	end)
 
 	suite:case("does not overlap when the first statement is the use", function(assert)
@@ -250,6 +311,13 @@ test.suite("services_at_top", function(suite)
 		local unknown = check("local n = game:GetService('FileSystemService'):Foo()\n")
 		assert.eq(#unknown, 1)
 		assert.eq(unknown[1].suggestedfix, nil)
+		-- A class that is not a service is the same: invalid_class_name rewrites the string in place.
+		local classOnly = check("print(game:GetService('Player').Name)\n")
+		assert.eq(#classOnly, 1)
+		assert.eq(classOnly[1].suggestedfix, nil)
+		local lateClass = check("print(1)\nlocal P = game:GetService('Player')\n")
+		assert.eq(lateClass[1].suggestedfix, nil)
+		assert.eq(fixed("print(game:GetService('Player').Name)\n"), "print(game:GetService('Player').Name)\n")
 	end)
 
 	suite:case("sorts a block of any services, since sorting changes nothing about what runs", function(assert)
@@ -384,6 +452,8 @@ test.suite("services_at_top", function(suite)
 		local sources = {
 			["print(game.Players, game:GetService('RunService'))\n"] = declaration("RunService")
 				.. "\nprint(game:GetService(\"Players\"), RunService)\n",
+			["print(game:GetService('Player').Name)\n"] = "print(game:GetService('Players').Name)\n",
+			["print(1)\nlocal P = game:GetService('Player')\n"] = "print(1)\nlocal P = game:GetService('Players')\n",
 			["local Workspace = game:getService('Workspace')\n" .. declaration("Players") .. "print(Players, Workspace, game:getService('Players'))\n"] = "local Workspace = game:GetService('Workspace')\n"
 				.. declaration("Players")
 				.. "print(Players, Workspace, game:GetService('Players'))\n",
