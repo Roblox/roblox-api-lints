@@ -94,6 +94,14 @@ test.suite("prefer_udim2_from_scale_or_offset", function(suite)
 		assert.eq(helpers.applyFix(src, check(src)[1]), "local c = UDim2.fromScale(1, 1) -- full size")
 	end)
 
+	suite:case("still fixes when the comment is only before the call", function(assert)
+		local listed = check("local t = {\n-- c\nUDim2.new(1, 0, 1, 0)}")
+		assert.eq(#listed, 1)
+		assert.eq(listed[1].suggestedfix.fix, "UDim2.fromScale(1, 1)")
+		local src = "local c = --[[full]] UDim2.new(1, 0, 1, 0)"
+		assert.eq(helpers.applyFix(src, check(src)[1]), "local c = --[[full]] UDim2.fromScale(1, 1)")
+	end)
+
 	suite:case("fixes a call that spans several lines", function(assert)
 		local found = check("local _ = UDim2.new(\n\t1,\n\t0,\n\t1,\n\t0\n)")
 		assert.eq(#found, 1)

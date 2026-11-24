@@ -5,6 +5,7 @@
 local literal = require("@util/literal")
 local printer = require("@std/syntax/printer")
 local syntax = require("@std/syntax")
+local visitor = require("@std/syntax/visitor")
 
 -- The arguments of `Datatype.method(...)` when `call` is exactly that (the global `Datatype`, a `.` call), else nil.
 local function staticCall(call: syntax.CstExprCall, datatype: string, method: string): { syntax.CstExpr }?
@@ -76,16 +77,39 @@ local function sourceText(expr: syntax.CstExpr): string?
 	return text
 end
 
+local function triviaText(trivia: { syntax.Trivia }): string
+	local parts = {}
+	for _, item in trivia do
+		table.insert(parts, item.text)
+	end
+	return table.concat(parts)
+end
+
+-- `printer.printNode` begins with the leading trivia of the node's first token. That trivia is before the node.
+local function leadingTriviaText(node: syntax.CstNode): string
+	local text: string? = nil
+	local walker = visitor.create(function(current: syntax.CstNode): boolean
+		if text == nil and current.kind == "token" then
+			text = triviaText(current.leadingTrivia)
+		end
+		-- The first token is enough; its leading trivia is the prefix `printNode` emits.
+		return text == nil
+	end)
+	visitor.visit(node, walker)
+	return text or ""
+end
+
 -- True when a comment sits anywhere from the start of `call` to its closing parenthesis. A fix that rewrites the
--- whole call would delete it. A comment after the closing parenthesis is outside the call and does not count.
+-- whole call would delete it. A comment before the call, or after the closing parenthesis, is outside
+-- `call.location` and does not count.
 local function hasComment(call: syntax.CstExprCall): boolean
 	local text = printer.printNode(call)
+	local leading = leadingTriviaText(call)
+	if leading ~= "" and text:sub(1, #leading) == leading then
+		text = text:sub(#leading + 1)
+	end
 	if call.closeParens then
-		local trailing = {}
-		for _, trivia in call.closeParens.trailingTrivia do
-			table.insert(trailing, trivia.text)
-		end
-		local suffix = table.concat(trailing)
+		local suffix = triviaText(call.closeParens.trailingTrivia)
 		if suffix ~= "" and text:sub(-#suffix) == suffix then
 			text = text:sub(1, -#suffix - 1)
 		end
