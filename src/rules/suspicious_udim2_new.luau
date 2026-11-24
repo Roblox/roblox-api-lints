@@ -10,7 +10,8 @@
 --   UDim2.new()                                  fine: the zero UDim2
 --
 -- Two arguments are reported only when at least one is a number literal; with none, they may be the two `UDim` values
--- and nothing can be said. There is no fix: whether scale or offset was meant is a guess.
+-- and nothing can be said. A call whose last argument is a call or `...` is left alone too, since that may supply the
+-- rest. There is no fix: whether scale or offset was meant is a guess.
 --
 -- It is a `warning` because what the engine does with the other argument counts has not been verified for this rule:
 -- the message only states the two documented forms.
@@ -41,6 +42,11 @@ local function lint(
 	v.visitExprCall = function(call: syntax.CstExprCall)
 		local args = datatypeCall.staticCall(call, "UDim2", "new")
 		if not args or datatypeCall.mayExpand(args) then
+			return true
+		end
+		-- The rule judges only the count, and any trailing call (`UDim2.new(getSize())`) may return the missing values.
+		local last = args[#args]
+		if last and last.tag == "call" then
 			return true
 		end
 

@@ -48,6 +48,13 @@ test.suite("suspicious_udim2_new", function(suite)
 		assert.eq(#check("local _ = UDim2.new(unpack(args))"), 0)
 		assert.eq(#check("local _ = UDim2.new(1, ...)"), 0)
 		assert.eq(#check("local _ = UDim2.new(table.unpack(args))"), 0)
+		assert.eq(#check("local _ = UDim2.new(getSize())"), 0)
+		assert.eq(#check("local _ = UDim2.new(self:sizeFor(x))"), 0)
+		assert.eq(#check("local _ = UDim2.new(1, f())"), 0)
+		assert.eq(#check("local _ = UDim2.new(0, 0, layout())"), 0)
+		-- Parentheses cut a call to one value, and a call before the last argument is one value.
+		assert.eq(#check("local _ = UDim2.new((getSize()))"), 1)
+		assert.eq(#check("local _ = UDim2.new(f(), 1)"), 1)
 	end)
 
 	suite:case("leaves more than four arguments, which is a different mistake", function(assert)
