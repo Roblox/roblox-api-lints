@@ -29,6 +29,27 @@ Commit the result with the change that needs it. The generated diff is the API c
 
 A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong, and give a "did you mean" `suggestedfix` where there is one.
 
+### Cases every rule runs into
+
+Review keeps finding the same edge cases rule after rule, so each has a shared helper in `src/util/`. Use the helper rather than writing the check again: copies drift, and one of them eventually misses a case.
+
+| Case | Example | Use |
+|---|---|---|
+| Parentheses and casts do not change a value | `(script)` and `script :: Instance` are `script` | `literal.unwrap` |
+| A name that is written, not read | `a.b = 1`, `a.b += 1`, and in `function a.b.c()` every link of the name | `writes.targets(root, functionNames)`; `writes.assignments(stat)` pairs each target with its value |
+| An argument count you cannot know | a trailing `...` or `unpack(t)` can pass more than the call shows | `calls.args(call)` for the list, `calls.mayExpand(args)` before judging the count |
+| A function inside the code you are judging runs later, in a context you cannot know | a callback written in a loop, a helper defined in a block | `visit.skipFunctions(visitor)` |
+| Code that runs in a parallel phase (after `task.desynchronize()`, in a `ConnectParallel` callback) | `GetService` is `Unsafe` there, a child read is not | `parallel.statements(root)` |
+| A receiver's class | exact (`Instance.new("Part")`) or only a lower bound (`x: BasePart`) | `resolve.create(root).classOf`; `api.findMember` walks ancestors only, so a receiver annotated above the member's class (`x: Object`) finds nothing: skip it or treat it as unresolved on purpose |
+| A member spelled with a lowercase first letter | `part.anchored` works when read | `api.canonicalName` |
+| A file the user excluded | `ruleconfigs = { rule = { options = { ignoreFiles = ... } } }` | `ignore.skipped`, and add the rule to the table in `tests/ignore.test.luau` |
+
+### What a rule's tests cover
+
+- Every form it reports, every form it deliberately leaves alone, and the fix applied to the source when it has one.
+- A `known gaps` suite for the leaks it knowingly misses, asserting that nothing is reported. When someone makes the rule catch one, that test fails and has to be moved to the main suite on purpose, so a gap never closes silently.
+- A message that states only what the API data or the docs say, unless the behavior was checked in the engine. If it was not, make the rule a warning rather than an error.
+
 ## Releases
 
 A maintainer bumps `version` in `pkg.luau` and `rotriever.toml` in a pull request. Publishing is done by Roblox from the merged commit, so contributors never need registry access.

@@ -12,6 +12,7 @@
 local api = require("@api")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
@@ -33,15 +34,7 @@ local LITERAL_TAGS: { [string]: true } = {
 }
 
 -- Parentheses and `:: T` do not change what a value is.
-local function unwrap(expr: syntax.CstExpr): syntax.CstExpr
-	local cursor = expr
-	while cursor.tag == "group" or cursor.tag == "cast" do
-		cursor = if cursor.tag == "group"
-			then (cursor :: syntax.CstExprGroup).expression
-			else (cursor :: syntax.CstExprTypeAssertion).operand
-	end
-	return cursor
-end
+local unwrap = literal.unwrap
 
 -- Datatype globals that produce or hold an Instance: `Instance.new("Part")`, `Content.fromObject(x).Object`,
 -- `InstanceHandle.new(x):Get()`.

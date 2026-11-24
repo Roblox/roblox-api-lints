@@ -12,9 +12,12 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `invalid_class_name` | error | `Instance.new("Prat")`, `Instance.new("BasePart")` (not creatable), `game:GetService("Part")`, `inst:IsA("Modle")` |
 | `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
 | `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
+| `suspicious_udim2_new` | warning | `UDim2.new` with one, two or three arguments, which is neither the four-number form nor the two-`UDim` form (`UDim2.new(1, 1)`), and usually means `UDim2.fromScale` or `fromOffset`. Two arguments with no number literal are left alone, since they may be `UDim` values, and so is a call whose last argument is a call or `...`, since it may supply the rest. No fix, since scale or offset is a guess |
+| `color3_new_out_of_range` | warning | `Color3.new` with a number literal outside 0 to 1 (`Color3.new(255, 0, 0)`), usually 0 to 255 values meant for `Color3.fromRGB`. Only literals are judged. Autofix to `Color3.fromRGB` when all three arguments are whole numbers from 0 to 255 and one is above 25; a small value above 1 can be a deliberate overbright color, so otherwise the message comes without a fix |
 | `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
 | `prefer_canonical_case` | info / error | lowercase-first member names the engine tolerates but the docs do not use (`part.anchored` → `Anchored`); an error when the name is assigned |
 | `prefer_enum_item` | info | an enum item written as a string where the engine takes the enum (`part.Material = "Plastic"`, `humanoid:ChangeState("Jumping")`); the standard form is `Enum.Material.Plastic`, and the fix writes it. The string works, so this is low severity. Unknown names and numbers are not reported. Needs a Full API dump |
+| `prefer_udim2_from_scale_or_offset` | info | `UDim2.new(a, 0, b, 0)` where the offsets are the literal `0` (`UDim2.fromScale(a, b)`), or `UDim2.new(0, a, 0, b)` where the scales are (`UDim2.fromOffset(a, b)`). All four zero is left alone, and only the literal `0` counts. Autofix, left out when the call holds a comment or a kept argument holds a line break. Style, so `info` |
 | `assign_to_readonly` | error | assignments to properties the dump marks `ReadOnly` (`part.ClassName = "x"`) |
 | `connect_in_loop` | warning | a discarded `:Connect()` / `:ConnectParallel()` on an engine event inside a `for`, `while` or `repeat` loop, where each pass adds another handler to the same signal (`while true do task.wait(1) Players.PlayerAdded:Connect(f) end`). Only a receiver read directly off a value that is the same every pass (a never-assigned local or global, a service) is reported. Left alone: a per-iteration receiver (`for _, p in parts do p.Touched:Connect(f) end`, `Instance.new("Part").Touched:Connect(f)`, `player.Character.PrimaryPart.Touched`), a handler that captures a per-iteration value or is defined in the loop, a kept connection (`local c = ev:Connect(f)`), a connect followed by `break` / `return`, a connect under an `if` whose condition can change (`if not connected then ...`) and a loop that runs once (`repeat ... until true`). Functions written in the loop are not searched |
 | `not_scriptable_member` | error | members tagged `NotScriptable`, which scripts cannot reach |
@@ -32,15 +35,15 @@ the live engine build. The API snapshot is regenerated per engine release.
 
 ### Skipping files for one rule
 
-Every rule accepts `ignoreFiles`, a list of globs for files that rule leaves alone, while the others still check them (lute's own `ignores` skips every rule):
+lute lint does this itself: a rule's `ignores` is a list of globs the rule skips, while the others still check those files (lute's global `ignores` skips every rule):
 
 ```luau
 ruleconfigs = {
-	deprecated_api = { options = { ignoreFiles = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } } },
+	deprecated_api = { ignores = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } },
 }
 ```
 
-A glob is matched against the path relative to the directory lute runs from (or the absolute path for a file outside it). `*` matches within one path segment, `?` one UTF-8 character, and `**` any number of segments. A glob with no `/` matches the file name in any directory, one ending in `/` names a directory (`legacy/` is `legacy/**`), and one starting with `/` or a drive letter (`C:/`) is matched against the absolute path. Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. A config can load the list from a generated file with `require`.
+Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API.
 
 ### Turning a rule on or off
 

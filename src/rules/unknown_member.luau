@@ -16,6 +16,7 @@ local suggest = require("@util/suggest")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 local name = "unknown_member"
 
@@ -33,7 +34,7 @@ local function lint(
 	end
 	local violations = {}
 	local resolver = resolve.create(root)
-	local assignTargets: { [syntax.CstExpr]: true } = {}
+	local assignTargets = writes.targets(root)
 
 	local function lookup(receiver: resolve.Resolved, key: string, kind: string?, exactName: boolean?): api.Member?
 		return if receiver.exact
@@ -74,18 +75,6 @@ local function lint(
 		)
 	end
 
-	local collector = visitor.create()
-	collector.visitStatAssign = function(node: syntax.CstStatAssign)
-		for _, var in node.variables do
-			assignTargets[var] = true
-		end
-		return true
-	end
-	collector.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
-		assignTargets[node.variable] = true
-		return true
-	end
-	visitor.visit(root, collector)
 
 	local v = visitor.create()
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
