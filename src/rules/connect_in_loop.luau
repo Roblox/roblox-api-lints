@@ -14,7 +14,11 @@
 -- Only a case that is certain to repeat is reported:
 --
 --   * The call is a statement, so the connection is not kept. `local c = ev:Connect(f)` and
---     `table.insert(connections, ev:Connect(f))` are left alone.
+--     `table.insert(connections, ev:Connect(f))` are left alone. So is `conn = ev:Connect(f)` into a local that is
+--     read in the loop (its body or condition) or outside the function that writes it, since that may disconnect it.
+--     A read after the loop, or elsewhere in the function holding the loop, cannot disconnect the earlier passes'
+--     connections. An assignment into a plain local nothing reads in those places is a discard too: the next pass
+--     overwrites the connection, so only the last can ever be disconnected.
 --   * The receiver is a known event of a known class (`part.Touched`, `Players.PlayerAdded`) or a
 --     `:GetPropertyChangedSignal("P")` / `:GetAttributeChangedSignal("A")` call, read directly off a value that is the
 --     same on every iteration: a local or global the loop does not declare and the file never assigns, a
@@ -40,19 +44,17 @@
 -- a test in `connect_in_loop known gaps` (tests/connect_in_loop.test.luau) that must be flipped when it is found.
 -- In rough order of value and of how safe they are to add:
 --
---   1. A connection overwritten each pass (`conn = ev:Connect(f)` with no `conn:Disconnect()` before it). Needs a
---      look at the statements between the assignments, but the shape is narrow.
---   2. A connect in an event handler that fires repeatedly (Heartbeat, RenderStepped, Changed, InputChanged,
+--   1. A connect in an event handler that fires repeatedly (Heartbeat, RenderStepped, Changed, InputChanged,
 --      PlayerAdded). The loop is the event, so it needs a list of events known to fire more than once, and the same
 --      same-receiver and one-shot-guard checks.
---   3. A property chain or child lookup that does not change (`workspace.CurrentCamera.Changed`,
+--   2. A property chain or child lookup that does not change (`workspace.CurrentCamera.Changed`,
 --      `player.PlayerGui.ChildAdded`). Needs a per-property answer for "can this be replaced"; the API dump has none.
 --      Alternatively trust it when the loop body never yields, since nothing else can replace it between passes.
---   4. A connect in a function the loop calls. Follow a local function one call deep, then apply the rules above.
---   5. A connect under an `if` the rule cannot call one-shot (`if f() then`, `if part.Anchored then`). A flag the
+--   3. A connect in a function the loop calls. Follow a local function one call deep, then apply the rules above.
+--   4. A connect under an `if` the rule cannot call one-shot (`if f() then`, `if part.Anchored then`). A flag the
 --      block itself sets (`if not on then on = true ... end`) is one-shot; a condition that sets nothing is not.
 --      Reporting these as `info` rather than `warning` is the cheapest way to surface them without noise.
---   6. A service named by a variable, or a receiver behind a function call or table index. Needs type information
+--   5. A service named by a variable, or a receiver behind a function call or table index. Needs type information
 --      that lint rules do not have; likely never.
 
 local api = require("@api")
@@ -66,6 +68,7 @@ local syntax = require("@std/syntax")
 local violation = require("@util/violation")
 local visit = require("@util/visit")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 local name = "connect_in_loop"
 
@@ -142,6 +145,60 @@ local function lint(
 		return true
 	end
 	visitor.visit(root, collector)
+
+	-- The names a file writes to, apart from `x += 1`, which also reads `x`.
+	local written = writes.targets(root)
+	local compound = writes.compoundTargets(root)
+
+	-- A local read outside the function that writes the connection can disconnect it whenever that read runs
+	-- (`local function stop() conn:Disconnect() end`, or a read in the chunk while a worker yields). Reads are filed
+	-- under the innermost function that holds them, and the chunk under the root, and each assignment under the
+	-- function it is written in. A read in that same scope (before or after the loop) cannot disconnect an earlier
+	-- pass's connection, so only a read in some other scope counts.
+	local readIn: { [syntax.CstLocal]: { [any]: true } } = {}
+	local writtenIn: { [syntax.CstStat]: any } = {}
+	local function scanFunction(scope: any)
+		local usage = visitor.create()
+		usage.visitExprLocal = function(node: syntax.CstExprLocal)
+			if not written[node] or compound[node] then
+				local readers = readIn[node["local"]]
+				if not readers then
+					readers = {}
+					readIn[node["local"]] = readers
+				end
+				readers[scope] = true
+			end
+			return true
+		end
+		usage.visitStatAssign = function(node: syntax.CstStatAssign)
+			writtenIn[node] = scope
+			return true
+		end
+		local function nested(node: any): boolean
+			if node ~= scope then
+				scanFunction(node)
+				return false
+			end
+			return true
+		end
+		usage.visitExprFunction = nested
+		usage.visitStatFunction = nested
+		usage.visitStatLocalFunction = nested
+		-- `typeof` is erased, so its operand is never read.
+		usage.visitTypeTypeof = function()
+			return false
+		end
+		visitor.visit(scope, usage)
+	end
+	scanFunction(root)
+	local function readInOtherFunction(binding: syntax.CstLocal, statement: syntax.CstStat): boolean
+		for scope in readIn[binding] or {} do
+			if scope ~= writtenIn[statement] then
+				return true
+			end
+		end
+		return false
+	end
 
 	-- What a loop makes new on each pass: its own variables, anything declared in its body, and the name of any
 	-- function it defines with a `function` statement.
@@ -380,7 +437,28 @@ local function lint(
 		return varies
 	end
 
-	local function checkLoop(body: syntax.CstStatBlock, variables: { syntax.CstLocal })
+	-- True when the loop (its body and its `while` / `until` condition, closures included) reads `binding`.
+	local function readInLoop(body: syntax.CstStatBlock, condition: syntax.CstExpr?, binding: syntax.CstLocal): boolean
+		local found = false
+		local scan = visitor.create()
+		scan.visitExprLocal = function(node: syntax.CstExprLocal)
+			if node["local"] == binding and (not written[node] or compound[node]) then
+				found = true
+			end
+			return not found
+		end
+		-- `typeof` is erased, so its operand is never read.
+		scan.visitTypeTypeof = function()
+			return false
+		end
+		visitor.visit(body :: any, scan)
+		if condition and not found then
+			visitor.visit(condition :: any, scan)
+		end
+		return found
+	end
+
+	local function checkLoop(body: syntax.CstStatBlock, variables: { syntax.CstLocal }, condition: syntax.CstExpr?)
 		local changing = changingNames(body, variables)
 
 		-- Connects that run once however often the loop would: followed by a `break` or `return` in their own block,
@@ -416,13 +494,17 @@ local function lint(
 		end
 		visitor.visit(body :: any, finder)
 
-		-- Marks every call statement inside `node`, which runs once per entry to the loop.
+		-- Marks every call and assignment statement inside `node`, which runs once per entry to the loop.
 		local function markOnce(node: any)
 			if not node then
 				return
 			end
 			local marker = visitor.create()
 			marker.visitStatExpr = function(statement: syntax.CstStatExpr)
+				exits[statement] = true
+				return true
+			end
+			marker.visitStatAssign = function(statement: syntax.CstStatAssign)
 				exits[statement] = true
 				return true
 			end
@@ -464,44 +546,92 @@ local function lint(
 			end
 			return true
 		end
-		v.visitStatExpr = function(node: syntax.CstStatExpr)
-			local call = node.expression
-			if call.tag ~= "call" or reported[call :: syntax.CstExprCall] or exits[node] then
-				return true
+		local function isConnectCall(expression: syntax.CstExpr): boolean
+			local call = unwrap(expression)
+			if call.tag ~= "call" or (call :: syntax.CstExprCall).func.tag ~= "indexname" then
+				return false
+			end
+			local func = (call :: syntax.CstExprCall).func :: syntax.CstExprIndexName
+			return func.accessor.text == ":" and CONNECT_METHODS[api.canonicalName(func.index.text)] == true
+		end
+		-- Reports `expression` when it is a connect that repeats. `kept` is the local an assignment stores the connection in.
+		local function checkConnect(statement: syntax.CstStat, expression: syntax.CstExpr, kept: syntax.CstLocal?)
+			local call = unwrap(expression)
+			if call.tag ~= "call" or reported[call :: syntax.CstExprCall] or exits[statement] then
+				return
 			end
 			local connect = call :: syntax.CstExprCall
 			if connect.func.tag ~= "indexname" then
-				return true
+				return
 			end
 			local func = connect.func :: syntax.CstExprIndexName
 			local method = api.canonicalName(func.index.text)
 			if func.accessor.text ~= ":" or not CONNECT_METHODS[method] then
-				return true
+				return
 			end
 			local signal = signalOf(func.expression, changing)
 			if not isSameSignal(signal, changing) then
-				return true
+				return
 			end
 			local event, url = describeEvent(signal)
 			if not event then
-				return true
+				return
 			end
 			if usesChanging(calls.args(connect), changing) then
-				return true
+				return
 			end
 
 			reported[connect] = true
+			-- The implicit `self` of `function C:method()` is a local with no name token.
+			local keptName = if kept then (if kept.name then kept.name.text else "self") else nil
+			local effect = if keptName
+				then `stores the connection in \`{keptName}\`, which loses the one from the pass before, so a handler is added each time and only the last can be disconnected. Disconnect \`{keptName}\` before connecting again, or connect once before the loop.`
+				else "drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it."
 			table.insert(
 				violations,
 				violation(
 					name,
 					sourcepath,
 					func.indexLocation,
-					`{event}:{method}() runs on every pass of this loop and drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it.`,
+					`{event}:{method}() runs on every pass of this loop and {effect}`,
 					"warning",
 					url
 				)
 			)
+		end
+		v.visitStatExpr = function(node: syntax.CstStatExpr)
+			checkConnect(node, node.expression, nil)
+			return true
+		end
+		-- `conn = ev:Connect(f)`: a plain local the loop does not declare, which nothing reads, so nothing between one
+		-- pass and the next can disconnect the connection it holds. Any read (`if conn then conn:Disconnect() end`,
+		-- `cleanup(conn)`), any read outside the writing function, a global, a table field or a multiple assignment
+		-- is left alone.
+		v.visitStatAssign = function(node: syntax.CstStatAssign)
+			local target, value
+			for _, var in node.variables do
+				if target then
+					return true
+				end
+				target = var
+			end
+			for _, expr in node.values do
+				if value then
+					return true
+				end
+				value = expr
+			end
+			if target and value and target.tag == "local" and not exits[node] and isConnectCall(value) then
+				-- The scans below walk the whole loop, so they wait until the value is known to be a connect.
+				local binding = (target :: syntax.CstExprLocal)["local"]
+				if
+					not changing[binding]
+					and not readInOtherFunction(binding, node)
+					and not readInLoop(body, condition, binding)
+				then
+					checkConnect(node, value, binding)
+				end
+			end
 			return true
 		end
 		visitor.visit(body :: any, v)
@@ -531,7 +661,7 @@ local function lint(
 	v.visitStatWhile = function(node: syntax.CstStatWhile)
 		local never = node.condition.tag == "boolean" and (node.condition :: syntax.CstExprConstantBool).value == false
 		if not never then
-			checkLoop(node.body, {})
+			checkLoop(node.body, {}, node.condition)
 		end
 		return true
 	end
@@ -539,7 +669,7 @@ local function lint(
 		-- `repeat ... until true` is a block that runs once.
 		local once = node.condition.tag == "boolean" and (node.condition :: syntax.CstExprConstantBool).value == true
 		if not once then
-			checkLoop(node.body, {})
+			checkLoop(node.body, {}, node.condition)
 		end
 		return true
 	end
