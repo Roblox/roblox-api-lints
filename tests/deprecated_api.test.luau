@@ -51,3 +51,41 @@ test.suite("deprecated globals from configured docs", function(suite)
 		assert.eq(found[1].target, "https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#getfenv")
 	end)
 end)
+
+test.suite("deprecated_api autofix", function(suite)
+	-- These use the bundled snapshot, where the dump names a preferred member for each.
+	local function fix(src: string): string?
+		local found = violations(deprecatedApi, src)
+		assert(#found == 1, `expected one report for {src}, got {#found}`)
+		return if found[1].suggestedfix then found[1].suggestedfix.fix else nil
+	end
+
+	suite:case("offers a rename when the replacement takes and gives the same things", function(assert)
+		assert.eq(fix("local c = Instance.new('Camera')\nlocal a = c.CoordinateFrame"), "CFrame")
+		assert.eq(fix("local t = Instance.new('TextLabel')\nlocal a = t.TextWrap"), "TextWrapped")
+		assert.eq(fix("local p = Instance.new('Part')\nlocal a = p.archivable"), "Archivable")
+	end)
+
+	suite:case("offers no fix when the replacement is a property of another class", function(assert)
+		-- GuiService:RemoveSelectionGroup prefers `SelectionGroup`, which is a GuiObject property.
+		assert.eq(fix("game:GetService('GuiService'):RemoveSelectionGroup('x')"), nil)
+		assert.eq(fix("game:GetService('GuiService'):AddSelectionParent('x', workspace)"), nil)
+	end)
+
+	suite:case("offers no fix when the replacement takes other arguments", function(assert)
+		assert.eq(fix("workspace:FindPartOnRayWithIgnoreList(ray, {})"), nil)
+		assert.eq(fix("game:GetService('ContentProvider'):Preload('rbxassetid://1')"), nil)
+	end)
+
+	suite:case("offers no fix when the property type changes", function(assert)
+		-- FontSize is an enum, TextSize a number.
+		assert.eq(fix("local t = Instance.new('TextLabel')\nlocal a = t.FontSize"), nil)
+	end)
+
+	suite:case("still reports the deprecation without a fix", function(assert)
+		local found = violations(deprecatedApi, "workspace:FindPartOnRayWithIgnoreList(ray, {})")
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, "is deprecated", 1, true), nil)
+		assert.eq(string.find(found[1].message, "Use '", 1, true), nil)
+	end)
+end)
