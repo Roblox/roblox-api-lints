@@ -6,12 +6,17 @@
 -- Assigning to a property is different: `part.anchored = true` and `part.size += v` throw "is not a valid
 -- member" (verified against the engine), so those are errors.
 --
+-- A name inside `require(...)` is left alone: `require(script.capabilities)` names a sibling ModuleScript, not
+-- the `Capabilities` member, and the fix would point at a module that does not exist.
+--
 -- Names the dump lists itself as deprecated aliases (`archivable`) are deprecated_api's, not this
 -- rule's, so nothing is reported twice.
 
 local api = require("@api")
+local calls = require("@util/calls")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
@@ -33,6 +38,8 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 	local assignTargets = writes.targets(root)
+	-- Every `.name` in the path a `require(...)` is given.
+	local requirePaths: { [syntax.CstExprIndexName]: true } = {}
 
 	local function report(node: syntax.CstExprIndexName, canonical: string, target: string)
 		local assigned = assignTargets[node]
@@ -51,10 +58,26 @@ local function lint(
 			)
 		)
 	end
-
-
 	local v = visitor.create()
+	v.visitExprCall = function(call: syntax.CstExprCall)
+		if call.func.tag == "global" and (call.func :: syntax.CstExprGlobal).name.text == "require" then
+			local first = calls.args(call)[1]
+			-- Look through `(...)` and `:: ModuleScript`, and through a `["child-module"]` step, which has no name
+			-- of its own to mark.
+			local node = if first then literal.unwrap(first) else nil
+			while node and (node.tag == "indexname" or node.tag == "index") do
+				if node.tag == "indexname" then
+					requirePaths[node :: syntax.CstExprIndexName] = true
+				end
+				node = literal.unwrap((node :: any).expression)
+			end
+		end
+		return true
+	end
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
+		if requirePaths[node] then
+			return true
+		end
 		local key = node.index.text
 
 		-- Vector3.fromAxis. A global that is not shadowed by a local has the engine's datatype.
