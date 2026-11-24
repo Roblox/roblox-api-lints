@@ -51,6 +51,7 @@ test.suite("enabled in a rule", function(suite)
 		not_scriptable_member = { src = 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState' },
 		prefer_canonical_case = { src = PART .. "local _ = p.anchored" },
 		prefer_enum_item = { src = PART .. 'p.Material = "Plastic"', globals = TYPES },
+		prefer_udim2_from_scale_or_offset = { src = "local _ = UDim2.new(1, 0, 1, 0)" },
 		property_type_mismatch = { src = PART .. "p.Size = 5", globals = TYPES },
 		restricted_security = { src = "game:GetService('Selection'):Get()" },
 		service_via_dot = { src = "local _ = game.Players" },
