@@ -39,7 +39,7 @@ ruleconfigs = {
 }
 ```
 
-Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. RobloxApiLints 0.4.0 had its own `ignoreFiles` option for this; 0.5.0 removes it, so move the globs to `ignores` (the list is the same; drop the `options = { ignoreFiles = ... }` wrapper).
+Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API.
 
 ### Turning a rule on or off
 
