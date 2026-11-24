@@ -55,7 +55,14 @@ local function param(paramName: string, typeName: string, default: string?): any
 	return { Name = paramName, Type = { Category = "Primitive", Name = typeName }, Default = default }
 end
 
+-- Applies a violation's suggested fix to a one-line source, as `lute lint --auto-fix` would.
+local function applyFix(src: string, found: any): string
+	local fix = found.suggestedfix
+	return src:sub(1, fix.location.beginColumn - 1) .. fix.fix .. src:sub(fix.location.endColumn)
+end
+
 return table.freeze({
+	applyFix = applyFix,
 	FIXTURE = FIXTURE,
 	DUMP = DUMP,
 	DUMP2 = DUMP2,
