@@ -1,12 +1,14 @@
 -- Flags deprecated classes, members, enum items and global or library functions (`wait`), with the reference docs'
--- deprecation message. Members whose dump entry names a PreferredDescriptorName
--- (e.g. `archivable` -> `Archivable`) get an autofix. Lowercase names the engine merely tolerates
--- (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
+-- deprecation message. A member whose dump entry names a PreferredDescriptorName gets an autofix only when the
+-- replacement is a drop-in (`@util/replacement`): the same kind, arguments, types and yielding, on the same class, or
+-- the engine's own lowercase alias of the member (`brickColor` -> `BrickColor`). Lowercase names the engine merely
+-- tolerates (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
+local replacement = require("@util/replacement")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
@@ -76,7 +78,11 @@ local function lint(
 		local member, owner, canonical = api.findMember(receiver.className, key)
 		-- Messages and doc links use the real name; `findPartOnRay` has no anchor of its own.
 		local shown = canonical or key
-		local deprecationFix = if member and member.deprecated and member.preferred and member.preferred ~= shown
+		local deprecationFix = if member
+				and member.deprecated
+				and member.preferred
+				and member.preferred ~= shown
+				and replacement.dropIn(receiver.className, key, member)
 			then { location = node.index.location, fix = member.preferred }
 			else nil
 		if member and member.deprecated and owner then

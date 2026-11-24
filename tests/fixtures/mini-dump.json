@@ -2,7 +2,8 @@
   "Classes": [
     { "Name": "Instance", "Superclass": "<<<ROOT>>>", "Tags": [], "Members": [
       { "MemberType": "Function", "Name": "Destroy", "Tags": [], "Security": "None" },
-      { "MemberType": "Function", "Name": "OldName", "Tags": ["Deprecated", { "PreferredDescriptorName": "NewName" }], "Security": "None" }
+      { "MemberType": "Function", "Name": "OldName", "Tags": ["Deprecated", { "PreferredDescriptorName": "NewName" }], "Security": "None" },
+      { "MemberType": "Function", "Name": "NewName", "Tags": [], "Security": "None" }
     ] },
     { "Name": "BasePart", "Superclass": "Instance", "Tags": ["NotCreatable"], "Members": [
       { "MemberType": "Function", "Name": "DumpOnlyMethod", "Tags": [], "Security": "None" }
