@@ -2,8 +2,13 @@
 --
 -- options.context: "game" (default) | "plugin" | "commandbar"
 -- options.allowed: explicit list of security levels, overrides `context`.
+--
+-- A member that is the guarded part of a `pcall` or `xpcall` is not reported: `pcall(function() ... end)` (calls in
+-- that function, not in a function nested in it) and `pcall(obj.Method, obj, ...)`. The author expects it to fail
+-- where the permission is missing, as when probing for a feature or an internal-only component.
 
 local api = require("@api")
+local guarded = require("@util/guarded")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
@@ -38,6 +43,7 @@ local function lint(
 	for _, level in allowedList do
 		allowed[level] = true
 	end
+	local probes = guarded.members(root)
 	local assignTargets = writes.targets(root)
 	local compoundTargets = writes.compoundTargets(root)
 
@@ -53,6 +59,9 @@ local function lint(
 		end
 		-- Reported by not_scriptable_member and assign_to_readonly, which say more than the security level does.
 		if member.notScriptable or (assignTargets[node] and member.readOnly) then
+			return true
+		end
+		if probes[node] then
 			return true
 		end
 		local shown = canonical or node.index.text
