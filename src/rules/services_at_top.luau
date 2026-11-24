@@ -1,0 +1,565 @@
+--!strict
+-- Services are declared once, at the top of the file, in alphabetical order.
+--
+--   local Workspace = game:GetService("Workspace")         info: sorted below Players
+--   local Players = game:GetService("Players")
+--
+--   local function onJoin()
+--   	local n = #game:GetService("Players"):GetPlayers()   info: used inline instead of through a local at the top
+--   end
+--
+-- Three things are reported. All are style, so the rule is off until a project asks for it
+-- (`ruleconfigs = { services_at_top = { options = { enabled = true } } }`):
+--
+--   * a block of `local X = game:GetService("X")` lines that is not in alphabetical order by service name. A block is
+--     the lines with no blank line between them; a blank line starts a new block, so groups the author kept apart are
+--     sorted separately. A comment above a line moves with it, except the file header (a `--!` line, or everything up
+--     to the last blank line before the first line of the block), which stays where it is.
+--   * a `local X = game:GetService("X")` at the top level of the file after other code (the first statement that is not
+--     a `local` or a type alias).
+--   * `game:GetService("X")` used inline, as a value, instead of through a local.
+--
+-- `lute lint --auto-fix` fixes all three in one pass. Each fix is a few edits that lute applies together:
+--
+--   * a sorted block is rewritten in place;
+--   * a late declaration is deleted where it is and added to the block at the top (the first block of services, or a new
+--     block above the first statement of the file when there is none);
+--   * an inline use becomes the local's name (`game:GetService("Players")` -> `Players`), and the local is added to the
+--     top when the file has none for that service. The block's own violation carries the edit that writes the block.
+--
+-- What it leaves alone, because moving it would change what the code does:
+--
+--   * a service that is not one of the ordinary documented ones (STANDARD below). Internal, plugin-host and
+--     experimental services may not exist where the code runs, and the code that asks for them often guards the call.
+--   * a `GetService` inside the arguments of `pcall` or `xpcall`: the guard is the point, and moving the call out of it
+--     would turn a handled error into one at load time.
+--   * a name that cannot be added safely: the file already uses the service's name for something else, or a late
+--     declaration's name is used before it. These are still reported, without a fix.
+--   * a use above the first block of services, which would come before the local it needs.
+--   * `game.Players` and `workspace`, which `service_via_dot` handles.
+--
+-- Hoisting moves the call from when the code runs to when the file loads. For the services in STANDARD that is the same
+-- service either way, only created earlier.
+
+local api = require("@api")
+local ignore = require("@util/ignore")
+local lintTypes = require("@std/commands/lint/types")
+local path = require("@std/path")
+local printer = require("@std/syntax/printer")
+local resolve = require("@util/resolve")
+local syntax = require("@std/syntax")
+local violation = require("@util/violation")
+local visitor = require("@std/syntax/visitor")
+
+local name = "services_at_top"
+
+-- The services any script may ask for by name and that exist wherever the script runs (or, for the plugin ones, in every
+-- plugin). The list is deliberately short: a service outside it is never moved.
+local STANDARD: { [string]: true } = {}
+for _, service in {
+	"AnalyticsService",
+	"AssetService",
+	"AvatarEditorService",
+	"BadgeService",
+	"ChangeHistoryService",
+	"Chat",
+	"CollectionService",
+	"ContentProvider",
+	"ContextActionService",
+	"DataStoreService",
+	"Debris",
+	"GamepadService",
+	"GroupService",
+	"GuiService",
+	"HapticService",
+	"HttpService",
+	"InsertService",
+	"KeyframeSequenceProvider",
+	"Lighting",
+	"LocalizationService",
+	"MarketplaceService",
+	"MemoryStoreService",
+	"MessagingService",
+	"PathfindingService",
+	"PhysicsService",
+	"Players",
+	"PolicyService",
+	"ProximityPromptService",
+	"ReplicatedFirst",
+	"ReplicatedStorage",
+	"RunService",
+	"Selection",
+	"ServerScriptService",
+	"ServerStorage",
+	"SocialService",
+	"SoundService",
+	"StarterGui",
+	"StarterPack",
+	"StarterPlayer",
+	"Stats",
+	"StudioService",
+	"Teams",
+	"TeleportService",
+	"TestService",
+	"TextChatService",
+	"TextService",
+	"TweenService",
+	"UserInputService",
+	"UserService",
+	"VoiceChatService",
+	"VRService",
+	"Workspace",
+} do
+	STANDARD[service] = true
+end
+
+type Position = { line: number, column: number }
+
+-- A top-level statement as text. `leading` is the trivia before its first token, and `full` the statement with its trivia.
+type Info = {
+	stat: any,
+	index: number,
+	full: string,
+	leading: { any },
+	leadingText: string,
+	start: Position,
+	endsWithNewline: boolean,
+	blankBefore: boolean,
+	-- Set for `local X = game:GetService("S")`.
+	service: string?,
+	localName: string?,
+}
+
+type Piece = { service: string, text: string }
+type Fix = { location: syntax.Span, fix: string }
+
+local function isBlankLine(item: any): boolean
+	return item.tag == "whitespace" and item.location.beginColumn == 1 and item.text:find("\n", 1, true) ~= nil
+end
+
+local function triviaText(list: { any }, from: number?): string
+	local parts = {}
+	for i = from or 1, #list do
+		table.insert(parts, list[i].text)
+	end
+	return table.concat(parts)
+end
+
+-- Where the file header ends in `leading`: everything up to the last blank line or `--!` directive stays above a block.
+local function headerEnd(list: { any }): number
+	local boundary = 1
+	for i, item in list do
+		if isBlankLine(item) then
+			boundary = i + 1
+		elseif item.tag == "comment" and item.text:sub(1, 3) == "--!" then
+			boundary = math.min(i + 2, #list + 1)
+		end
+	end
+	return boundary
+end
+
+local function countNewlines(text: string): number
+	local _, count = text:gsub("\n", "")
+	return count
+end
+
+local function wordIn(text: string, word: string): boolean
+	return text:find("%f[%w_]" .. word .. "%f[^%w_]") ~= nil
+end
+
+local function lint(
+	root: syntax.CstStatBlock,
+	sourcepath: path.Path?,
+	context: lintTypes.RuleContext
+): { lintTypes.LintViolation }
+	api.use(context)
+	if ignore.skipped(sourcepath, context.options, false) then
+		return {}
+	end
+	local resolver = resolve.create(root)
+
+	-- `game:GetService("S")` -> "S".
+	local function serviceOf(call: any): string?
+		if call.tag ~= "call" or call.func.tag ~= "indexname" then
+			return nil
+		end
+		local func = call.func
+		if
+			func.accessor.text ~= ":"
+			or api.canonicalName(func.index.text) ~= "GetService"
+			or func.expression.tag ~= "global"
+			or func.expression.name.text ~= "game"
+		then
+			return nil
+		end
+		return resolver.stringArg(call, 1)
+	end
+
+	-- Every top-level statement, with the text around it.
+	local infos: { Info } = {}
+	for index, stat in root.statements do
+		local first: any = nil
+		local collect = visitor.create()
+		collect.visitToken = function(token: any)
+			first = first or token
+			return true
+		end
+		visitor.visit(stat :: any, collect)
+		if not first then
+			return {}
+		end
+		local list = first.leadingTrivia
+		local begin = if #list > 0 then list[1].location else first.location
+		local info: Info = {
+			stat = stat,
+			index = index,
+			full = printer.printNode(stat :: any),
+			leading = list,
+			leadingText = triviaText(list),
+			start = { line = begin.beginLine, column = begin.beginColumn },
+			endsWithNewline = false,
+			blankBefore = false,
+			service = nil,
+			localName = nil,
+		}
+		info.endsWithNewline = info.full:sub(-1) == "\n"
+		for _, item in list do
+			if isBlankLine(item) then
+				info.blankBefore = true
+			end
+		end
+		if stat.tag == "local" and #stat.variables == 1 and #stat.values == 1 then
+			local service = serviceOf(stat.values[1])
+			if service then
+				info.service = service
+				info.localName = stat.variables[1].name.text
+			end
+		end
+		table.insert(infos, info)
+	end
+	if #infos == 0 then
+		return {}
+	end
+
+	-- The top of the file: statements up to the first one that is not a local or a type alias.
+	local topEnd = #infos + 1
+	for i, info in infos do
+		local tag = info.stat.tag
+		if tag ~= "local" and tag ~= "typealias" then
+			topEnd = i
+			break
+		end
+	end
+
+	-- Blocks of service declarations: consecutive, each on its own line, no blank line between.
+	local runs: { { Info } } = {}
+	local current: { Info }? = nil
+	for i = 1, topEnd - 1 do
+		local info = infos[i]
+		if info.service and info.start.column == 1 and info.endsWithNewline then
+			local last = if current then current[#current] else nil
+			if current and last and last.index == i - 1 and not info.blankBefore then
+				table.insert(current, info)
+			else
+				current = { info } :: { Info }
+				table.insert(runs, current)
+			end
+		else
+			current = nil
+		end
+	end
+
+	-- The local that holds each service at the top, and the declarations after the top.
+	local topBound: { [string]: string } = {}
+	for i = 1, topEnd - 1 do
+		local info = infos[i]
+		if info.service and not topBound[info.service] then
+			topBound[info.service] = info.localName
+		end
+	end
+	local late: { Info } = {}
+	for i = topEnd, #infos do
+		if infos[i].service then
+			table.insert(late, infos[i])
+		end
+	end
+
+	-- The calls that initialise a `local X = game:GetService(...)` and the ones inside pcall / xpcall.
+	local isDeclaration: { [any]: true } = {}
+	local guarded: { [any]: true } = {}
+	local calls: { any } = {}
+	local statementOf: { [any]: number } = {}
+	for i, info in infos do
+		local scan = visitor.create()
+		scan.visitStatLocalDeclaration = function(node: any)
+			if #node.values == 1 and serviceOf(node.values[1]) then
+				isDeclaration[node.values[1]] = true
+			end
+			return true
+		end
+		scan.visitExprCall = function(call: any)
+			if serviceOf(call) then
+				table.insert(calls, call)
+				statementOf[call] = i
+			end
+			local func = call.func
+			if func.tag == "global" and (func.name.text == "pcall" or func.name.text == "xpcall") then
+				local inside = visitor.create()
+				inside.visitExprCall = function(inner: any)
+					if serviceOf(inner) then
+						guarded[inner] = true
+					end
+					return true
+				end
+				visitor.visit(call, inside)
+			end
+			return true
+		end
+		visitor.visit(info.stat :: any, scan)
+	end
+
+	-- The file with every `GetService("S")` argument removed, to see whether a name is used for something else.
+	local stripped = printer.printNode(root :: any):gsub("GetService%s*%(%s*[\"'][%w_]+[\"']%s*%)", "GetService()")
+
+	local violations: { lintTypes.LintViolation } = {}
+	local function report(location: syntax.Span, message: string, fix: Fix?): lintTypes.LintViolation
+		local found = violation(name, sourcepath, location, message, "info", nil, fix)
+		table.insert(violations, found)
+		return found
+	end
+
+	local target: { Info }? = runs[1]
+	local firstInfo = infos[1]
+	-- Where hoisted declarations go: the first block, or a new one above the first statement.
+	local canHoist = target ~= nil or (firstInfo.start.column == 1 and firstInfo.endsWithNewline)
+
+	-- What the top block needs added: service -> the name to use, and the late declaration that supplies it (if any).
+	local need: { [string]: { name: string, moved: Info? } } = {}
+
+	if canHoist then
+		for _, info in late do
+			local service = info.service :: string
+			if STANDARD[service] and topBound[service] == nil and need[service] == nil then
+				local between = {}
+				for i = topEnd, info.index - 1 do
+					table.insert(between, infos[i].full)
+				end
+				if info.start.column == 1 and info.endsWithNewline and not wordIn(table.concat(between), info.localName :: string) then
+					need[service] = { name = info.localName :: string, moved = info }
+				end
+			end
+		end
+	end
+
+	-- The inline uses in source order, and the name each would use.
+	type Inline = { call: any, service: string, name: string? }
+	local inlineUses: { Inline } = {}
+	for _, call in calls do
+		local service = serviceOf(call) :: string
+		if isDeclaration[call] or guarded[call] or not STANDARD[service] then
+			continue
+		end
+		local useName: string? = nil
+		if topBound[service] then
+			-- The local has to be declared before the statement that uses it.
+			local declaredAt = 0
+			for i = 1, topEnd - 1 do
+				if infos[i].service == service then
+					declaredAt = i
+					break
+				end
+			end
+			if statementOf[call] > declaredAt then
+				useName = topBound[service]
+			end
+		elseif need[service] then
+			useName = need[service].name
+		elseif canHoist and not wordIn(stripped, service) then
+			useName = service
+			need[service] = { name = service, moved = nil }
+		end
+		table.insert(inlineUses, { call = call, service = service, name = useName })
+	end
+
+	local nl = if firstInfo.full:find("\r\n", 1, true) then "\r\n" else "\n"
+
+	-- One piece of text per declaration: its attached comments and the line itself, without the line break.
+	local function pieceOf(info: Info, fromIndex: number): Piece
+		local attached = {}
+		for i = fromIndex, #info.leading do
+			if not isBlankLine(info.leading[i]) then
+				table.insert(attached, info.leading[i].text)
+			end
+		end
+		local body = info.full:sub(#info.leadingText + 1):gsub("\r?\n$", "")
+		return { service = info.service :: string, text = table.concat(attached) .. body }
+	end
+
+	local function sortedText(pieces: { Piece }): string
+		local keyed = {}
+		for i, piece in pieces do
+			keyed[i] = { piece = piece, order = i }
+		end
+		-- Stable, so two declarations of one service stay in the order they were written.
+		table.sort(keyed, function(a, b)
+			local left, right = a.piece.service :: string, b.piece.service :: string
+			if left ~= right then
+				return left < right
+			end
+			return (a.order :: number) < (b.order :: number)
+		end)
+		local lines = {}
+		for _, item in keyed do
+			table.insert(lines, item.piece.text)
+		end
+		return table.concat(lines, nl) .. nl
+	end
+
+	-- The span from `from` to just after the line break that ends `last`.
+	local function through(from: Position, last: Info): syntax.Span
+		return syntax.span.create({
+			beginLine = from.line,
+			beginColumn = from.column,
+			endLine = last.start.line + countNewlines(last.full),
+			endColumn = 1,
+		})
+	end
+
+	local function startOfAttached(info: Info, fromIndex: number): Position
+		local item = info.leading[fromIndex]
+		if item then
+			return { line = item.location.beginLine, column = item.location.beginColumn }
+		end
+		return { line = info.start.line + countNewlines(info.leadingText), column = 1 }
+	end
+
+	local function newPiece(service: string, localName: string): Piece
+		return { service = service, text = `local {localName} = game:GetService("{service}")` }
+	end
+
+	local function needPieces(): { Piece }
+		local pieces: { Piece } = {}
+		for service, entry in need do
+			table.insert(pieces, if entry.moved then pieceOf(entry.moved, 1) else newPiece(service, entry.name))
+		end
+		return pieces
+	end
+
+	local hasNeed = next(need) ~= nil
+	-- The rewrite of the top block when something is added to it, and the statement a new block is put above.
+	local blockFix: Fix? = nil
+	local insertedAbove: Info? = nil
+	local blockCarried = false
+
+	-- Blocks that are out of order.
+	for runIndex, run in runs do
+		local isTarget = runIndex == 1
+		local fromIndex = headerEnd(run[1].leading)
+		local pieces: { Piece } = {}
+		for i, info in run do
+			table.insert(pieces, pieceOf(info, if i == 1 then fromIndex else 1))
+		end
+		local outOfOrder: Info? = nil
+		local previous: Info? = nil
+		for i = 2, #run do
+			if (run[i].service :: string) < (run[i - 1].service :: string) then
+				outOfOrder, previous = run[i], run[i - 1]
+				break
+			end
+		end
+		if isTarget then
+			for _, piece in needPieces() do
+				table.insert(pieces, piece)
+			end
+		end
+		if not outOfOrder and not (isTarget and hasNeed) then
+			continue
+		end
+		local fix: Fix = { location = through(startOfAttached(run[1], fromIndex), run[#run]), fix = sortedText(pieces) }
+		if outOfOrder and previous then
+			report(
+				outOfOrder.stat.location,
+				`{outOfOrder.service} is declared after {previous.service}. Declare services in alphabetical order.`,
+				fix
+			)
+			if isTarget then
+				blockCarried = true
+				blockFix = fix
+			end
+		else
+			blockFix = fix
+		end
+	end
+
+	-- No block yet: a new one goes above the first statement, after the file header.
+	if not target and hasNeed then
+		local fromIndex = headerEnd(firstInfo.leading)
+		-- Uses inside the first statement are rewritten in its own text, so the edits do not overlap.
+		local replacements: { [any]: any } = {}
+		for _, use in inlineUses do
+			if use.name and statementOf[use.call] == 1 then
+				replacements[use.call] = { content = use.name, preserveTrivia = true }
+			end
+		end
+		local rewritten = printer.printNode(firstInfo.stat :: any, replacements)
+		blockFix = {
+			location = through(startOfAttached(firstInfo, fromIndex), firstInfo),
+			fix = sortedText(needPieces()) .. nl .. triviaText(firstInfo.leading, fromIndex) .. rewritten:sub(#firstInfo.leadingText + 1),
+		}
+		insertedAbove = firstInfo
+	end
+
+	-- The block edit gets a violation of its own when the out-of-order one is not carrying it.
+	if hasNeed and not blockCarried and blockFix then
+		local names = {}
+		for service in need do
+			table.insert(names, service)
+		end
+		table.sort(names)
+		local anchor = if target then target[1] else firstInfo
+		report(
+			anchor.stat.location,
+			`Declare {table.concat(names, ", ")} here, with the services at the top of the file, in alphabetical order.`,
+			blockFix
+		)
+	end
+
+	-- Late declarations: deleted where they are when the block adds them.
+	for _, info in late do
+		local service = info.service :: string
+		if not STANDARD[service] then
+			continue
+		end
+		local entry = need[service]
+		local fix: Fix? = nil
+		if entry and entry.moved == info and blockFix ~= nil then
+			fix = { location = through(info.start, info), fix = "" }
+		end
+		report(
+			info.stat.location,
+			`local {info.localName} = game:GetService("{service}") is declared after other code. Declare services at the top of the file.`,
+			fix
+		)
+	end
+
+	-- Inline uses: the call becomes the local's name.
+	for _, use in inlineUses do
+		local call = use.call
+		local fix: Fix? = nil
+		local covered = insertedAbove ~= nil and statementOf[call] == 1
+		local blockReady = topBound[use.service] ~= nil or blockFix ~= nil
+		if use.name and not covered and blockReady then
+			fix = { location = call.location, fix = use.name }
+		end
+		local suffix = if use.name then ` and use {use.name} here` else ""
+		report(
+			call.location,
+			`game:GetService("{use.service}") is used inline. Declare it with the services at the top of the file{suffix}.`,
+			fix
+		)
+	end
+
+	return violations
+end
+
+return table.freeze({ name = name, lint = lint })
