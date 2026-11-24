@@ -532,7 +532,7 @@ local function lint(
 		-- every pass.
 		local function isFirstPassTest(condition: syntax.CstExpr): boolean
 			local test = unwrap(condition)
-			if not numericFor or variables[1] == nil or reassigned[variables[1]] then
+			if not numericFor or variables[1] == nil or reassigned[variables[1]] or test.tag ~= "binary" then
 				return false
 			end
 			local binary = test :: syntax.CstExprBinary
