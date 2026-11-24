@@ -4,7 +4,7 @@
 -- options.allowed: explicit list of security levels, overrides `context`.
 --
 -- A member that is the guarded part of a `pcall` or `xpcall` is not reported: `pcall(function() ... end)` (calls in
--- that function, not in a function nested in it) and `pcall(obj.Method, obj, ...)`. The author expects it to fail
+-- that function, not in a function nested in it) and `pcall(obj.Method, obj, ...)` (a method only: a property is read before `pcall` starts). The author expects it to fail
 -- where the permission is missing, as when probing for a feature or an internal-only component.
 
 local api = require("@api")
@@ -61,7 +61,7 @@ local function lint(
 		if member.notScriptable or (assignTargets[node] and member.readOnly) then
 			return true
 		end
-		if probes[node] then
+		if probes.body[node] or (probes.direct[node] and member.kind == "Function") then
 			return true
 		end
 		local shown = canonical or node.index.text
