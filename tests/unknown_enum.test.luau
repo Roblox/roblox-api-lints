@@ -15,7 +15,7 @@ local fixes = helpers.fixes
 
 test.suite("enum suggestions and v2 items: the cases a review found", function(suite)
 	suite:case("never suggest an item name that is not a valid identifier", function(assert)
-		assert.eq(fixes(unknownEnum, "local m = Enum.Material.Corroded_Metal"), { "CorrodedMetal" })
+		assert.eq(fixes(unknownEnum, "local m = Enum.Material.Corroded_Metal"), { "<none>" })
 	end)
 
 	suite:case("a v2 dump alone is rejected, since it has no classes", function(assert)

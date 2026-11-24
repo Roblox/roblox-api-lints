@@ -27,7 +27,7 @@ Commit the result with the change that needs it. The generated diff is the API c
 
 ## Rules
 
-A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong, and give a "did you mean" `suggestedfix` where there is one.
+A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong, and offer a `suggestedfix` only when it is certain: a "did you mean" guess goes in the message, not in the fix, because a name unknown to the snapshot is often real (see `suggest` below).
 
 ### Cases every rule runs into
 
@@ -44,6 +44,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | A member spelled with a lowercase first letter | `part.anchored` works when read | `api.canonicalName` |
 | Code that `pcall` or `xpcall` guards, which the author expects may fail | `pcall(function() ... end)` and `pcall(obj.Method, obj)` | `guarded.members(root)`: `body` for accesses in the function, `direct` for a member passed itself (guarded only if it is a Function member). `services_at_top` keeps its own scan: it treats every argument and nested function as guarded, so do not copy it |
 | An autofix that renames a deprecated member to the dump's preferred name | `FontSize` -> `TextSize` (enum vs number), `RemoveSelectionGroup` -> `SelectionGroup` (another class), `FindPartOnRay` -> `Raycast` (other arguments) | `replacement.dropIn(className, writtenName, member)`: only the same kind, arguments, types and yielding on the same class get a fix, plus the engine's own lowercase alias of a member (`brickColor` -> `BrickColor`), which is renamed whatever its type |
+| A "did you mean" for an unknown name | `Instance.new("ProcessService")` is a real internal class, not `PlacesService`; `Instance.new("part")` is `Part` | `suggest(name, candidates)` returns the closest name and whether it is certain (a case-insensitive exact match); put the name in the message, and attach a `suggestedfix` only when certain |
 | A file the user excluded | `ruleconfigs = { rule = { ignores = { "**/*.story.lua" } } }` | Nothing: lute skips the file before the rule runs. Do not add a rule option for it |
 | A rule that should be off unless a config turns it on | `ruleconfigs = { rule = { options = { enabled = true } } }` | `ignore.skipped(sourcepath, context.options, false)`, and add the rule to the table in `tests/ignore.test.luau` |
 

@@ -38,7 +38,7 @@ test.suite("merging with the bundled snapshot", function(suite)
 
 	suite:case("rules flag only what no source knows", function(assert)
 		local src = "local p = Instance.new('Part')\np:FixtureOnlyMethod()\np:Destory()\nlocal e = Enum.KeyCode.E\nlocal n = Enum.FixtureOnlyEnum.A"
-		assert.eq(fixes(unknownMember, src, both), { "Destroy" })
+		assert.eq(fixes(unknownMember, src, both), { "<none>" })
 		assert.eq(#messages(unknownEnum, src, both), 0)
 		assert.eq(#messages(invalidClassName, 'local a = Instance.new("BasePart")', both), 1)
 	end)

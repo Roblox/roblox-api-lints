@@ -5,6 +5,9 @@
 --   inst.Foo                   warning, only for near-miss typos of a real
 --                              member — otherwise it is a child lookup
 --   inst:GetPropertyChangedSignal("Foo")   error unless Foo is a property
+--
+-- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
+-- difference, since an unknown name may be real but missing from the API snapshot.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
@@ -58,7 +61,8 @@ local function lint(
 		message: string,
 		severity: lintTypes.severity,
 		className: string,
-		suggestion: string?
+		suggestion: string?,
+		certain: boolean?
 	)
 		table.insert(
 			violations,
@@ -69,7 +73,7 @@ local function lint(
 				if suggestion then `{message} Did you mean '{suggestion}'?` else message,
 				severity,
 				api.classUrl(className, suggestion),
-				if suggestion then { location = token.location, fix = suggestion } else nil
+				if suggestion and certain then { location = token.location, fix = suggestion } else nil
 			)
 		)
 	end
@@ -103,9 +107,9 @@ local function lint(
 			if cls and (cls.service or not api.kindsKnown(key)) and api.isA(className, "DataModel") then
 				return true
 			end
-			local suggestion = suggest(key, namesOfKind(className))
+			local suggestion, certain = suggest(key, namesOfKind(className))
 			if assignTargets[node] then
-				report(node.indexLocation, node.index, `'{key}' is not a property of {className}.`, "error", className, suggestion)
+				report(node.indexLocation, node.index, `'{key}' is not a property of {className}.`, "error", className, suggestion, certain)
 			elseif suggestion and (suggestion:lower() == key:lower() or #key >= MIN_TYPO_LENGTH) then
 				report(
 					node.indexLocation,
@@ -113,7 +117,8 @@ local function lint(
 					`'{key}' is not a member of {className}; if it is a child, prefer FindFirstChild/WaitForChild.`,
 					"warning",
 					className,
-					suggestion
+					suggestion,
+					certain
 				)
 			end
 		end

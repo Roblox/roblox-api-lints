@@ -4,6 +4,8 @@
 --   inst:IsA("X"), inst:FindFirstChildOfClass("X"), ...   any class
 -- Method forms are only checked when the receiver resolves to an engine class,
 -- since user objects commonly define their own `IsA`.
+-- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
+-- difference, since an unknown name may be real but missing from the API snapshot.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
@@ -59,7 +61,10 @@ local function lint(
 
 	local function report(arg: syntax.CstExprConstantString, message: string, candidates: { string }?)
 		local className = arg.value.text
-		local suggestion = candidates and suggest(className, candidates)
+		local suggestion, certain = nil, false
+		if candidates then
+			suggestion, certain = suggest(className, candidates)
+		end
 		table.insert(
 			violations,
 			violation(
@@ -69,7 +74,7 @@ local function lint(
 				if suggestion then `{message} Did you mean '{suggestion}'?` else message,
 				"error",
 				api.classUrl(suggestion or className),
-				if suggestion then { location = nameSpan(arg), fix = suggestion } else nil
+				if suggestion and certain then { location = nameSpan(arg), fix = suggestion } else nil
 			)
 		)
 	end

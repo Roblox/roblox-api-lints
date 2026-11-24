@@ -45,11 +45,15 @@ test.suite("unknown_enum", function(suite)
 	end)
 
 	suite:case("flags unknown enum with fix", function(assert)
-		assert.eq(fixes(unknownEnum, "local a = Enum.Matrial.Plastic"), { "Material" })
+		assert.eq(fixes(unknownEnum, "local a = Enum.Matrial.Plastic"), { "<none>" })
+	end)
+
+	suite:case("fixes an enum or item that differs only in case", function(assert)
+		assert.eq(fixes(unknownEnum, "local a = Enum.material.Plastic\nlocal b = Enum.Material.plastic"), { "Material", "Plastic" })
 	end)
 
 	suite:case("flags unknown item with fix", function(assert)
-		assert.eq(fixes(unknownEnum, "local a = Enum.Material.Plastik"), { "Plastic" })
+		assert.eq(fixes(unknownEnum, "local a = Enum.Material.Plastik"), { "<none>" })
 	end)
 
 	suite:case("flags unknown enum method", function(assert)
@@ -75,10 +79,14 @@ test.suite("unknown_datatype_member", function(suite)
 
 	suite:case("flags typos with fixes", function(assert)
 		assert.eq(fixes(unknownDatatypeMember, "Vector3.nwe()\ntask.wiat()\nlocal _ = CFrame.Identity"), {
-			"new",
-			"wait",
+			"<none>",
+			"<none>",
 			"identity",
 		})
+	end)
+
+	suite:case("fixes a member that differs only in case", function(assert)
+		assert.eq(fixes(unknownDatatypeMember, "local a = Vector3.New(1, 2, 3)\nlocal b = math.PI"), { "new", "pi" })
 	end)
 
 	suite:case("does not double-report Enum", function(assert)
@@ -106,7 +114,18 @@ test.suite("invalid_class_name", function(suite)
 			local a = game:GetService("Plyers")
 			local b = Instance.new("Prat")
 			local c = workspace:FindFirstChildWhichIsA("BasePrat")
-		]]), { "Players", "Part", "BasePart" })
+			local d = Instance.new("ProcessService")
+		]]), { "<none>", "<none>", "<none>", "<none>" })
+	end)
+
+	suite:case("still says what the closest class is, without offering it as a fix", function(assert)
+		local m = messages(invalidClassName, "local a = Instance.new('ProcessService')")
+		assert.eq(#m, 1)
+		assert.neq(string.find(m[1], "Did you mean", 1, true), nil)
+	end)
+
+	suite:case("fixes a class name that differs only in case", function(assert)
+		assert.eq(fixes(invalidClassName, "local a = Instance.new('part')\nlocal b = workspace:IsA('basepart')"), { "Part", "BasePart" })
 	end)
 
 	suite:case("the fix covers the class name and not the quotes", function(assert)
@@ -116,10 +135,10 @@ test.suite("invalid_class_name", function(suite)
 			local location = fix.location
 			return src:sub(1, location.beginColumn - 1) .. fix.fix .. src:sub(location.endColumn)
 		end
-		assert.eq(applied("local a = game:GetService('Plyers')\n"), "local a = game:GetService('Players')\n")
-		assert.eq(applied('local a = game:GetService("Plyers")\n'), 'local a = game:GetService("Players")\n')
-		assert.eq(applied("local a = game:GetService([[Plyers]])\n"), "local a = game:GetService([[Players]])\n")
-		assert.eq(applied("local a = game:GetService([=[Plyers]=])\n"), "local a = game:GetService([=[Players]=])\n")
+		assert.eq(applied("local a = game:GetService('players')\n"), "local a = game:GetService('Players')\n")
+		assert.eq(applied('local a = game:GetService("players")\n'), 'local a = game:GetService("Players")\n')
+		assert.eq(applied("local a = game:GetService([[players]])\n"), "local a = game:GetService([[Players]])\n")
+		assert.eq(applied("local a = game:GetService([=[players]=])\n"), "local a = game:GetService([=[Players]=])\n")
 	end)
 
 	suite:case("flags non-creatable and non-service classes", function(assert)
@@ -157,7 +176,17 @@ test.suite("unknown_member", function(suite)
 			local part = Instance.new("Part")
 			part:Destory()
 			part.Ancored = true
-		]]), { "Destroy", "Anchored" })
+		]]), { "<none>", "<none>" })
+	end)
+
+	suite:case("fixes a member that differs only in case, for each form", function(assert)
+		assert.eq(fixes(unknownMember, [[
+			local part = Instance.new("Part")
+			part:FINDFIRSTCHILD("x")
+			part.ANCHORED = true
+			part:GetPropertyChangedSignal("COLOR"):Connect(print)
+			local _ = workspace.GRAVITY
+		]]), { "FindFirstChild", "Anchored", "Color", "Gravity" })
 	end)
 
 	suite:case("flags calling a non-function member", function(assert)
@@ -167,7 +196,7 @@ test.suite("unknown_member", function(suite)
 	end)
 
 	suite:case("only flags near-miss reads", function(assert)
-		assert.eq(fixes(unknownMember, "local a = workspace.Gravty\nlocal b = workspace.Floor"), { "Gravity" })
+		assert.eq(fixes(unknownMember, "local a = workspace.Gravty\nlocal b = workspace.Floor"), { "<none>" })
 	end)
 
 	suite:case("follows annotations and accepts subclass members on non-exact receivers", function(assert)
@@ -185,7 +214,7 @@ test.suite("unknown_member", function(suite)
 			local p = Instance.new("Part")
 			p:GetPropertyChangedSignal("Color"):Connect(print)
 			p:GetPropertyChangedSignal("Colr"):Connect(print)
-		]]), { "Color" })
+		]]), { "<none>" })
 	end)
 end)
 
