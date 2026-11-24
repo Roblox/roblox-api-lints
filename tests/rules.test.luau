@@ -109,6 +109,19 @@ test.suite("invalid_class_name", function(suite)
 		]]), { "Players", "Part", "BasePart" })
 	end)
 
+	suite:case("the fix covers the class name and not the quotes", function(assert)
+		local function applied(src: string): string
+			local found = lint(invalidClassName, src)[1]
+			local fix = found.suggestedfix
+			local location = fix.location
+			return src:sub(1, location.beginColumn - 1) .. fix.fix .. src:sub(location.endColumn)
+		end
+		assert.eq(applied("local a = game:GetService('Plyers')\n"), "local a = game:GetService('Players')\n")
+		assert.eq(applied('local a = game:GetService("Plyers")\n'), 'local a = game:GetService("Players")\n')
+		assert.eq(applied("local a = game:GetService([[Plyers]])\n"), "local a = game:GetService([[Players]])\n")
+		assert.eq(applied("local a = game:GetService([=[Plyers]=])\n"), "local a = game:GetService([=[Players]=])\n")
+	end)
+
 	suite:case("flags non-creatable and non-service classes", function(assert)
 		local m = messages(invalidClassName, [[
 			local a = Instance.new("BasePart")

@@ -55,6 +55,11 @@ test.suite("enabled in a rule", function(suite)
 		property_type_mismatch = { src = PART .. "p.Size = 5", globals = TYPES },
 		restricted_security = { src = "game:GetService('Selection'):Get()" },
 		service_via_dot = { src = "local _ = game.Players" },
+		-- Off by default, so the case turns it on.
+		services_at_top = {
+			src = 'local Workspace = game:GetService("Workspace")\nlocal Players = game:GetService("Players")\nprint(Players, Workspace)\n',
+			options = { enabled = true },
+		},
 		suspicious_udim2_new = { src = "local _ = UDim2.new(1, 1)" },
 		unknown_datatype_member = { src = "local _ = Vector3.nwe(1, 2, 3)" },
 		unknown_enum = { src = "local _ = Enum.Matrial.Plastic" },
