@@ -1,4 +1,3 @@
---!strict
 -- Method calls that pass a literal the parameter's type cannot take, from the parameter types in the Full
 -- API dump (a docs-only config has no type data and reports nothing).
 --

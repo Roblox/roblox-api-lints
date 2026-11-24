@@ -1,4 +1,3 @@
---!strict
 -- Calls of an engine method with a number of arguments its signature does not allow, from the parameter
 -- lists in the Full API dump (a docs-only config has no argument data and reports nothing).
 --

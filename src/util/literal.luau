@@ -1,4 +1,3 @@
---!strict
 -- What a literal expression is, for rules that check a value against a declared type. Parentheses and `:: T`
 -- do not change a value. Anything that is not a plain literal (a call, a name, `-1`) is unknown, and a rule
 -- must not report it.

@@ -1,4 +1,3 @@
---!strict
 -- An engine method called with `.` instead of `:` throws "Expected ':' not '.' calling member function X".
 --
 --   part.Destroy()                      error, fixed to part:Destroy()

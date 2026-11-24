@@ -1,4 +1,3 @@
---!strict
 -- Query layer over the engine API data.
 --
 -- Rules call `api.use(context)` first. With no `robloxApiLints` entry in the lint config's

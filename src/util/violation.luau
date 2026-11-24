@@ -1,4 +1,3 @@
---!strict
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local syntax = require("@std/syntax")

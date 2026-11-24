@@ -1,4 +1,3 @@
---!strict
 -- Members the dump tags NotScriptable exist in the engine but scripts can't reach them, so any use
 -- of them errors at runtime (`'X' is not a valid member`).
 

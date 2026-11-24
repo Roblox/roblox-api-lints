@@ -1,4 +1,3 @@
---!strict
 -- A service read as a child of `game` (`game.Players`) instead of through `game:GetService("Players")`.
 --
 --   local players = game.Players                           info: fixed to game:GetService("Players")

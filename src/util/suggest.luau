@@ -1,4 +1,3 @@
---!strict
 -- "Did you mean" suggestions: an exact case-insensitive match first, then the closest candidate by
 -- optimal string alignment distance (Levenshtein plus adjacent transpositions, so `Destory` ->
 -- `Destroy` costs 1) within a length-scaled threshold.

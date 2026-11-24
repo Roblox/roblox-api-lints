@@ -1,4 +1,3 @@
---!strict
 -- Whether a literal can be stored in a property or passed to a parameter of a given type token (see
 -- `typeToken` in src/api/build.luau). Every verdict was checked in robloxdev-cli:
 --

@@ -1,4 +1,3 @@
---!strict
 -- Finds the statements that run in a parallel phase, where a member whose ThreadSafety does not allow it throws.
 --
 -- The phase is found by reading the code, not by running it: the callback body of a `ConnectParallel` /

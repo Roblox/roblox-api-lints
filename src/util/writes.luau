@@ -1,4 +1,3 @@
---!strict
 -- What a file writes to. Several rules treat a member differently when it is assigned (`part.Anchored = true`) than when
 -- it is read, and each used to collect the assignment targets itself. Doing it here keeps them agreeing about what
 -- counts as a write: `=`, the compound operators (`+=`, `..=`), and optionally the name in a function statement.

@@ -1,4 +1,3 @@
---!strict
 -- Reading a call to a datatype's constructor from syntax: `UDim2.new(1, 0, 1, 0)`, `Color3.new(255, 0, 0)`.
 -- Rules that check the arguments of such a call share this, so each one only says what is wrong with them.
 

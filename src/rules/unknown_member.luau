@@ -1,4 +1,3 @@
---!strict
 -- Members accessed on a receiver that resolves to an engine class must exist.
 --
 --   inst:Foo()                 error: methods can't be children

@@ -1,4 +1,3 @@
---!strict
 -- Visitor setup that several rules repeat.
 
 local syntax = require("@std/syntax")

@@ -1,4 +1,3 @@
---!strict
 -- Every place a literal is stored in an engine property or passed to an engine method, with the type the
 -- Full API dump gives that place. A rule reads the sites and decides what is wrong with them.
 --

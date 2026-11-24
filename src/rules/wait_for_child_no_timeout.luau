@@ -1,4 +1,3 @@
---!strict
 -- `Instance:WaitForChild(name)` with no timeout waits forever when the child never appears. The engine only prints
 -- "Infinite yield possible on 'X:WaitForChild("name")'" after five seconds and keeps the thread suspended, so a
 -- misspelled name, a child that was removed or one a server never replicates hangs the script silently.

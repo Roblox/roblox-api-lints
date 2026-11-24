@@ -1,4 +1,3 @@
---!strict
 -- `Color3.new(r, g, b)` takes components from 0 to 1. A number literal outside that range is almost always a 0 to 255
 -- value meant for `Color3.fromRGB`, and it does not raise an error: it just does not give the color that was written.
 --

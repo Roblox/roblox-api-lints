@@ -1,4 +1,3 @@
---!strict
 -- The `enabled` option every rule accepts, checked by the one `skipped` call each rule makes first.
 --
 -- `enabled`: `false` turns the rule off and `true` turns it on, whatever the rule's default. Most rules are on by

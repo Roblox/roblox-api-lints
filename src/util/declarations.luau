@@ -1,4 +1,3 @@
---!strict
 -- Every declaration a use of `key` on a receiver could reach. A receiver known only as a lower bound
 -- (`i: Instance`) may be any subclass, and a subclass can declare the member with a different type. Rules
 -- that check types use the first declaration only when every one of them has the same `typeOf`.

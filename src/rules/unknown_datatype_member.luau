@@ -1,4 +1,3 @@
---!strict
 -- Static access on engine datatypes and libraries must exist:
 -- `Vector3.new`, `CFrame.identity`, `task.wait`, `math.pi`.
 --

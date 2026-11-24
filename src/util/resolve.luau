@@ -1,4 +1,3 @@
---!strict
 -- Best-effort static inference of which engine class an expression holds,
 -- using only syntax: no typechecker is available to lint rules.
 --

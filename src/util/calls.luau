@@ -1,4 +1,3 @@
---!strict
 -- Reading the arguments of a call: the list, and whether the list can be trusted to be the whole story.
 
 local literal = require("@util/literal")

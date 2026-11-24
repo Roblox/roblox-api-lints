@@ -1,4 +1,3 @@
---!strict
 -- `Enum.Foo` must name an enum; `Enum.Foo.Bar` must name one of its items.
 
 local api = require("@api")

@@ -1,4 +1,3 @@
---!strict
 -- Assigning a literal of the wrong type to an engine property, from the value types in the Full API dump
 -- (a docs-only config has no type data and reports nothing).
 --
