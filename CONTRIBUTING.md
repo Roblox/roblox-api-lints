@@ -43,7 +43,8 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | A receiver's class | exact (`Instance.new("Part")`) or only a lower bound (`x: BasePart`) | `resolve.create(root).classOf`; `api.findMember` walks ancestors only, so a receiver annotated above the member's class (`x: Object`) finds nothing: skip it or treat it as unresolved on purpose |
 | A member spelled with a lowercase first letter | `part.anchored` works when read | `api.canonicalName` |
 | Code that `pcall` or `xpcall` guards, which the author expects may fail | `pcall(function() ... end)` and `pcall(obj.Method, obj)` | `guarded.members(root)`: `body` for accesses in the function, `direct` for a member passed itself (guarded only if it is a Function member). `services_at_top` keeps its own scan: it treats every argument and nested function as guarded, so do not copy it |
-| A file the user excluded | `ruleconfigs = { rule = { options = { ignoreFiles = ... } } }` | `ignore.skipped`, and add the rule to the table in `tests/ignore.test.luau` |
+| A file the user excluded | `ruleconfigs = { rule = { ignores = { "**/*.story.lua" } } }` | Nothing: lute skips the file before the rule runs. Do not add a rule option for it |
+| A rule that should be off unless a config turns it on | `ruleconfigs = { rule = { options = { enabled = true } } }` | `ignore.skipped(sourcepath, context.options, false)`, and add the rule to the table in `tests/ignore.test.luau` |
 
 ### What a rule's tests cover
 
