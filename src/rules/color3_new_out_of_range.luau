@@ -8,8 +8,9 @@
 --
 -- Only a number literal is judged, so `Color3.new(r, g, b)` with variables is left alone. The fix renames `new` to
 -- `fromRGB`, and is offered only when all three arguments are whole-number literals from 0 to 255 and at least one is
--- above 1. A value above 1 can be deliberate (a brighter-than-white component), so the fix is a suggestion for the
--- common mistake, not a certainty, and a value that does not fit 0 to 255 gets the message without a fix.
+-- above 25. A value above 1 can be deliberate (a brighter-than-white component), so the fix is a suggestion for the
+-- common mistake, not a certainty, and a small overbright value or one that does not fit 0 to 255 gets the message
+-- without a fix. Only the first three arguments are components, so an extra fourth one is not judged.
 --
 -- It is a `warning` because what the engine does with an out-of-range component has not been verified for this rule:
 -- the message only states the documented range.
@@ -24,6 +25,9 @@ local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
 
 local name = "color3_new_out_of_range"
+-- Small values above 1 (`Color3.new(2, 2, 2)`) are often deliberate overbright colors for Neon or glow, and fromRGB
+-- would turn them almost black, so the fix needs a component this large to be sure 0 to 255 was meant.
+local FROM_RGB_ABOVE = 25
 
 local function lint(
 	root: syntax.CstStatBlock,
@@ -46,8 +50,8 @@ local function lint(
 		-- The first literal outside 0 to 1, for the message; nil when every literal is in range.
 		local offending: number? = nil
 		local values: { number? } = {}
-		for i, arg in args do
-			local value = datatypeCall.numberValue(arg)
+		for i = 1, math.min(#args, 3) do
+			local value = datatypeCall.numberValue(args[i])
 			values[i] = value
 			if value and (value > 1 or value < 0) and not offending then
 				offending = value
@@ -59,6 +63,7 @@ local function lint(
 
 		-- fromRGB takes whole numbers from 0 to 255; offer it only when the call is clearly that.
 		local fixable = #args == 3
+		local largest = 0
 		if fixable then
 			for i = 1, 3 do
 				local value = values[i]
@@ -66,7 +71,11 @@ local function lint(
 					fixable = false
 					break
 				end
+				largest = math.max(largest, value)
 			end
+		end
+		if largest <= FROM_RGB_ABOVE then
+			fixable = false
 		end
 
 		local func = call.func :: syntax.CstExprIndexName
