@@ -58,12 +58,15 @@
 --      that lint rules do not have; likely never.
 
 local api = require("@api")
+local calls = require("@util/calls")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
+local visit = require("@util/visit")
 local visitor = require("@std/syntax/visitor")
 
 local name = "connect_in_loop"
@@ -84,15 +87,7 @@ local ENGINE_GLOBALS: { [string]: true } = { game = true, workspace = true, scri
 type Marks = { [any]: true }
 
 -- Parentheses and `:: T` do not change what a value is.
-local function unwrap(expr: syntax.CstExpr): syntax.CstExpr
-	local cursor = expr
-	while cursor.tag == "group" or cursor.tag == "cast" do
-		cursor = if cursor.tag == "group"
-			then (cursor :: syntax.CstExprGroup).expression
-			else (cursor :: syntax.CstExprTypeAssertion).operand
-	end
-	return cursor
-end
+local unwrap = literal.unwrap
 
 -- The local or global a name starts from: `M` in `M.handler`. nil for anything else.
 local function rootOf(expr: syntax.CstExpr): any
@@ -416,16 +411,7 @@ local function lint(
 			visitor.visit(node, marker)
 		end
 
-		local v = visitor.create()
-		v.visitExprFunction = function()
-			return false
-		end
-		v.visitStatFunction = function()
-			return false
-		end
-		v.visitStatLocalFunction = function()
-			return false
-		end
+		local v = visit.skipFunctions(visitor.create())
 		v.visitStatBlock = function(block: syntax.CstStatBlock)
 			local statements: { syntax.CstStat } = {}
 			for _, statement in block.statements do
@@ -481,11 +467,7 @@ local function lint(
 			if not event then
 				return true
 			end
-			local args: { syntax.CstExpr } = {}
-			for _, arg in connect.arguments do
-				table.insert(args, arg)
-			end
-			if usesChanging(args, changing) then
+			if usesChanging(calls.args(connect), changing) then
 				return true
 			end
 

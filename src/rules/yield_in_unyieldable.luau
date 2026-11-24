@@ -20,13 +20,16 @@
 --            that exists, so it only throws when the child is missing). Needs a Full API dump.
 
 local api = require("@api")
+local calls = require("@util/calls")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
+local visit = require("@util/visit")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 local name = "yield_in_unyieldable"
 
@@ -98,16 +101,7 @@ local function lint(
 
 	-- Reports each yielding call written directly in `fn`. `where` completes "... in <where>".
 	local function scan(fn: syntax.CstExprFunction, where: string)
-		local v = visitor.create()
-		v.visitExprFunction = function()
-			return false
-		end
-		v.visitStatFunction = function()
-			return false
-		end
-		v.visitStatLocalFunction = function()
-			return false
-		end
+		local v = visit.skipFunctions(visitor.create())
 		v.visitExprCall = function(call: syntax.CstExprCall)
 			local library = alwaysYields(call)
 			if library then
@@ -165,10 +159,7 @@ local function lint(
 		end
 		local indexed = func :: syntax.CstExprIndexName
 		local fname = indexed.index.text
-		local args: { syntax.CstExpr } = {}
-		for _, arg in call.arguments do
-			table.insert(args, arg)
-		end
+		local args = calls.args(call)
 
 		local fnArg: syntax.CstExpr? = nil
 		local where = ""
@@ -207,14 +198,8 @@ local function lint(
 
 	-- `Class.__index = function() ... end` and `Class["__index"] = function() ... end`
 	v.visitStatAssign = function(node: syntax.CstStatAssign)
-		local values: { syntax.CstExpr } = {}
-		for _, value in node.values do
-			table.insert(values, value)
-		end
-		local i = 0
-		for _, var in node.variables do
-			i += 1
-			local value = values[i]
+		for _, assigned in writes.assignments(node) do
+			local var, value = assigned.target, assigned.value
 			if value and value.tag == "function" then
 				local key: string? = nil
 				if var.tag == "indexname" then

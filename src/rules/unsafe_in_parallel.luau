@@ -22,7 +22,9 @@ local path = require("@std/path")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
+local visit = require("@util/visit")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 local name = "unsafe_in_parallel"
 
@@ -37,21 +39,9 @@ local function lint(
 	end
 	local violations = {}
 	local resolver = resolve.create(root)
-	local assignTargets: { [syntax.CstExpr]: true } = {}
+	local assignTargets = writes.targets(root)
 	local reported: { [syntax.CstExpr]: true } = {}
 
-	local collector = visitor.create()
-	collector.visitStatAssign = function(node: syntax.CstStatAssign)
-		for _, var in node.variables do
-			assignTargets[var] = true
-		end
-		return true
-	end
-	collector.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
-		assignTargets[node.variable] = true
-		return true
-	end
-	visitor.visit(root, collector)
 
 	local function report(location: syntax.Span, node: syntax.CstExpr, message: string, owner: string, member: string)
 		if reported[node] then
@@ -63,16 +53,7 @@ local function lint(
 
 	-- Checks what a statement does in a parallel phase. Nested functions are skipped: they run later.
 	local function scan(statement: syntax.CstStat)
-		local v = visitor.create()
-		v.visitExprFunction = function()
-			return false
-		end
-		v.visitStatFunction = function()
-			return false
-		end
-		v.visitStatLocalFunction = function()
-			return false
-		end
+		local v = visit.skipFunctions(visitor.create())
 
 		v.visitExprCall = function(call: syntax.CstExprCall)
 			if call.func.tag ~= "indexname" then

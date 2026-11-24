@@ -15,6 +15,7 @@ local literal = require("@util/literal")
 local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local visitor = require("@std/syntax/visitor")
+local writes = require("@util/writes")
 
 export type Site = {
 	where: "assign" | "argument",
@@ -41,14 +42,8 @@ local function visitSites(root: syntax.CstStatBlock, resolver: resolve.Resolver,
 
 	local v = visitor.create()
 	v.visitStatAssign = function(node: syntax.CstStatAssign)
-		local values: { syntax.CstExpr } = {}
-		for _, value in node.values do
-			table.insert(values, value)
-		end
-		local i = 0
-		for _, var in node.variables do
-			i += 1
-			local value = values[i]
+		for _, assigned in writes.assignments(node) do
+			local var, value = assigned.target, assigned.value
 			if not value or var.tag ~= "indexname" then
 				continue
 			end
