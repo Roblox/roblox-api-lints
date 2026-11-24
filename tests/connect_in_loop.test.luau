@@ -246,6 +246,11 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("while true do if state.ready then part.Touched:Connect(f) end end"), 1)
 		-- An unknown global may be set from another file.
 		assert.eq(#check("while true do if debugMode then part.Touched:Connect(f) end end"), 1)
+		-- A condition that is not a comparison (a call, an index, a local) under a numeric `for` is judged like any other.
+		assert.eq(#check("for i = 1, 3 do if f() then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, #list do if list[i] then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if i then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if part.Anchored then part.Touched:Connect(f) end end"), 1)
 		-- The branches after an `i == 1` run on every other pass.
 		assert.eq(#check("for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end"), 1)
 		assert.eq(#check("for i = 1, 3 do if i == 1 then elseif i == 2 then part.Touched:Connect(f) end end"), 1)
