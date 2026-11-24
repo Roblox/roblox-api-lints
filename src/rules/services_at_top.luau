@@ -17,7 +17,8 @@
 --     to the last blank line before the first line of the block), which stays where it is.
 --   * a `local X = game:GetService("X")` at the top level of the file after other code (the first statement that is not
 --     a `local` or a type alias).
---   * `game:GetService("X")` used inline, as a value, instead of through a local.
+--   * `game:GetService("X")` used inline, as a value, instead of through a local: an unconditional use at the top level
+--     of the file, or any use in a file that already declares the service's local at the top.
 --
 -- `lute lint --auto-fix` fixes all three in one pass. Each fix is a few edits that lute applies together:
 --
@@ -29,8 +30,13 @@
 --
 -- What it leaves alone, because moving it would change what the code does:
 --
---   * a service that is not one of the ordinary documented ones (STANDARD below). Internal, plugin-host and
---     experimental services may not exist where the code runs, and the code that asks for them often guards the call.
+--   * a `GetService` that is not unconditional: inside a function, an `if`, a loop, an `and` / `or` or an `if`
+--     expression, or after a top-level `return` that can skip it. Hoisting such a call makes it run on every load, and
+--     the code around it often guards it for a reason. In a Studio play test `game:GetService("NetworkServer")` threw
+--     on the client ("lacking capability RobloxEngine"), `TaskScheduler` and `LuaSettings` threw on both sides, and
+--     `LoginService` returned nil, so a hoisted call to any of them would break the whole file at load. Such a use is
+--     still renamed to the local when the file already declares one at the top, since that call runs at load anyway,
+--     and is otherwise left alone and not reported.
 --   * a `GetService` inside the arguments of `pcall` or `xpcall`: the guard is the point, and moving the call out of it
 --     would turn a handled error into one at load time.
 --   * a name that cannot be added safely: the file already uses the service's name for something else, a late
@@ -42,8 +48,8 @@
 --     two services, whose order decides which one later code sees. lute does not apply fixes that overlap.
 --   * `game.Players` and `workspace`, which `service_via_dot` handles.
 --
--- Hoisting moves the call from when the code runs to when the file loads. For the services in STANDARD that is the same
--- service either way, only created earlier.
+-- Hoisting an unconditional top-level call only reorders it among the other top-level statements. It runs once, at
+-- load, either way, so nothing that did not fail before can fail now, for any service, and no list of services is needed.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
@@ -56,66 +62,6 @@ local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
 
 local name = "services_at_top"
-
--- The services any script may ask for by name and that exist wherever the script runs (or, for the plugin ones, in every
--- plugin). The list is deliberately short: a service outside it is never moved.
-local STANDARD: { [string]: true } = {}
-for _, service in {
-	"AnalyticsService",
-	"AssetService",
-	"AvatarEditorService",
-	"BadgeService",
-	"ChangeHistoryService",
-	"Chat",
-	"CollectionService",
-	"ContentProvider",
-	"ContextActionService",
-	"DataStoreService",
-	"Debris",
-	"GamepadService",
-	"GroupService",
-	"GuiService",
-	"HapticService",
-	"HttpService",
-	"InsertService",
-	"KeyframeSequenceProvider",
-	"Lighting",
-	"LocalizationService",
-	"MarketplaceService",
-	"MemoryStoreService",
-	"MessagingService",
-	"PathfindingService",
-	"PhysicsService",
-	"Players",
-	"PolicyService",
-	"ProximityPromptService",
-	"ReplicatedFirst",
-	"ReplicatedStorage",
-	"RunService",
-	"Selection",
-	"ServerScriptService",
-	"ServerStorage",
-	"SocialService",
-	"SoundService",
-	"StarterGui",
-	"StarterPack",
-	"StarterPlayer",
-	"Stats",
-	"StudioService",
-	"Teams",
-	"TeleportService",
-	"TestService",
-	"TextChatService",
-	"TextService",
-	"TweenService",
-	"UserInputService",
-	"UserService",
-	"VoiceChatService",
-	"VRService",
-	"Workspace",
-} do
-	STANDARD[service] = true
-end
 
 type Position = { line: number, column: number }
 
@@ -295,8 +241,48 @@ local function lint(
 	local standalone: { [any]: true } = {}
 	local calls: { any } = {}
 	local statementOf: { [any]: number } = {}
+	-- Calls that may not run when the file loads: in a function, a branch, a loop, or the right side of `and` / `or`.
+	local conditional: { [any]: true } = {}
+	-- The first top-level statement that holds a `return` (outside nested functions); what follows may be skipped.
+	local firstReturn: number? = nil
 	for i, info in infos do
 		local scan = visitor.create()
+		local function markConditional(node: any): boolean
+			local inside = visitor.create()
+			inside.visitExprCall = function(inner: any)
+				if serviceOf(inner) then
+					conditional[inner] = true
+				end
+				return true
+			end
+			visitor.visit(node, inside)
+			return true
+		end
+		scan.visitExprFunction = markConditional
+		scan.visitStatIf = markConditional
+		scan.visitStatWhile = markConditional
+		scan.visitStatRepeat = markConditional
+		scan.visitStatFor = markConditional
+		scan.visitStatForIn = markConditional
+		scan.visitExprIfElse = markConditional
+		scan.visitExprBinary = function(node: any)
+			local operator = node.operator.text
+			if operator == "and" or operator == "or" then
+				markConditional(node)
+			end
+			return true
+		end
+		if not firstReturn then
+			local returns = visitor.create()
+			returns.visitExprFunction = function()
+				return false
+			end
+			returns.visitStatReturn = function()
+				firstReturn = i
+				return true
+			end
+			visitor.visit(info.stat :: any, returns)
+		end
 		scan.visitStatLocalDeclaration = function(node: any)
 			if #node.values == 1 and serviceOf(node.values[1]) then
 				isDeclaration[node.values[1]] = true
@@ -419,6 +405,15 @@ local function lint(
 	local function belowBlock(call: any): boolean
 		return target == nil or statementOf[call] > target[#target].index
 	end
+	-- A top-level statement that runs on every load: no earlier top-level `return` can skip it.
+	local function reached(index: number): boolean
+		local stop = firstReturn
+		return stop == nil or index < stop or (index == stop and infos[stop].stat.tag == "return")
+	end
+	-- A call that runs once, at load, wherever the file is loaded, so moving it up only reorders it.
+	local function unconditional(call: any): boolean
+		return not conditional[call] and reached(statementOf[call])
+	end
 
 	-- What the top block needs added: service -> the name to use, and the late declaration that supplies it (if any).
 	local need: { [string]: { name: string, moved: Info? } } = {}
@@ -426,7 +421,7 @@ local function lint(
 	if canHoist then
 		for _, info in late do
 			local service = info.service :: string
-			if STANDARD[service] and topBound[service] == nil and need[service] == nil then
+			if reached(info.index) and topBound[service] == nil and need[service] == nil then
 				-- Every statement from where the declaration lands down to where it was now sees it.
 				local between = {}
 				for i = if target then target[1].index else 1, info.index - 1 do
@@ -448,13 +443,36 @@ local function lint(
 	-- The inline uses in source order, and the name each would use.
 	type Inline = { call: any, service: string, name: string? }
 	local inlineUses: { Inline } = {}
+	-- A call can be rewritten when nothing else fixes it in place (`game:getService`, a service that is not a class),
+	-- and it is not a statement of its own.
+	local function rewritableCall(call: any): boolean
+		return canonical(call) and not standalone[call] and api.class(serviceOf(call) :: string) ~= nil
+	end
+	-- First the new locals, which only an unconditional call may ask for. That call runs at load already, so the new
+	-- local at the top changes nothing; a use in a function takes the local's name below.
 	for _, call in calls do
 		local service = serviceOf(call) :: string
-		if isDeclaration[call] or guarded[call] or not STANDARD[service] then
+		if
+			not isDeclaration[call]
+			and not guarded[call]
+			and rewritableCall(call)
+			and unconditional(call)
+			and topBound[service] == nil
+			and need[service] == nil
+			and canHoist
+			and belowBlock(call)
+			and not wordIn(stripped, service)
+		then
+			need[service] = { name = service, moved = nil }
+		end
+	end
+	for _, call in calls do
+		local service = serviceOf(call) :: string
+		if isDeclaration[call] or guarded[call] then
 			continue
 		end
 		local useName: string? = nil
-		if not canonical(call) or standalone[call] then
+		if not rewritableCall(call) then
 			useName = nil
 		elseif topBound[service] then
 			-- The local has to be declared before the statement that uses it.
@@ -472,11 +490,12 @@ local function lint(
 			if belowBlock(call) then
 				useName = need[service].name
 			end
-		elseif canHoist and belowBlock(call) and not wordIn(stripped, service) then
-			useName = service
-			need[service] = { name = service, moved = nil }
 		end
-		table.insert(inlineUses, { call = call, service = service, name = useName })
+		-- A use that may not run at load is reported only when the file already declares the service at the top, where
+		-- the advice is certain: elsewhere, moving it could break the code around it.
+		if useName or topBound[service] or unconditional(call) then
+			table.insert(inlineUses, { call = call, service = service, name = useName })
+		end
 	end
 
 	local nl = if firstInfo.full:find("\r\n", 1, true) then "\r\n" else "\n"
@@ -624,9 +643,6 @@ local function lint(
 	-- Late declarations: deleted where they are when the block adds them.
 	for _, info in late do
 		local service = info.service :: string
-		if not STANDARD[service] then
-			continue
-		end
 		local entry = need[service]
 		local fix: Fix? = nil
 		if entry and entry.moved == info and blockFix ~= nil then

@@ -147,10 +147,10 @@ test.suite("services_at_top", function(suite)
 
 	suite:case("adds the local to the top block, in order, when the file has none for it", function(assert)
 		local src = declaration("Workspace")
-			.. "local function f()\n\treturn game:GetService('Players'):GetPlayers(), game:GetService('Players').LocalPlayer\nend\n"
+			.. "local p = game:GetService('Players'):GetPlayers()\nprint(game:GetService('Players').LocalPlayer)\n"
 		assert.eq(
 			fixed(src),
-			declaration("Players") .. declaration("Workspace") .. "local function f()\n\treturn Players:GetPlayers(), Players.LocalPlayer\nend\n"
+			declaration("Players") .. declaration("Workspace") .. "local p = Players:GetPlayers()\nprint(Players.LocalPlayer)\n"
 		)
 		-- The block edit is on a violation of its own, and every use has an edit.
 		local found = check(src)
@@ -158,11 +158,61 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("starts a block above the first statement, after the header, when there is none", function(assert)
-		local src = '--!strict\n-- Header\n\nlocal Foo = require(script.Foo)\nlocal function f()\n\treturn game:GetService("TweenService"), game:GetService("RunService")\nend\n'
+		local src = '--!strict\n-- Header\n\nlocal Foo = require(script.Foo)\nlocal a, b = game:GetService("TweenService"), game:GetService("RunService")\n'
 		assert.eq(
 			fixed(src),
-			'--!strict\n-- Header\n\n' .. declaration("RunService") .. declaration("TweenService") .. '\nlocal Foo = require(script.Foo)\nlocal function f()\n\treturn TweenService, RunService\nend\n'
+			'--!strict\n-- Header\n\n' .. declaration("RunService") .. declaration("TweenService") .. '\nlocal Foo = require(script.Foo)\nlocal a, b = TweenService, RunService\n'
 		)
+	end)
+
+	suite:case("a use in a function takes the name an unconditional use adds, even when it comes first", function(assert)
+		local src = declaration("Workspace")
+			.. "local function f()\n\treturn game:GetService('Players').LocalPlayer\nend\nprint(game:GetService('Players'))\n"
+		assert.eq(
+			fixed(src),
+			declaration("Players") .. declaration("Workspace") .. "local function f()\n\treturn Players.LocalPlayer\nend\nprint(Players)\n"
+		)
+	end)
+
+	suite:case("hoists only a call that runs on every load", function(assert)
+		-- Each of these would run on every load once hoisted, but only sometimes as written.
+		for _, body in {
+			"local function f()\n\treturn game:GetService('Players')\nend\n",
+			"if cond then\n\tprint(game:GetService('Players'))\nend\n",
+			"for _ = 1, 3 do\n\tprint(game:GetService('Players'))\nend\n",
+			"while cond do\n\tprint(game:GetService('Players'))\nend\n",
+			"local x = cond and game:GetService('Players')\n",
+			"local x = if cond then game:GetService('Players') else nil\n",
+			"local x = cond or game:GetService('Players')\n",
+			"game.Loaded:Connect(function()\n\tprint(game:GetService('Players'))\nend)\n",
+		} do
+			local src = declaration("Workspace") .. body
+			assert.eq(#check(src), 0, body)
+			assert.eq(fixed(src), src)
+		end
+		-- A plain `do` block always runs.
+		local src = declaration("Workspace") .. "do\n\tprint(game:GetService('Players'))\nend\n"
+		assert.eq(fixed(src), declaration("Players") .. declaration("Workspace") .. "do\n\tprint(Players)\nend\n")
+	end)
+
+	suite:case("does not hoist past an earlier top-level return", function(assert)
+		local src = declaration("Workspace") .. "if not ok then\n\treturn\nend\nprint(game:GetService('Players'))\n"
+		-- It may not run at all, so it is neither moved nor reported.
+		assert.eq(#check(src), 0)
+		assert.eq(fixed(src), src)
+		-- A late declaration after one is reported where it is, not moved up.
+		local late = declaration("Workspace") .. "if not ok then\n\treturn\nend\n" .. declaration("Players")
+		assert.eq(fixed(late), late)
+		-- Code before the return, and the return itself, always run.
+		local before = declaration("Workspace") .. "print(game:GetService('Players'))\nreturn\n"
+		assert.eq(fixed(before), declaration("Players") .. declaration("Workspace") .. "print(Players)\nreturn\n")
+		local value = declaration("Workspace") .. "return game:GetService('Players')\n"
+		assert.eq(fixed(value), declaration("Players") .. declaration("Workspace") .. "return Players\n")
+	end)
+
+	suite:case("a return inside a function does not stop the hoist", function(assert)
+		local src = declaration("Workspace") .. "local function f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
+		assert.eq(fixed(src), declaration("Players") .. declaration("Workspace") .. "local function f()\n\treturn 1\nend\nprint(Players)\n")
 	end)
 
 	suite:case("does not overlap when the first statement is the use", function(assert)
@@ -173,7 +223,7 @@ test.suite("services_at_top", function(suite)
 	suite:case("is stable: a fixed file reports nothing and a second fix changes nothing", function(assert)
 		local sources = {
 			declaration("Workspace") .. declaration("Players") .. "local t = 1\nprint(t)\n" .. declaration("RunService") .. "print(game:GetService('Lighting'))\n",
-			"local function f()\n\treturn game:GetService('Players'), game:GetService('Workspace')\nend\n",
+			"local a, b = game:GetService('Players'), game:GetService('Workspace')\n",
 		}
 		for _, src in sources do
 			local once = fixed(src)
@@ -188,10 +238,18 @@ test.suite("services_at_top", function(suite)
 		assert.eq(#check("local ok, s = pcall(game.GetService, game, 'Players')\n"), 0)
 	end)
 
-	suite:case("leaves a service outside the standard list alone", function(assert)
+	suite:case("moves any service an unconditional top-level call asks for, and leaves a conditional one alone", function(assert)
 		assert.eq(#check("local function f()\n\treturn game:GetService('FileSystemService')\nend\n"), 0)
-		assert.eq(#check("local function f()\n\treturn game:GetService('CoreGui')\nend\n"), 0)
-		assert.eq(#check(declaration("Players") .. "print(1)\n" .. "local x = game:GetService('CoreGui')\n"), 0)
+		assert.eq(#check("local function f()\n\treturn game:GetService('NetworkServer')\nend\n"), 0)
+		assert.eq(
+			fixed(declaration("Players") .. "print(1)\n" .. "local x = game:GetService('CoreGui')\n"),
+			"local x = game:GetService('CoreGui')\n" .. declaration("Players") .. "print(1)\n"
+		)
+		assert.eq(fixed("local n = game:GetService('CoreGui'):Foo()\n"), declaration("CoreGui") .. "\nlocal n = CoreGui:Foo()\n")
+		-- A name that is not a class is reported but never rewritten: invalid_class_name fixes it in place.
+		local unknown = check("local n = game:GetService('FileSystemService'):Foo()\n")
+		assert.eq(#unknown, 1)
+		assert.eq(unknown[1].suggestedfix, nil)
 	end)
 
 	suite:case("sorts a block of any services, since sorting changes nothing about what runs", function(assert)
@@ -209,7 +267,7 @@ test.suite("services_at_top", function(suite)
 			assert.eq(#found, 1)
 			assert.eq(found[1].suggestedfix, nil)
 		end
-		assert.eq(check("local function f()\n\treturn game:getService('Players')\nend\n")[1].suggestedfix, nil)
+		assert.eq(check("print(game:getService('Players'))\n")[1].suggestedfix, nil)
 	end)
 
 	suite:case("reports without a fix a block that reuses a local name for two services", function(assert)
@@ -220,7 +278,7 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("reports without a fix when the service's name is already used for something else", function(assert)
-		local src = "local function f(Players)\n\treturn game:GetService('Players'):GetPlayers(), Players\nend\n"
+		local src = "local function f(Players)\n\treturn Players\nend\nprint(game:GetService('Players'):GetPlayers())\n"
 		local found = check(src)
 		assert.eq(#found, 1)
 		assert.eq(found[1].suggestedfix, nil)
@@ -295,7 +353,7 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("inserts a new block without rewriting the first statement", function(assert)
-		local src = "local x = game.Players\nlocal function f()\n\treturn game:GetService('RunService')\nend\n"
+		local src = "local x = game.Players\nprint(game:GetService('RunService'))\n"
 		local found = check(src)
 		for _, v in found do
 			local location = v.suggestedfix and v.suggestedfix.location
@@ -324,8 +382,8 @@ test.suite("services_at_top", function(suite)
 			return applyFixes(src, found)
 		end
 		local sources = {
-			["game.Players.PlayerAdded:Connect(function() print(game:GetService('RunService')) end)\nprint(1)\n"] = declaration("RunService")
-				.. "\ngame:GetService(\"Players\").PlayerAdded:Connect(function() print(RunService) end)\nprint(1)\n",
+			["print(game.Players, game:GetService('RunService'))\n"] = declaration("RunService")
+				.. "\nprint(game:GetService(\"Players\"), RunService)\n",
 			["local Workspace = game:getService('Workspace')\n" .. declaration("Players") .. "print(Players, Workspace, game:getService('Players'))\n"] = "local Workspace = game:GetService('Workspace')\n"
 				.. declaration("Players")
 				.. "print(Players, Workspace, game:GetService('Players'))\n",
