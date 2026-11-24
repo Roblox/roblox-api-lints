@@ -77,6 +77,13 @@ test.suite("prefer_canonical_case", function(suite)
 		assert.eq(#violations(preferCanonicalCase, "local Vector3 = {}\nlocal a = Vector3.fromAxis(x)"), 0)
 	end)
 
+	suite:case("leaves the names in a require path alone, they are modules, not members", function(assert)
+		local src = "local a = require(script.capabilities)\nlocal b = require(script.Parent.getDescendants)\nlocal c = require(script.hasTag)"
+		assert.eq(#violations(preferCanonicalCase, src), 0)
+		-- Outside a require the same read is still reported.
+		assert.eq(#violations(preferCanonicalCase, "local a = script.capabilities"), 1)
+	end)
+
 	suite:case("works on configured data", function(assert)
 		local src = part .. "local a = p.anchored"
 		assert.eq(#violations(preferCanonicalCase, src, nil, config({ dump = DUMP })), 0)
