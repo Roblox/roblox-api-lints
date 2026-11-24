@@ -31,15 +31,15 @@ the live engine build. The API snapshot is regenerated per engine release.
 
 ### Skipping files for one rule
 
-Every rule accepts `ignoreFiles`, a list of globs for files that rule leaves alone, while the others still check them (lute's own `ignores` skips every rule):
+lute lint does this itself: a rule's `ignores` is a list of globs the rule skips, while the others still check those files (lute's global `ignores` skips every rule):
 
 ```luau
 ruleconfigs = {
-	deprecated_api = { options = { ignoreFiles = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } } },
+	deprecated_api = { ignores = { "legacy/**", "**/compat.luau", "Instance-Remove1.lua" } },
 }
 ```
 
-A glob is matched against the path relative to the directory lute runs from (or the absolute path for a file outside it). `*` matches within one path segment, `?` one UTF-8 character, and `**` any number of segments. A glob with no `/` matches the file name in any directory, one ending in `/` names a directory (`legacy/` is `legacy/**`), and one starting with `/` or a drive letter (`C:/`) is matched against the absolute path. Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API. A config can load the list from a generated file with `require`.
+Use it for code that is meant to use old APIs, such as compat shims, migration fixtures, tests of deprecated behavior, or documentation samples that exist to show a deprecated API.
 
 ### Turning a rule on or off
 
