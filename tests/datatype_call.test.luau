@@ -99,10 +99,14 @@ test.suite("datatype_call.sourceText", function(suite)
 		assert.eq(textOf("f(-0.5)"), "-0.5")
 	end)
 
-	suite:case("is nil when a comment or a line break would not survive being copied", function(assert)
+	suite:case("is nil when a comment would not survive being copied", function(assert)
 		assert.eq(textOf("f(1 --[[why]])"), nil)
-		assert.eq(textOf("f((\n1\n))"), nil)
-		assert.eq(textOf("f(t[\n1\n])"), nil)
+		assert.eq(textOf("f((\n1 -- one\n))"), nil)
+	end)
+
+	suite:case("keeps a line break, which stays inside the call it is copied into", function(assert)
+		assert.eq(textOf("f((\n1\n))"), "(\n1\n)")
+		assert.eq(textOf("f(t[\n1\n])"), "t[\n1\n]")
 	end)
 end)
 

@@ -73,13 +73,19 @@ test.suite("prefer_udim2_from_scale_or_offset", function(suite)
 		assert.eq(#check("local _ = UDim2:new(1, 0, 1, 0)"), 0)
 	end)
 
-	suite:case("still reports, without a fix, when a kept argument cannot be copied safely", function(assert)
+	suite:case("still reports, without a fix, when a kept argument has a comment", function(assert)
 		local commented = check("local _ = UDim2.new(1 --[[w]], 0, 1, 0)")
 		assert.eq(#commented, 1)
 		assert.eq(commented[1].suggestedfix, nil)
-		local multiline = check("local _ = UDim2.new(1, 0, (\n1\n), 0)")
-		assert.eq(#multiline, 1)
-		assert.eq(multiline[1].suggestedfix, nil)
+	end)
+
+	suite:case("copies a kept argument that spans lines as it was written", function(assert)
+		local found = check("local _ = UDim2.new(0, 0, 0, if open\n\tthen 10\n\telse 20)")
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix.fix, "UDim2.fromOffset(0, if open\n\tthen 10\n\telse 20)")
+		assert.eq(check("local _ = UDim2.new(1, 0, (\n1\n), 0)")[1].suggestedfix.fix, "UDim2.fromScale(1, (\n1\n))")
+		-- A comment inside the kept text is still not copied.
+		assert.eq(check("local _ = UDim2.new(1, 0, (\n1 -- one\n), 0)")[1].suggestedfix, nil)
 	end)
 
 	suite:case("offers no fix when any comment in the call would be deleted", function(assert)
