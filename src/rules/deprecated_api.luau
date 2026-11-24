@@ -81,7 +81,7 @@ local function lint(
 				and member.deprecated
 				and member.preferred
 				and member.preferred ~= shown
-				and replacement.dropIn(receiver.className, member)
+				and replacement.dropIn(receiver.className, key, member)
 			then { location = node.index.location, fix = member.preferred }
 			else nil
 		if member and member.deprecated and owner then

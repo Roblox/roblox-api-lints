@@ -66,6 +66,14 @@ test.suite("deprecated_api autofix", function(suite)
 		assert.eq(fix("local p = Instance.new('Part')\nlocal a = p.archivable"), "Archivable")
 	end)
 
+	suite:case("renames the engine's lowercase alias of a member whatever its type", function(assert)
+		-- The dump gives these no `valueType` (BrickColor and events are "no check needed"), but they are the same member.
+		assert.eq(fix("local p = Instance.new('Part')\nlocal a = p.brickColor"), "BrickColor")
+		assert.eq(fix("local p = Instance.new('Part')\np.childAdded:Connect(f)"), "ChildAdded")
+		assert.eq(fix("local v = Instance.new('BoolValue')\nv.changed:Connect(f)"), "Changed")
+		assert.eq(fix("local p = Instance.new('Part')\np:getChildren()"), "GetChildren")
+	end)
+
 	suite:case("offers no fix when the replacement is a property of another class", function(assert)
 		-- GuiService:RemoveSelectionGroup prefers `SelectionGroup`, which is a GuiObject property.
 		assert.eq(fix("game:GetService('GuiService'):RemoveSelectionGroup('x')"), nil)
