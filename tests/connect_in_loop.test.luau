@@ -219,7 +219,7 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local function g() part.Touched:Connect(f) end"), 0)
 	end)
 
-	suite:case("leaves a connect guarded by a condition that can change", function(assert)
+	suite:case("leaves a connect guarded by a flag the block sets", function(assert)
 		-- The one-shot flag.
 		assert.eq(
 			#check(
@@ -227,15 +227,70 @@ test.suite("connect_in_loop", function(suite)
 			),
 			0
 		)
+		assert.eq(#check("local state = {}\nwhile true do if not state.on then state.on = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("while true do if not done and f() then done = true part.Touched:Connect(f) end end"), 0)
+		-- The flag may be set after the connect, or in a later branch.
+		assert.eq(#check("local on = false\nwhile true do if not on then part.Touched:Connect(f) on = true end end"), 0)
+		assert.eq(#check("local n = 0\nwhile true do if n < 3 then n += 1 part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("local on = false\nwhile true do if on then else on = true part.Touched:Connect(f) end end"), 0)
+		-- The counter or key against a constant is true on one pass.
 		assert.eq(#check("for i = 1, 3 do if i == 1 then part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("for i = 1, 3 do if i == 1 then elseif i == 2 then part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("while true do if f() then part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("while true do if state.ready then part.Touched:Connect(f) end end"), 0)
-		-- An unknown global may be set from another file.
-		assert.eq(#check("while true do if debugMode then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("for i = 1, 3 do if 1 == i then part.Touched:Connect(f) end end"), 0)
+		-- A negative literal is a number too.
+		assert.eq(#check("for i = -2, 2 do if i == -1 then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("for i = -2, 2 do if -1 == i then part.Touched:Connect(f) end end"), 0)
 		-- A condition that is the same on every pass does not stop the repeat.
 		assert.eq(#check("local on = true\nwhile true do if on then part.Touched:Connect(f) end end"), 1)
+	end)
+
+	suite:case("reports a connect under a condition it cannot judge as info", function(assert)
+		local found = check("while true do if f() then part.Touched:Connect(f) end end")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "info")
+		assert.neq(string.find(found[1].message, "BasePart.Touched:Connect() may run on every pass", 1, true), nil)
+		assert.eq(check("while true do part.Touched:Connect(f) end")[1].severity, "warning")
+		assert.eq(#check("while true do if part.Anchored then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if i > 0 then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if i ~= 1 then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("while true do if state.ready then part.Touched:Connect(f) end end"), 1)
+		-- An unknown global may be set from another file.
+		assert.eq(#check("while true do if debugMode then part.Touched:Connect(f) end end"), 1)
+		-- A condition that is not a comparison (a call, an index, a local) under a numeric `for` is judged like any other.
+		assert.eq(#check("for i = 1, 3 do if f() then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, #list do if list[i] then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if i then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if part.Anchored then part.Touched:Connect(f) end end"), 1)
+		-- The branches after an `i == 1` run on every other pass.
+		assert.eq(#check("for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if i == 1 then elseif i == 2 then part.Touched:Connect(f) end end"), 1)
+		-- Only a numeric `for` counter the body leaves alone is one-pass: another iterator can repeat a value.
+		assert.eq(#check('for word in text:gmatch("%a+") do if word == "on" then part.Touched:Connect(f) end end'), 1)
+		assert.eq(#check("for _, k in items do if k == 1 then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end"), 1)
+		-- Only the branch that sets the flag is one-shot; the others run on every later pass.
+		assert.eq(#check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("local n = 0\nwhile true do if n < 3 then n += 1 else part.Touched:Connect(f) end end"), 1)
+		assert.eq(
+			#check("local on = false\nwhile true do if not on then on = true elseif f() then part.Touched:Connect(f) end end"),
+			1
+		)
+		assert.eq(check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end")[1].severity, "info")
+		-- Not a loop counter, or not a constant.
+		assert.eq(#check("for i = 1, 3 do local n = f() if n == 1 then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do if i == f() then part.Touched:Connect(f) end end"), 1)
+		-- A connection stored over the last one is judged the same way.
+		local kept = check("local conn\nwhile true do if f() then conn = part.Touched:Connect(f) end end")
+		assert.eq(#kept, 1)
+		assert.eq(kept[1].severity, "info")
+	end)
+
+	suite:case("stays silent under a one-shot guard or an exit, and keeps a warning an inner loop earns", function(assert)
+		assert.eq(#check("while true do if f() then part.Touched:Connect(f) break end end"), 0)
+		assert.eq(#check("local on = false\nwhile true do if not on then on = true if f() then part.Touched:Connect(f) end end end"), 0)
+		-- An inner loop repeats the connect whatever the outer guard says, so that stays a warning.
+		local inner = check("while true do if f() then while true do part.Touched:Connect(f) end end end")
+		assert.eq(#inner, 1)
+		assert.eq(inner[1].severity, "warning")
 	end)
 
 	suite:case("does not trust a property read or child lookup to be the same instance", function(assert)
@@ -298,12 +353,6 @@ end)
 -- reporting a connect that is fine. When one of these starts being found, this test fails; move the case into the
 -- suite above and change its count to 1. The plan for each is in the header of src/rules/connect_in_loop.luau.
 test.suite("connect_in_loop known gaps", function(suite)
-	suite:case("misses a connect guarded by a call or property that is true on most passes", function(assert)
-		assert.eq(#check("while true do if f() then part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("while true do if part.Anchored then part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("for i = 1, 3 do if i > 0 then part.Touched:Connect(f) end end"), 0)
-	end)
-
 	suite:case("misses a connect in an event handler that fires repeatedly", function(assert)
 		assert.eq(#check('game:GetService("RunService").Heartbeat:Connect(function() part.Touched:Connect(f) end)'), 0)
 		assert.eq(#check("Players.PlayerAdded:Connect(function(p) Players.PlayerRemoving:Connect(f) end)"), 0)
