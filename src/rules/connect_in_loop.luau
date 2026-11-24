@@ -20,7 +20,8 @@
 --   * The receiver is a known event of a known class (`part.Touched`, `Players.PlayerAdded`) or a
 --     `:GetPropertyChangedSignal("P")` / `:GetAttributeChangedSignal("A")` call, read directly off a value that is the
 --     same on every iteration: a local or global the loop does not declare and the file never assigns, a
---     `GetService` / `FindService` call, or `game.<Service>`. A property read or child lookup is not trusted, since
+--     `GetService` / `FindService` call, or `game.<Service>`. A signal kept in such a local counts too
+--     (`local touched = part.Touched` ... `touched:Connect(f)`). A property read or child lookup is not trusted, since
 --     it can name a new instance each pass (`player.Character.PrimaryPart.Touched` after a respawn).
 --     `for _, part in parts do part.Touched:Connect(f) end` and `Instance.new("Part").Touched:Connect(f)` connect a
 --     different signal each time; neither is reported.
