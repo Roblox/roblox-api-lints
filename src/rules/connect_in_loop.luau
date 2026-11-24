@@ -15,10 +15,10 @@
 --
 --   * The call is a statement, so the connection is not kept. `local c = ev:Connect(f)` and
 --     `table.insert(connections, ev:Connect(f))` are left alone. So is `conn = ev:Connect(f)` into a local that is
---     read in the loop (its body or condition) or in any other function, since that may disconnect it. A read after
---     the loop, or elsewhere in the function holding the loop, cannot disconnect the earlier passes' connections. An
---     assignment into a plain local nothing reads in those places is a discard too: the next pass overwrites the
---     connection, so only the last can ever be disconnected.
+--     read in the loop (its body or condition) or outside the function that writes it, since that may disconnect it.
+--     A read after the loop, or elsewhere in the function holding the loop, cannot disconnect the earlier passes'
+--     connections. An assignment into a plain local nothing reads in those places is a discard too: the next pass
+--     overwrites the connection, so only the last can ever be disconnected.
 --   * The receiver is a known event of a known class (`part.Touched`, `Players.PlayerAdded`) or a
 --     `:GetPropertyChangedSignal("P")` / `:GetAttributeChangedSignal("A")` call, read directly off a value that is the
 --     same on every iteration: a local or global the loop does not declare and the file never assigns, a
@@ -173,16 +173,17 @@ local function lint(
 	local written = writes.targets(root)
 	local compound = writes.compoundTargets(root)
 
-	-- A local read inside a function can be disconnected by it whenever it runs (`local function stop() conn:Disconnect() end`),
-	-- so a connection kept in one is not judged. Reads are filed under the innermost function that holds them, and each
-	-- assignment under the function it is written in: a read in that same function (before or after the loop) cannot
-	-- disconnect an earlier pass's connection, so only a read in some other function counts.
+	-- A local read outside the function that writes the connection can disconnect it whenever that read runs
+	-- (`local function stop() conn:Disconnect() end`, or a read in the chunk while a worker yields). Reads are filed
+	-- under the innermost function that holds them, and the chunk under the root, and each assignment under the
+	-- function it is written in. A read in that same scope (before or after the loop) cannot disconnect an earlier
+	-- pass's connection, so only a read in some other scope counts.
 	local readIn: { [syntax.CstLocal]: { [any]: true } } = {}
 	local writtenIn: { [syntax.CstStat]: any } = {}
-	local function scanFunction(scope: any, isRoot: boolean)
+	local function scanFunction(scope: any)
 		local usage = visitor.create()
 		usage.visitExprLocal = function(node: syntax.CstExprLocal)
-			if not isRoot and (not written[node] or compound[node]) then
+			if not written[node] or compound[node] then
 				local readers = readIn[node["local"]]
 				if not readers then
 					readers = {}
@@ -198,7 +199,7 @@ local function lint(
 		end
 		local function nested(node: any): boolean
 			if node ~= scope then
-				scanFunction(node, false)
+				scanFunction(node)
 				return false
 			end
 			return true
@@ -212,7 +213,7 @@ local function lint(
 		end
 		visitor.visit(scope, usage)
 	end
-	scanFunction(root, true)
+	scanFunction(root)
 	local function readInOtherFunction(binding: syntax.CstLocal, statement: syntax.CstStat): boolean
 		for scope in readIn[binding] or {} do
 			if scope ~= writtenIn[statement] then
@@ -679,8 +680,10 @@ local function lint(
 			local when = if severity == "info"
 				then "may run on every pass of this loop (it is under a condition that could not be judged to run once)"
 				else "runs on every pass of this loop"
-			local effect = if kept
-				then `stores the connection in \`{kept.name.text}\`, which loses the one from the pass before, so a handler is added each time and only the last can be disconnected. Disconnect \`{kept.name.text}\` before connecting again, or connect once before the loop.`
+			-- The implicit `self` of `function C:method()` is a local with no name token.
+			local keptName = if kept then (if kept.name then kept.name.text else "self") else nil
+			local effect = if keptName
+				then `stores the connection in \`{keptName}\`, which loses the one from the pass before, so a handler is added each time and only the last can be disconnected. Disconnect \`{keptName}\` before connecting again, or connect once before the loop.`
 				else "drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it."
 			local found = violation(
 				name,
@@ -708,7 +711,8 @@ local function lint(
 		end
 		-- `conn = ev:Connect(f)`: a plain local the loop does not declare, which nothing reads, so nothing between one
 		-- pass and the next can disconnect the connection it holds. Any read (`if conn then conn:Disconnect() end`,
-		-- `cleanup(conn)`), any read inside a function, a global, a table field or a multiple assignment is left alone.
+		-- `cleanup(conn)`), any read outside the writing function, a global, a table field or a multiple assignment
+		-- is left alone.
 		v.visitStatAssign = function(node: syntax.CstStatAssign)
 			local target, value
 			for _, var in node.variables do

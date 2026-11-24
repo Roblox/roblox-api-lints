@@ -146,6 +146,10 @@ test.suite("connect_in_loop", function(suite)
 		)
 		-- `typeof` is erased, so naming the local there is not a read.
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) type C = typeof(conn) end"), 1)
+		-- The implicit `self` of a method has no name token. Naming it in the message must not throw.
+		local method = check("function C:run()\n\twhile true do self = workspace.ChildAdded:Connect(f) end\nend")
+		assert.eq(#method, 1)
+		assert.neq(string.find(method[1].message, "`self`", 1, true), nil)
 		assert.eq(#check("local conn\nlocal function stop(c: typeof(conn)) end\nwhile true do conn = part.Touched:Connect(f) end"), 1)
 	end)
 
@@ -153,6 +157,11 @@ test.suite("connect_in_loop", function(suite)
 		-- Another function reads it, even when the loop is inside a function too.
 		assert.eq(
 			#check("local conn\nlocal function stop() conn:Disconnect() end\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend"),
+			0
+		)
+		-- The chunk is another scope, so a read there can disconnect a connection a function overwrites.
+		assert.eq(
+			#check("local conn\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend\nconn:Disconnect()"),
 			0
 		)
 		assert.eq(
