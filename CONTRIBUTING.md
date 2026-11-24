@@ -42,6 +42,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | Code that runs in a parallel phase (after `task.desynchronize()`, in a `ConnectParallel` callback) | `GetService` is `Unsafe` there, a child read is not | `parallel.statements(root)` |
 | A receiver's class | exact (`Instance.new("Part")`) or only a lower bound (`x: BasePart`) | `resolve.create(root).classOf`; `api.findMember` walks ancestors only, so a receiver annotated above the member's class (`x: Object`) finds nothing: skip it or treat it as unresolved on purpose |
 | A member spelled with a lowercase first letter | `part.anchored` works when read | `api.canonicalName` |
+| Code that `pcall` or `xpcall` guards, which the author expects may fail | `pcall(function() ... end)` and `pcall(obj.Method, obj)` | `guarded.members(root)`: `body` for accesses in the function, `direct` for a member passed itself (guarded only if it is a Function member). `services_at_top` keeps its own scan: it treats every argument and nested function as guarded, so do not copy it |
 | A file the user excluded | `ruleconfigs = { rule = { options = { ignoreFiles = ... } } }` | `ignore.skipped`, and add the rule to the table in `tests/ignore.test.luau` |
 
 ### What a rule's tests cover
