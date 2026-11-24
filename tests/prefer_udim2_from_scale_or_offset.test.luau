@@ -80,8 +80,18 @@ test.suite("prefer_udim2_from_scale_or_offset", function(suite)
 		local multiline = check("local _ = UDim2.new(1, 0, (\n1\n), 0)")
 		assert.eq(#multiline, 1)
 		assert.eq(multiline[1].suggestedfix, nil)
-		-- A comment on an argument that is dropped does not matter.
-		assert.neq(check("local _ = UDim2.new(1, 0 --[[drop]], 1, 0)")[1].suggestedfix, nil)
+	end)
+
+	suite:case("offers no fix when any comment in the call would be deleted", function(assert)
+		assert.eq(check("local _ = UDim2.new(1, 0 --[[drop]], 1, 0)")[1].suggestedfix, nil)
+		local annotated = check("local _ = UDim2.new(\n\t1, -- width\n\t0,\n\t1, -- height\n\t0\n)")
+		assert.eq(#annotated, 1)
+		assert.eq(annotated[1].suggestedfix, nil)
+		assert.eq(check("local _ = UDim2.new( -- size\n1, 0, 1, 0)")[1].suggestedfix, nil)
+		assert.eq(check("local _ = UDim2.new(1, 0, 1, 0 --[[end]])")[1].suggestedfix, nil)
+		-- A comment after the call is outside what the fix replaces.
+		local src = "local c = UDim2.new(1, 0, 1, 0) -- full size"
+		assert.eq(helpers.applyFix(src, check(src)[1]), "local c = UDim2.fromScale(1, 1) -- full size")
 	end)
 
 	suite:case("fixes a call that spans several lines", function(assert)

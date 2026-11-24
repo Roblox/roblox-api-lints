@@ -76,9 +76,27 @@ local function sourceText(expr: syntax.CstExpr): string?
 	return text
 end
 
+-- True when a comment sits anywhere from the start of `call` to its closing parenthesis. A fix that rewrites the
+-- whole call would delete it. A comment after the closing parenthesis is outside the call and does not count.
+local function hasComment(call: syntax.CstExprCall): boolean
+	local text = printer.printNode(call)
+	if call.closeParens then
+		local trailing = {}
+		for _, trivia in call.closeParens.trailingTrivia do
+			table.insert(trailing, trivia.text)
+		end
+		local suffix = table.concat(trailing)
+		if suffix ~= "" and text:sub(-#suffix) == suffix then
+			text = text:sub(1, -#suffix - 1)
+		end
+	end
+	return text:find("--", 1, true) ~= nil
+end
+
 return table.freeze({
 	staticCall = staticCall,
 	mayExpand = mayExpand,
 	numberValue = numberValue,
 	sourceText = sourceText,
+	hasComment = hasComment,
 })

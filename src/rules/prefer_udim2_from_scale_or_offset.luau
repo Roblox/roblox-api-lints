@@ -8,8 +8,8 @@
 --   UDim2.new(0, 0, 0, 0)         fine: either form fits, and neither reads better
 --
 -- Only the literal `0` counts, so `UDim2.new(1, offset, 1, 0)` is not simplified: `offset` may not be zero. The fix
--- rewrites the call from the text of the two arguments it keeps, so it is left out when an argument holds a comment or
--- a line break that would not survive being copied (the message is still reported).
+-- rewrites the call from the text of the two arguments it keeps, so it is left out when the call holds a comment
+-- anywhere, which the rewrite would delete, or a kept argument holds a line break (the message is still reported).
 --
 -- This is style, not a bug, so it is `info`. Raise it with `ruleconfigs = { prefer_udim2_from_scale_or_offset = {
 -- severity = "warning" } }`, or silence it with `{ off = true }`.
@@ -56,7 +56,7 @@ local function lint(
 		local method = if scaleOnly then "fromScale" else "fromOffset"
 		local first, second = args[if scaleOnly then 1 else 2], args[if scaleOnly then 3 else 4]
 		local firstText, secondText = datatypeCall.sourceText(first), datatypeCall.sourceText(second)
-		local fix = if firstText and secondText
+		local fix = if firstText and secondText and not datatypeCall.hasComment(call)
 			then { location = call.location, fix = `UDim2.{method}({firstText}, {secondText})` }
 			else nil
 
