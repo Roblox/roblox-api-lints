@@ -84,8 +84,32 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local cur: BasePart = part\nwhile true do cur.Touched:Connect(f) end"), 1)
 	end)
 
+	suite:case("follows a signal held in a local that never changes", function(assert)
+		local found = check("local touched = part.Touched\nwhile true do touched:Connect(f) end")
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, "BasePart.Touched:Connect()", 1, true), nil)
+		assert.eq(#check("local a = part.Touched\nlocal b = a\nwhile true do b:Connect(f) end"), 1)
+		assert.eq(#check('local sig = part:GetPropertyChangedSignal("Name")\nfor i = 1, 3 do sig:Connect(f) end'), 1)
+		assert.eq(#check("local sig = Players.PlayerAdded\nwhile true do task.wait() sig:Connect(f) end"), 1)
+		-- Kept, or a handler that differs per pass, is still left alone.
+		assert.eq(#check("local sig = part.Touched\nwhile true do local c = sig:Connect(f) end"), 0)
+		assert.eq(#check("local sig = part.Touched\nfor _, a in {1} do sig:Connect(function() print(a) end) end"), 0)
+	end)
+
+	suite:case("leaves a signal local the loop declares or the file assigns", function(assert)
+		assert.eq(#check("while true do local sig = part.Touched sig:Connect(f) end"), 0)
+		assert.eq(#check("local sig = part.Touched\nwhile true do sig:Connect(f) sig = part.Changed end"), 0)
+		assert.eq(#check("local sig = part.Touched\nfunction sig() end\nwhile true do sig:Connect(f) end"), 0)
+		-- A local with no value, or one set to something that is not a signal, is not followed.
+		assert.eq(#check("local sig\nwhile true do sig:Connect(f) end"), 0)
+		assert.eq(#check("local sig = part.Name\nwhile true do sig:Connect(f) end"), 0)
+		assert.eq(#check("local sig = getSignal()\nwhile true do sig:Connect(f) end"), 0)
+		-- A signal read off a per-pass instance differs each time, even through a local.
+		assert.eq(#check("for _, p: BasePart in {part} do local sig = p.Touched sig:Connect(f) end"), 0)
+		assert.eq(#check("for _, p: BasePart in {part} do local sig = p.Touched while true do sig:Connect(f) end end"), 1)
+	end)
+
 	suite:case("leaves a receiver it cannot prove is an event", function(assert)
-		assert.eq(#check("local sig = part.Touched\nwhile true do sig:Connect(f) end"), 0)
 		assert.eq(#check("while true do unknown.Touched:Connect(f) end"), 0)
 		assert.eq(#check("while true do part.Name:Connect(f) end"), 0)
 		assert.eq(#check("while true do part.Bogus:Connect(f) end"), 0)
@@ -212,10 +236,6 @@ test.suite("connect_in_loop known gaps", function(suite)
 
 	suite:case("misses a connect in a function the loop calls", function(assert)
 		assert.eq(#check("local function setup() part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
-	end)
-
-	suite:case("misses a signal held in a local", function(assert)
-		assert.eq(#check("local touched = part.Touched\nwhile true do touched:Connect(f) end"), 0)
 	end)
 
 	suite:case("misses an event read through a property chain or child lookup that does not change", function(assert)
