@@ -66,11 +66,13 @@ local function numberValue(expr: syntax.CstExpr): number?
 	return nil
 end
 
--- An argument as source text, for rebuilding a call in a fix. nil when it cannot be copied safely: a comment or a
--- line break in it would change or break the line it is copied into.
+-- An argument as source text, for rebuilding a call in a fix. nil when it cannot be copied safely: a comment in it
+-- would be copied into, or cut off by, the line it lands on. A line break is fine: the text goes back between the
+-- parentheses of a call, where it stays one expression (an `if` expression written over three lines, say), and it keeps
+-- its own indentation.
 local function sourceText(expr: syntax.CstExpr): string?
 	local text = printer.printNode(expr):gsub("^%s+", ""):gsub("%s+$", "")
-	if text:find("--", 1, true) or text:find("\n", 1, true) then
+	if text:find("--", 1, true) then
 		return nil
 	end
 	return text

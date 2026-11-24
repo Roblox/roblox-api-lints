@@ -8,7 +8,8 @@
 --
 -- Only the literal `0` counts, so `UDim2.new(1, offset, 1, 0)` is not simplified: `offset` may not be zero. The fix
 -- rewrites the call from the text of the two arguments it keeps, so it is left out when the call holds a comment
--- anywhere, which the rewrite would delete, or a kept argument holds a line break (the message is still reported).
+-- anywhere, which the rewrite would delete (the message is still reported). A kept argument may span lines: its text is
+-- copied as written.
 --
 -- This is style, not a bug, so it is `info`. Raise it with `ruleconfigs = { prefer_udim2_from_scale_or_offset = {
 -- severity = "warning" } }`, or silence it with `{ off = true }`.
