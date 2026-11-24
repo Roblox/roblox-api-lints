@@ -56,7 +56,7 @@ test.suite("connect_in_loop", function(suite)
 	suite:case("leaves a connection that is kept", function(assert)
 		assert.eq(#check("while true do local c = part.Touched:Connect(f) end"), 0)
 		assert.eq(#check("local t = {}\nwhile true do table.insert(t, part.Touched:Connect(f)) end"), 0)
-		assert.eq(#check("local c\nwhile true do c = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local c\nwhile true do c = part.Touched:Connect(f) if c.Connected then break end end"), 0)
 	end)
 
 	suite:case("leaves a receiver that is different on each pass", function(assert)
@@ -121,6 +121,56 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("for _, a in {1} do part.Touched:Connect(function() print(a) end) end"), 0)
 		assert.eq(#check("while true do local n = 1 part.Touched:Connect(function() print(n) end) end"), 0)
 		assert.eq(#check("for i = 1, 3 do part.Touched:Connect(function(hit) print(hit) end) end"), 1)
+	end)
+
+	suite:case("reports a connection that each pass overwrites", function(assert)
+		local found = check("local conn\nwhile true do conn = part.Touched:Connect(f) end")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "warning")
+		assert.neq(string.find(found[1].message, "BasePart.Touched:Connect()", 1, true), nil)
+		assert.neq(string.find(found[1].message, "`conn`", 1, true), nil)
+		assert.eq(#check("local conn\nfor i = 1, 3 do conn = part.Touched:Connect(f) end"), 1)
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) :: RBXScriptConnection end"), 1)
+		-- Inside a function, with the signal in a local.
+		assert.eq(#check("local sig = part.Touched\nlocal conn\nlocal function run() while true do conn = sig:Connect(f) end end"), 1)
+		-- The last connection is disconnected after the loop, but the earlier ones are not.
+		assert.eq(#check("local conn\nfor i = 1, 3 do conn = part.Touched:Connect(f) end\nconn:Disconnect()"), 1)
+	end)
+
+	suite:case("leaves an overwritten connection that something may disconnect", function(assert)
+		assert.eq(#check("local conn\nwhile true do if conn then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) conn:Disconnect() end"), 0)
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) cleanup(conn) end"), 0)
+		assert.eq(#check("local conn\nwhile true do if f() then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) conn = nil end"), 1)
+		-- A function that disconnects it, called from the loop or kept for later.
+		assert.eq(
+			#check("local conn\nlocal function stop() if conn then conn:Disconnect() end end\nwhile true do stop() conn = part.Touched:Connect(f) end"),
+			0
+		)
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) task.delay(1, function() conn:Disconnect() end) end"), 0)
+		-- The loop's own condition is a read too: this one runs once.
+		assert.eq(#check("local conn\nwhile not conn do conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local conn\nrepeat conn = part.Touched:Connect(f) until conn.Connected"), 0)
+	end)
+
+	suite:case("leaves an overwritten connection it cannot judge", function(assert)
+		-- A table field, a global, a local the loop declares, a multiple assignment.
+		assert.eq(#check("local t = {}\nwhile true do t.conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("while true do conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("while true do local conn conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local a, b\nwhile true do a, b = part.Touched:Connect(f), 1 end"), 0)
+		assert.eq(#check("local conn\nwhile true do conn += part.Touched:Connect(f) end"), 0)
+		-- Branches: a connect that runs once, or only on a changing condition.
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) break end"), 0)
+		assert.eq(#check("local conn\nwhile true do if not conn then conn = part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("local conn\nfor i = 1, 3 do if i == 1 then conn = part.Touched:Connect(f) end end"), 0)
+		-- A different receiver or handler each pass.
+		assert.eq(#check("local conn\nfor _, p: BasePart in {part} do conn = p.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local conn\nfor _, a in {1} do conn = part.Touched:Connect(function() print(a) end) end"), 0)
+		-- Not a connect.
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Once(f) end"), 0)
+		assert.eq(#check("local conn\nwhile true do conn = f() end"), 0)
 	end)
 
 	suite:case("leaves a connect that is followed by break or return", function(assert)
@@ -222,11 +272,6 @@ test.suite("connect_in_loop known gaps", function(suite)
 		assert.eq(#check("while true do if f() then part.Touched:Connect(f) end end"), 0)
 		assert.eq(#check("while true do if part.Anchored then part.Touched:Connect(f) end end"), 0)
 		assert.eq(#check("for i = 1, 3 do if i > 0 then part.Touched:Connect(f) end end"), 0)
-	end)
-
-	suite:case("misses a connection stored in a variable that each pass overwrites", function(assert)
-		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) end"), 0)
-		assert.eq(#check("local conn\nwhile true do if conn then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
 	end)
 
 	suite:case("misses a connect in an event handler that fires repeatedly", function(assert)
