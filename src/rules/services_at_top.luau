@@ -1,4 +1,3 @@
---!strict
 -- Services are declared once, at the top of the file, in alphabetical order.
 --
 --   local Workspace = game:GetService("Workspace")         info: sorted below Players
