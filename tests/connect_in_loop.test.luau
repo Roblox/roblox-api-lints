@@ -135,9 +135,30 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local sig = part.Touched\nlocal conn\nlocal function run() while true do conn = sig:Connect(f) end end"), 1)
 		-- The last connection is disconnected after the loop, but the earlier ones are not.
 		assert.eq(#check("local conn\nfor i = 1, 3 do conn = part.Touched:Connect(f) end\nconn:Disconnect()"), 1)
+		-- The same inside the function that holds the loop: its own reads do not silence it.
+		assert.eq(
+			#check("local function run()\n\tlocal conn\n\tfor i = 1, 3 do conn = part.Touched:Connect(f) end\n\tconn:Disconnect()\nend"),
+			1
+		)
+		assert.eq(
+			#check("local function run()\n\tlocal conn\n\tif conn then end\n\twhile true do conn = part.Touched:Connect(f) end\nend"),
+			1
+		)
+		-- `typeof` is erased, so naming the local there is not a read.
+		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) type C = typeof(conn) end"), 1)
+		assert.eq(#check("local conn\nlocal function stop(c: typeof(conn)) end\nwhile true do conn = part.Touched:Connect(f) end"), 1)
 	end)
 
 	suite:case("leaves an overwritten connection that something may disconnect", function(assert)
+		-- Another function reads it, even when the loop is inside a function too.
+		assert.eq(
+			#check("local conn\nlocal function stop() conn:Disconnect() end\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend"),
+			0
+		)
+		assert.eq(
+			#check("local function run()\n\tlocal conn\n\twhile true do conn = part.Touched:Connect(f) task.defer(function() conn:Disconnect() end) end\nend"),
+			0
+		)
 		assert.eq(#check("local conn\nwhile true do if conn then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) conn:Disconnect() end"), 0)
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) cleanup(conn) end"), 0)

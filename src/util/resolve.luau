@@ -120,6 +120,11 @@ local function create(root: syntax.CstStatBlock): Resolver
 		markAssigned(node.variable)
 		return true
 	end
+	collector.visitStatFunction = function(node: syntax.CstStatFunction)
+		-- `function name()` replaces the local, the same as an assignment.
+		markAssigned(node.name)
+		return true
+	end
 	visitor.visit(root, collector)
 
 	local resolving: { [syntax.CstLocal]: true } = {}
