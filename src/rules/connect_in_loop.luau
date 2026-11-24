@@ -15,8 +15,10 @@
 --
 --   * The call is a statement, so the connection is not kept. `local c = ev:Connect(f)` and
 --     `table.insert(connections, ev:Connect(f))` are left alone. So is `conn = ev:Connect(f)` into a local that is
---     read anywhere else, or used in a function, since that may disconnect it. An assignment into a plain local nothing
---     reads is a discard too: the next pass overwrites the connection, so only the last can ever be disconnected.
+--     read in the loop (its body or condition) or in any other function, since that may disconnect it. A read after
+--     the loop, or elsewhere in the function holding the loop, cannot disconnect the earlier passes' connections. An
+--     assignment into a plain local nothing reads in those places is a discard too: the next pass overwrites the
+--     connection, so only the last can ever be disconnected.
 --   * The receiver is a known event of a known class (`part.Touched`, `Players.PlayerAdded`) or a
 --     `:GetPropertyChangedSignal("P")` / `:GetAttributeChangedSignal("A")` call, read directly off a value that is the
 --     same on every iteration: a local or global the loop does not declare and the file never assigns, a
@@ -148,25 +150,54 @@ local function lint(
 	local written = writes.targets(root)
 	local compound = writes.compoundTargets(root)
 
-	-- A local read inside any function can be disconnected by it whenever it runs (`local function stop() conn:Disconnect() end`),
-	-- so a connection kept in one is not judged.
-	local readInFunction: Marks = {}
-	local usage = visitor.create()
-	usage.visitExprLocal = function(node: syntax.CstExprLocal)
-		if not written[node] or compound[node] then
-			readInFunction[node["local"]] = true
+	-- A local read inside a function can be disconnected by it whenever it runs (`local function stop() conn:Disconnect() end`),
+	-- so a connection kept in one is not judged. Reads are filed under the innermost function that holds them, and each
+	-- assignment under the function it is written in: a read in that same function (before or after the loop) cannot
+	-- disconnect an earlier pass's connection, so only a read in some other function counts.
+	local readIn: { [syntax.CstLocal]: { [any]: true } } = {}
+	local writtenIn: { [syntax.CstStat]: any } = {}
+	local function scanFunction(scope: any, isRoot: boolean)
+		local usage = visitor.create()
+		usage.visitExprLocal = function(node: syntax.CstExprLocal)
+			if not isRoot and (not written[node] or compound[node]) then
+				local readers = readIn[node["local"]]
+				if not readers then
+					readers = {}
+					readIn[node["local"]] = readers
+				end
+				readers[scope] = true
+			end
+			return true
 		end
-		return true
+		usage.visitStatAssign = function(node: syntax.CstStatAssign)
+			writtenIn[node] = scope
+			return true
+		end
+		local function nested(node: any): boolean
+			if node ~= scope then
+				scanFunction(node, false)
+				return false
+			end
+			return true
+		end
+		usage.visitExprFunction = nested
+		usage.visitStatFunction = nested
+		usage.visitStatLocalFunction = nested
+		-- `typeof` is erased, so its operand is never read.
+		usage.visitTypeTypeof = function()
+			return false
+		end
+		visitor.visit(scope, usage)
 	end
-	local functions = visitor.create()
-	local function scanFunction(node: any)
-		visitor.visit(node, usage)
+	scanFunction(root, true)
+	local function readInOtherFunction(binding: syntax.CstLocal, statement: syntax.CstStat): boolean
+		for scope in readIn[binding] or {} do
+			if scope ~= writtenIn[statement] then
+				return true
+			end
+		end
 		return false
 	end
-	functions.visitExprFunction = scanFunction
-	functions.visitStatFunction = scanFunction
-	functions.visitStatLocalFunction = scanFunction
-	visitor.visit(root, functions)
 
 	-- What a loop makes new on each pass: its own variables, anything declared in its body, and the name of any
 	-- function it defines with a `function` statement.
@@ -415,6 +446,10 @@ local function lint(
 			end
 			return not found
 		end
+		-- `typeof` is erased, so its operand is never read.
+		scan.visitTypeTypeof = function()
+			return false
+		end
 		visitor.visit(body :: any, scan)
 		if condition and not found then
 			visitor.visit(condition :: any, scan)
@@ -510,6 +545,14 @@ local function lint(
 			end
 			return true
 		end
+		local function isConnectCall(expression: syntax.CstExpr): boolean
+			local call = unwrap(expression)
+			if call.tag ~= "call" or (call :: syntax.CstExprCall).func.tag ~= "indexname" then
+				return false
+			end
+			local func = (call :: syntax.CstExprCall).func :: syntax.CstExprIndexName
+			return func.accessor.text == ":" and CONNECT_METHODS[api.canonicalName(func.index.text)] == true
+		end
 		-- Reports `expression` when it is a connect that repeats. `kept` is the local an assignment stores the connection in.
 		local function checkConnect(statement: syntax.CstStat, expression: syntax.CstExpr, kept: syntax.CstLocal?)
 			local call = unwrap(expression)
@@ -574,9 +617,14 @@ local function lint(
 				end
 				value = expr
 			end
-			if target and value and target.tag == "local" then
+			if target and value and target.tag == "local" and not exits[node] and isConnectCall(value) then
+				-- The scans below walk the whole loop, so they wait until the value is known to be a connect.
 				local binding = (target :: syntax.CstExprLocal)["local"]
-				if not changing[binding] and not readInFunction[binding] and not readInLoop(body, condition, binding) then
+				if
+					not changing[binding]
+					and not readInOtherFunction(binding, node)
+					and not readInLoop(body, condition, binding)
+				then
 					checkConnect(node, value, binding)
 				end
 			end
