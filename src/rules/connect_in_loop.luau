@@ -11,7 +11,7 @@
 --       button.Activated:Connect(onClick)             warning: onClick now runs three times per click
 --   end
 --
--- Only a case that is certain to repeat is reported:
+-- Only a case that is certain to repeat is reported (one it cannot judge is reported as `info`):
 --
 --   * The call is a statement, so the connection is not kept. `local c = ev:Connect(f)` and
 --     `table.insert(connections, ev:Connect(f))` are left alone. So is `conn = ev:Connect(f)` into a local that is
@@ -31,7 +31,9 @@
 --   * The connect is not followed by a `break` or `return` in its own block, which would run it only once. A `break`
 --     counts only for the loop it leaves, so an inner loop's `break` does not hide a connect an outer loop repeats.
 --   * The connect is not inside an `if` whose condition can change (it reads a call, a property, an assigned
---     variable or a loop variable): `if not connected then connected = true ev:Connect(f) end` runs once.
+--     variable or a loop variable) and sets what that condition reads: `if not connected then connected = true
+--     ev:Connect(f) end` runs once. So does `if i == 1` on the loop's own counter. A changing condition that sets
+--     nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`) cannot be judged, and is reported as `info`.
 --   * The loop can run more than once: `repeat ... until true`, `while false` and `for i = 1, 1` are not checked.
 --
 -- A function written inside the loop is not searched (it may run later, or never), and a `Connect` in an event
@@ -48,10 +50,7 @@
 --      `player.PlayerGui.ChildAdded`). Needs a per-property answer for "can this be replaced"; the API dump has none.
 --      Alternatively trust it when the loop body never yields, since nothing else can replace it between passes.
 --   3. A connect in a function the loop calls. Follow a local function one call deep, then apply the rules above.
---   4. A connect under an `if` the rule cannot call one-shot (`if f() then`, `if part.Anchored then`). A flag the
---      block itself sets (`if not on then on = true ... end`) is one-shot; a condition that sets nothing is not.
---      Reporting these as `info` rather than `warning` is the cheapest way to surface them without noise.
---   5. A service named by a variable, or a receiver behind a function call or table index. Needs type information
+--   4. A service named by a variable, or a receiver behind a function call or table index. Needs type information
 --      that lint rules do not have; likely never.
 
 local api = require("@api")
@@ -101,6 +100,20 @@ local function rootOf(expr: syntax.CstExpr): any
 	return nil
 end
 
+-- The local or global a write lands on: `flag` for `flag = true`, `state` for `state.on = true` and `state[k] = true`.
+local function writtenRoot(target: syntax.CstExpr): any
+	local cursor = unwrap(target)
+	while cursor.tag == "indexname" or cursor.tag == "index" do
+		cursor = unwrap((cursor :: any).expression)
+	end
+	if cursor.tag == "local" then
+		return (cursor :: syntax.CstExprLocal)["local"]
+	elseif cursor.tag == "global" then
+		return (cursor :: syntax.CstExprGlobal).name.text
+	end
+	return nil
+end
+
 local function isConstant(expr: syntax.CstExpr): boolean
 	return CONSTANT_TAGS[unwrap(expr).tag] == true
 end
@@ -116,7 +129,10 @@ local function lint(
 	end
 	local violations = {}
 	local resolver = resolve.create(root)
-	local reported: { [syntax.CstExprCall]: true } = {}
+	-- Where each reported connect sits in `violations`, so a warning from an inner loop can replace the `info` an outer loop
+	-- gave the same call.
+	local reported: { [syntax.CstExprCall]: number } = {}
+	local reportedInfo: { [syntax.CstExprCall]: true } = {}
 
 	-- A local or global assigned anywhere in the file can be swapped by a function the loop calls, so it is never
 	-- trusted. Only the name itself counts: `t.x = 1` does not reassign `t`.
@@ -404,6 +420,38 @@ local function lint(
 		return varies
 	end
 
+	-- True when an `if` sets what its own condition reads: `if not on then on = true ... end`. A block that does so
+	-- is a one-shot guard, whatever else the condition reads.
+	local function setsItsGuard(node: syntax.CstStatIf): boolean
+		local read: Marks = {}
+		local scan = visitor.create()
+		scan.visitExprLocal = function(local_: syntax.CstExprLocal)
+			read[local_["local"]] = true
+			return true
+		end
+		scan.visitExprGlobal = function(global: syntax.CstExprGlobal)
+			read[global.name.text] = true
+			return true
+		end
+		visitor.visit(node.condition :: any, scan)
+		for _, branch in node.elseifs do
+			visitor.visit(branch.condition :: any, scan)
+		end
+		local blocks: { any } = { node.thenBlock, node.elseBlock }
+		for _, branch in node.elseifs do
+			table.insert(blocks, branch.thenBlock)
+		end
+		for _, block in blocks do
+			for target in writes.targets(block) do
+				local root = writtenRoot(target)
+				if root ~= nil and read[root] then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	-- True when the loop (its body and its `while` / `until` condition, closures included) reads `binding`.
 	local function readInLoop(body: syntax.CstStatBlock, condition: syntax.CstExpr?, binding: syntax.CstLocal): boolean
 		local found = false
@@ -427,6 +475,28 @@ local function lint(
 		-- Connects that run once however often the loop would: followed by a `break` or `return` in their own block,
 		-- or inside an `if` whose condition can change.
 		local exits: { [syntax.CstStat]: true } = {}
+
+		-- `i == 1`: the loop's own counter or key against a constant is true on one pass at most.
+		local function isFirstPassTest(condition: syntax.CstExpr): boolean
+			local test = unwrap(condition)
+			if test.tag ~= "binary" or variables[1] == nil then
+				return false
+			end
+			local binary = test :: syntax.CstExprBinary
+			if binary.operator.text ~= "==" then
+				return false
+			end
+			local function isCounter(expr: syntax.CstExpr): boolean
+				local inner = unwrap(expr)
+				return inner.tag == "local" and (inner :: syntax.CstExprLocal)["local"] == variables[1]
+			end
+			return (isCounter(binary.lhsOperand) and isConstant(binary.rhsOperand))
+				or (isCounter(binary.rhsOperand) and isConstant(binary.lhsOperand))
+		end
+
+		-- Connects under a condition that can change but sets nothing the block could be guarding on: they may repeat or
+		-- may not, so they are reported at `info`.
+		local unjudged: { [syntax.CstStat]: true } = {}
 
 		-- The blocks of loops nested in this one. A `break` in them leaves that loop, not this one.
 		local nested: { [syntax.CstStatBlock]: true } = {}
@@ -458,17 +528,18 @@ local function lint(
 		visitor.visit(body :: any, finder)
 
 		-- Marks every call and assignment statement inside `node`, which runs once per entry to the loop.
-		local function markOnce(node: any)
+		local function markOnce(node: any, marked: { [syntax.CstStat]: true }?)
 			if not node then
 				return
 			end
+			local set = marked or exits
 			local marker = visitor.create()
 			marker.visitStatExpr = function(statement: syntax.CstStatExpr)
-				exits[statement] = true
+				set[statement] = true
 				return true
 			end
 			marker.visitStatAssign = function(statement: syntax.CstStatAssign)
-				exits[statement] = true
+				set[statement] = true
 				return true
 			end
 			visitor.visit(node, marker)
@@ -501,18 +572,23 @@ local function lint(
 				varies = varies or conditionVaries(branch.condition, changing)
 			end
 			if varies then
-				markOnce(node.thenBlock)
+				-- A flag the block sets itself is one-shot; a condition that sets nothing is only unknown.
+				local sets = setsItsGuard(node)
+				local unjudgedElse = if sets then exits else unjudged
+				-- `if i == 1 then` runs its block on one pass, but the branches after it run on all the others.
+				local first = isFirstPassTest(node.condition)
+				markOnce(node.thenBlock, if sets or first then exits else unjudged)
 				for _, branch in node.elseifs do
-					markOnce(branch.thenBlock)
+					markOnce(branch.thenBlock, unjudgedElse)
 				end
-				markOnce(node.elseBlock)
+				markOnce(node.elseBlock, unjudgedElse)
 			end
 			return true
 		end
 		-- Reports `expression` when it is a connect that repeats. `kept` is the local an assignment stores the connection in.
 		local function checkConnect(statement: syntax.CstStat, expression: syntax.CstExpr, kept: syntax.CstLocal?)
 			local call = unwrap(expression)
-			if call.tag ~= "call" or reported[call :: syntax.CstExprCall] or exits[statement] then
+			if call.tag ~= "call" or exits[statement] then
 				return
 			end
 			local connect = call :: syntax.CstExprCall
@@ -536,21 +612,35 @@ local function lint(
 				return
 			end
 
-			reported[connect] = true
+			local severity = if unjudged[statement] then "info" else "warning"
+			if reported[connect] and (severity == "info" or not reportedInfo[connect]) then
+				return
+			end
+			local when = if severity == "info"
+				then "may run on every pass of this loop (it is under a condition that could not be judged to run once)"
+				else "runs on every pass of this loop"
 			local effect = if kept
 				then `stores the connection in \`{kept.name.text}\`, which loses the one from the pass before, so a handler is added each time and only the last can be disconnected. Disconnect \`{kept.name.text}\` before connecting again, or connect once before the loop.`
 				else "drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it."
-			table.insert(
-				violations,
-				violation(
-					name,
-					sourcepath,
-					func.indexLocation,
-					`{event}:{method}() runs on every pass of this loop and {effect}`,
-					"warning",
-					url
-				)
+			local found = violation(
+				name,
+				sourcepath,
+				func.indexLocation,
+				`{event}:{method}() {when} and {effect}`,
+				severity,
+				url
 			)
+			local at = reported[connect]
+			if at then
+				violations[at] = found
+				reportedInfo[connect] = nil
+			else
+				table.insert(violations, found)
+				reported[connect] = #violations
+			end
+			if severity == "info" then
+				reportedInfo[connect] = true
+			end
 		end
 		v.visitStatExpr = function(node: syntax.CstStatExpr)
 			checkConnect(node, node.expression, nil)
