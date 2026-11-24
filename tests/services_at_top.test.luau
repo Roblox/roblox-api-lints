@@ -1,4 +1,5 @@
 --!strict
+local fs = require("@std/fs")
 local test = require("@std/test")
 
 local servicesAtTop = require("@rules/services_at_top")
@@ -32,8 +33,12 @@ local function applyFixes(src: string, found: { any }): string
 			})
 		end
 	end
+	-- At one position, an insertion goes in after the edit that replaces text there, as lute does.
 	table.sort(edits, function(a, b)
-		return a.from > b.from
+		if a.from ~= b.from then
+			return a.from > b.from
+		end
+		return a.to > b.to
 	end)
 	for i, edit in edits do
 		if i > 1 and edit.to > edits[i - 1].from then
@@ -190,8 +195,28 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("sorts a block of any services, since sorting changes nothing about what runs", function(assert)
-		local src = declaration("Workspace") .. declaration("FileSystemService") .. "print(1)\n"
-		assert.eq(fixed(src), declaration("FileSystemService") .. declaration("Workspace") .. "print(1)\n")
+		local src = declaration("Workspace") .. declaration("CoreGui") .. "print(1)\n"
+		assert.eq(fixed(src), declaration("CoreGui") .. declaration("Workspace") .. "print(1)\n")
+	end)
+
+	suite:case("reports without a fix a block that another rule's fix would overlap", function(assert)
+		-- deprecated_api fixes `getService`, and invalid_class_name a misspelled service.
+		for _, src in {
+			'local Workspace = game:getService("Workspace")\n' .. declaration("Players") .. "print(1)\n",
+			declaration("Workspace") .. 'local Players = game:GetService("Plyers")\nprint(1)\n',
+		} do
+			local found = check(src)
+			assert.eq(#found, 1)
+			assert.eq(found[1].suggestedfix, nil)
+		end
+		assert.eq(check("local function f()\n\treturn game:getService('Players')\nend\n")[1].suggestedfix, nil)
+	end)
+
+	suite:case("reports without a fix a block that reuses a local name for two services", function(assert)
+		local src = 'local S = game:GetService("Workspace")\nlocal S = game:GetService("Players")\nprint(S)\n'
+		local found = check(src)
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix, nil)
 	end)
 
 	suite:case("reports without a fix when the service's name is already used for something else", function(assert)
@@ -208,6 +233,106 @@ test.suite("services_at_top", function(suite)
 		assert.eq(#found, 1)
 		assert.eq(found[1].suggestedfix, nil)
 		assert.eq(fixed(src), src)
+	end)
+
+	suite:case("reports without a fix a use above the block that would get a new local", function(assert)
+		local src = "local player = game:GetService('Players').LocalPlayer\n" .. declaration("RunService") .. "print(player, RunService)\n"
+		local found = check(src)
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix, nil)
+		assert.eq(fixed(src), src)
+		-- A use below the block still gets the local, and the one above is left as it is.
+		local both = src .. "print(game:GetService('Players'))\n"
+		assert.eq(
+			fixed(both),
+			"local player = game:GetService('Players').LocalPlayer\n"
+				.. declaration("Players")
+				.. declaration("RunService")
+				.. "print(player, RunService)\nprint(Players)\n"
+		)
+	end)
+
+	suite:case("does not move a late declaration whose name is used between the block and it", function(assert)
+		-- `Workspace` in the top local means the global; moving the declaration above it would change that.
+		local src = declaration("RunService") .. "local n = Workspace\nprint(n)\n" .. declaration("Workspace")
+		local found = check(src)
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix, nil)
+		local redeclared = "local value = 1\n"
+			.. declaration("RunService")
+			.. "local n = value + 1\nprint(n)\nlocal value = game:GetService('Players')\nprint(value)\n"
+		assert.eq(fixed(redeclared), redeclared)
+	end)
+
+	suite:case("leaves the blank lines above a moved late declaration", function(assert)
+		local src = declaration("Players") .. "doStuff()\n\n-- Input handling\n" .. declaration("UserInputService") .. "print(UserInputService)\n"
+		assert.eq(
+			fixed(src),
+			declaration("Players") .. "-- Input handling\n" .. declaration("UserInputService") .. "doStuff()\n\nprint(UserInputService)\n"
+		)
+	end)
+
+	suite:case("reports without a fix a GetService call that is a statement of its own", function(assert)
+		local src = declaration("Players") .. "game:GetService('Chat')\nprint(Players)\n"
+		local found = check(src)
+		assert.eq(#found, 1)
+		assert.eq(found[1].suggestedfix, nil)
+		assert.eq(fixed(src), src)
+		local first = "game:GetService('Chat')\nprint(1)\n"
+		assert.eq(fixed(first), first)
+	end)
+
+	suite:case("does not rewrite a use to a name that is rebound or reassigned", function(assert)
+		local shadowed = 'local RS = game:GetService("ReplicatedStorage")\nlocal function f()\n\tlocal RS = game:GetService("RunService")\n\treturn game:GetService("ReplicatedStorage"):WaitForChild("Remotes"), RS\nend\n'
+		assert.eq(fixed(shadowed), shadowed)
+		local parameter = declaration("Players") .. "local function f(Players)\n\treturn game:GetService('Players'), Players\nend\n"
+		assert.eq(fixed(parameter), parameter)
+		local reassigned = declaration("Players") .. "Players = nil\nprint(game:GetService('Players'):GetPlayers())\n"
+		assert.eq(fixed(reassigned), reassigned)
+		-- A late declaration whose name is bound elsewhere is not moved either.
+		local late = declaration("Players") .. "local function g(Workspace) return Workspace end\n" .. declaration("Workspace")
+		assert.eq(fixed(late), late)
+	end)
+
+	suite:case("inserts a new block without rewriting the first statement", function(assert)
+		local src = "local x = game.Players\nlocal function f()\n\treturn game:GetService('RunService')\nend\n"
+		local found = check(src)
+		for _, v in found do
+			local location = v.suggestedfix and v.suggestedfix.location
+			if location and v.suggestedfix.fix:find("local RunService", 1, true) then
+				assert.eq(location.beginLine, location.endLine)
+				assert.eq(location.beginColumn, location.endColumn)
+			end
+		end
+	end)
+
+	suite:case("its fixes do not overlap the fixes of every other rule", function(assert)
+		local rules = {}
+		for _, file in fs.listDirectory("src/rules") do
+			if file.name:match("%.luau$") then
+				table.insert(rules, require(`@rules/{file.name:gsub("%.luau$", "")}`) :: any)
+			end
+		end
+		local function fixedByAll(src: string): string
+			local found = {}
+			for _, rule in rules do
+				local options = if rule.name == "services_at_top" then ON else {}
+				for _, v in helpers.violations(rule, src, options) do
+					table.insert(found, v)
+				end
+			end
+			return applyFixes(src, found)
+		end
+		local sources = {
+			["game.Players.PlayerAdded:Connect(function() print(game:GetService('RunService')) end)\nprint(1)\n"] = declaration("RunService")
+				.. "\ngame:GetService(\"Players\").PlayerAdded:Connect(function() print(RunService) end)\nprint(1)\n",
+			["local Workspace = game:getService('Workspace')\n" .. declaration("Players") .. "print(Players, Workspace, game:getService('Players'))\n"] = "local Workspace = game:GetService('Workspace')\n"
+				.. declaration("Players")
+				.. "print(Players, Workspace, game:GetService('Players'))\n",
+		}
+		for src, expected in sources do
+			assert.eq(fixedByAll(src), expected)
+		end
 	end)
 
 	suite:case("leaves a local declared inside a function alone", function(assert)

@@ -23,7 +23,7 @@
 --
 --   * a sorted block is rewritten in place;
 --   * a late declaration is deleted where it is and added to the block at the top (the first block of services, or a new
---     block above the first statement of the file when there is none);
+--     block inserted above the first statement of the file when there is none);
 --   * an inline use becomes the local's name (`game:GetService("Players")` -> `Players`), and the local is added to the
 --     top when the file has none for that service. The block's own violation carries the edit that writes the block.
 --
@@ -33,9 +33,13 @@
 --     experimental services may not exist where the code runs, and the code that asks for them often guards the call.
 --   * a `GetService` inside the arguments of `pcall` or `xpcall`: the guard is the point, and moving the call out of it
 --     would turn a handled error into one at load time.
---   * a name that cannot be added safely: the file already uses the service's name for something else, or a late
---     declaration's name is used before it. These are still reported, without a fix.
+--   * a name that cannot be added safely: the file already uses the service's name for something else, a late
+--     declaration's name is used between the block and it, or the local's name is bound again or assigned anywhere
+--     (a parameter, an inner local, `Players = nil`). These are still reported, without a fix.
 --   * a use above the first block of services, which would come before the local it needs.
+--   * a `game:GetService("X")` that is a statement of its own: a bare name there would not parse.
+--   * a line another rule fixes (`game:getService`, a misspelled service), and a block that reuses one local name for
+--     two services, whose order decides which one later code sees. lute does not apply fixes that overlap.
 --   * `game.Players` and `workspace`, which `service_via_dot` handles.
 --
 -- Hoisting moves the call from when the code runs to when the file loads. For the services in STANDARD that is the same
@@ -287,6 +291,8 @@ local function lint(
 	-- The calls that initialise a `local X = game:GetService(...)` and the ones inside pcall / xpcall.
 	local isDeclaration: { [any]: true } = {}
 	local guarded: { [any]: true } = {}
+	-- Calls that are a whole statement (`game:GetService("Chat")` on its own): a bare name there would not parse.
+	local standalone: { [any]: true } = {}
 	local calls: { any } = {}
 	local statementOf: { [any]: number } = {}
 	for i, info in infos do
@@ -294,6 +300,12 @@ local function lint(
 		scan.visitStatLocalDeclaration = function(node: any)
 			if #node.values == 1 and serviceOf(node.values[1]) then
 				isDeclaration[node.values[1]] = true
+			end
+			return true
+		end
+		scan.visitStatExpr = function(node: any)
+			if serviceOf(node.expression) then
+				standalone[node.expression] = true
 			end
 			return true
 		end
@@ -319,7 +331,78 @@ local function lint(
 	end
 
 	-- The file with every `GetService("S")` argument removed, to see whether a name is used for something else.
-	local stripped = printer.printNode(root :: any):gsub("GetService%s*%(%s*[\"'][%w_]+[\"']%s*%)", "GetService()")
+	local function strip(text: string): string
+		return (text:gsub("GetService%s*%(%s*[\"'][%w_]+[\"']%s*%)", "GetService()"))
+	end
+	local stripped = strip(printer.printNode(root :: any))
+
+	-- Every binding of each name (locals, parameters, loop variables) and the names that are ever assigned. A use can
+	-- become a declaration's name only when that declaration is the name's one binding and it is never reassigned;
+	-- otherwise the name may reach a different value where the use is.
+	local bindings: { [string]: { any } } = {}
+	local assigned: { [string]: true } = {}
+	local counted: { [any]: true } = {}
+	local names = visitor.create()
+	names.visitLocal = function(node: any)
+		-- The implicit `self` of `function C:method()` has no name token. A use of a local visits its binding again.
+		if node.name and not counted[node] then
+			counted[node] = true
+			local list = bindings[node.name.text] or {}
+			table.insert(list, node)
+			bindings[node.name.text] = list
+		end
+		return true
+	end
+	local function markAssigned(target: any)
+		if target.tag == "local" then
+			assigned[target.token.text] = true
+		elseif target.tag == "global" then
+			assigned[target.name.text] = true
+		end
+	end
+	names.visitStatAssign = function(node: any)
+		for _, target in node.variables do
+			markAssigned(target)
+		end
+		return true
+	end
+	names.visitStatCompoundAssign = function(node: any)
+		markAssigned(node.variable)
+		return true
+	end
+	names.visitStatFunction = function(node: any)
+		markAssigned(node.name)
+		return true
+	end
+	visitor.visit(root :: any, names)
+
+	local function onlyBinding(info: Info): boolean
+		local localName = info.localName :: string
+		local list = bindings[localName]
+		return list ~= nil and #list == 1 and list[1] == info.stat.variables[1] and not assigned[localName]
+	end
+
+	-- Other rules fix `game:getService` (deprecated_api) and a misspelled service (invalid_class_name) in place, and
+	-- lute does not apply fixes that overlap, so a call like that is never part of an edit here.
+	local function canonical(call: any): boolean
+		return call.func.index.text == "GetService"
+	end
+	local function rewritable(info: Info): boolean
+		return canonical(info.stat.values[1]) and api.class(info.service :: string) ~= nil
+	end
+	-- A block can be rewritten when every line can, and no local name is reused for two services: sorting would
+	-- change which one later code sees.
+	local function runFixable(run: { Info }): boolean
+		local serviceNamed: { [string]: string } = {}
+		for _, info in run do
+			local localName = info.localName :: string
+			if not rewritable(info) or (serviceNamed[localName] and serviceNamed[localName] ~= info.service) then
+				return false
+			end
+			serviceNamed[localName] = info.service :: string
+		end
+		return true
+	end
 
 	local violations: { lintTypes.LintViolation } = {}
 	local function report(location: syntax.Span, message: string, fix: Fix?): lintTypes.LintViolation
@@ -331,7 +414,11 @@ local function lint(
 	local target: { Info }? = runs[1]
 	local firstInfo = infos[1]
 	-- Where hoisted declarations go: the first block, or a new one above the first statement.
-	local canHoist = target ~= nil or (firstInfo.start.column == 1 and firstInfo.endsWithNewline)
+	local canHoist = if target then runFixable(target) else firstInfo.start.column == 1 and firstInfo.endsWithNewline
+	-- A use can take a hoisted name only below the block, where the name is declared.
+	local function belowBlock(call: any): boolean
+		return target == nil or statementOf[call] > target[#target].index
+	end
 
 	-- What the top block needs added: service -> the name to use, and the late declaration that supplies it (if any).
 	local need: { [string]: { name: string, moved: Info? } } = {}
@@ -340,11 +427,18 @@ local function lint(
 		for _, info in late do
 			local service = info.service :: string
 			if STANDARD[service] and topBound[service] == nil and need[service] == nil then
+				-- Every statement from where the declaration lands down to where it was now sees it.
 				local between = {}
-				for i = topEnd, info.index - 1 do
-					table.insert(between, infos[i].full)
+				for i = if target then target[1].index else 1, info.index - 1 do
+					table.insert(between, strip(infos[i].full))
 				end
-				if info.start.column == 1 and info.endsWithNewline and not wordIn(table.concat(between), info.localName :: string) then
+				if
+					info.start.column == 1
+					and info.endsWithNewline
+					and rewritable(info)
+					and onlyBinding(info)
+					and not wordIn(table.concat(between), info.localName :: string)
+				then
 					need[service] = { name = info.localName :: string, moved = info }
 				end
 			end
@@ -360,7 +454,9 @@ local function lint(
 			continue
 		end
 		local useName: string? = nil
-		if topBound[service] then
+		if not canonical(call) or standalone[call] then
+			useName = nil
+		elseif topBound[service] then
 			-- The local has to be declared before the statement that uses it.
 			local declaredAt = 0
 			for i = 1, topEnd - 1 do
@@ -369,12 +465,14 @@ local function lint(
 					break
 				end
 			end
-			if statementOf[call] > declaredAt then
+			if statementOf[call] > declaredAt and onlyBinding(infos[declaredAt]) then
 				useName = topBound[service]
 			end
 		elseif need[service] then
-			useName = need[service].name
-		elseif canHoist and not wordIn(stripped, service) then
+			if belowBlock(call) then
+				useName = need[service].name
+			end
+		elseif canHoist and belowBlock(call) and not wordIn(stripped, service) then
 			useName = service
 			need[service] = { name = service, moved = nil }
 		end
@@ -440,15 +538,15 @@ local function lint(
 	local function needPieces(): { Piece }
 		local pieces: { Piece } = {}
 		for service, entry in need do
-			table.insert(pieces, if entry.moved then pieceOf(entry.moved, 1) else newPiece(service, entry.name))
+			local moved = entry.moved
+			table.insert(pieces, if moved then pieceOf(moved, headerEnd(moved.leading)) else newPiece(service, entry.name))
 		end
 		return pieces
 	end
 
 	local hasNeed = next(need) ~= nil
-	-- The rewrite of the top block when something is added to it, and the statement a new block is put above.
+	-- The edit that writes the top block when something is added to it.
 	local blockFix: Fix? = nil
-	local insertedAbove: Info? = nil
 	local blockCarried = false
 
 	-- Blocks that are out of order.
@@ -475,7 +573,9 @@ local function lint(
 		if not outOfOrder and not (isTarget and hasNeed) then
 			continue
 		end
-		local fix: Fix = { location = through(startOfAttached(run[1], fromIndex), run[#run]), fix = sortedText(pieces) }
+		local fix: Fix? = if runFixable(run)
+			then { location = through(startOfAttached(run[1], fromIndex), run[#run]), fix = sortedText(pieces) }
+			else nil
 		if outOfOrder and previous then
 			report(
 				outOfOrder.stat.location,
@@ -491,22 +591,19 @@ local function lint(
 		end
 	end
 
-	-- No block yet: a new one goes above the first statement, after the file header.
+	-- No block yet: a new one is inserted above the first statement, after the file header. It is an insertion only, so
+	-- it cannot overlap a fix inside that statement.
 	if not target and hasNeed then
-		local fromIndex = headerEnd(firstInfo.leading)
-		-- Uses inside the first statement are rewritten in its own text, so the edits do not overlap.
-		local replacements: { [any]: any } = {}
-		for _, use in inlineUses do
-			if use.name and statementOf[use.call] == 1 then
-				replacements[use.call] = { content = use.name, preserveTrivia = true }
-			end
-		end
-		local rewritten = printer.printNode(firstInfo.stat :: any, replacements)
+		local at = startOfAttached(firstInfo, headerEnd(firstInfo.leading))
 		blockFix = {
-			location = through(startOfAttached(firstInfo, fromIndex), firstInfo),
-			fix = sortedText(needPieces()) .. nl .. triviaText(firstInfo.leading, fromIndex) .. rewritten:sub(#firstInfo.leadingText + 1),
+			location = syntax.span.create({
+				beginLine = at.line,
+				beginColumn = at.column,
+				endLine = at.line,
+				endColumn = at.column,
+			}),
+			fix = sortedText(needPieces()) .. nl,
 		}
-		insertedAbove = firstInfo
 	end
 
 	-- The block edit gets a violation of its own when the out-of-order one is not carrying it.
@@ -533,7 +630,8 @@ local function lint(
 		local entry = need[service]
 		local fix: Fix? = nil
 		if entry and entry.moved == info and blockFix ~= nil then
-			fix = { location = through(info.start, info), fix = "" }
+			-- The blank lines above it stay, like a block's file header: only the comments after them move.
+			fix = { location = through(startOfAttached(info, headerEnd(info.leading)), info), fix = "" }
 		end
 		report(
 			info.stat.location,
@@ -546,9 +644,8 @@ local function lint(
 	for _, use in inlineUses do
 		local call = use.call
 		local fix: Fix? = nil
-		local covered = insertedAbove ~= nil and statementOf[call] == 1
 		local blockReady = topBound[use.service] ~= nil or blockFix ~= nil
-		if use.name and not covered and blockReady then
+		if use.name and blockReady then
 			fix = { location = call.location, fix = use.name }
 		end
 		local suffix = if use.name then ` and use {use.name} here` else ""
