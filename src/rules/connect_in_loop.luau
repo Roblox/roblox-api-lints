@@ -33,10 +33,11 @@
 --     reassigns.
 --   * The connect is not followed by a `break` or `return` in its own block, which would run it only once. A `break`
 --     counts only for the loop it leaves, so an inner loop's `break` does not hide a connect an outer loop repeats.
---   * The connect is not inside an `if` whose condition can change (it reads a call, a property, an assigned
---     variable or a loop variable) and sets what that condition reads: `if not connected then connected = true
---     ev:Connect(f) end` runs once. So does `if i == 1` on the loop's own counter. A changing condition that sets
---     nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`) cannot be judged, and is reported as `info`.
+--   * The connect is not in a branch that sets what its `if` condition reads (a call, a property, an assigned variable
+--     or a loop variable): `if not connected then connected = true ev:Connect(f) end` runs once. So does `if i == 1`
+--     on a numeric `for` counter the body does not reassign. A branch that does not set the flag (an `else` after
+--     it), and a changing condition that sets nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`),
+--     cannot be judged and is reported as `info`.
 --   * The loop can run more than once: `repeat ... until true`, `while false` and `for i = 1, 1` are not checked.
 --
 -- A function written inside the loop is not searched (it may run later, or never), and a `Connect` in an event
@@ -58,6 +59,7 @@
 
 local api = require("@api")
 local calls = require("@util/calls")
+local datatypeCall = require("@util/datatype_call")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local literal = require("@util/literal")
@@ -119,6 +121,11 @@ end
 
 local function isConstant(expr: syntax.CstExpr): boolean
 	return CONSTANT_TAGS[unwrap(expr).tag] == true
+end
+
+-- A number, written with or without a minus sign (`1`, `-1`).
+local function isNumeric(expr: syntax.CstExpr): boolean
+	return datatypeCall.numberValue(expr) ~= nil
 end
 
 local function lint(
@@ -452,9 +459,10 @@ local function lint(
 		return varies
 	end
 
-	-- True when an `if` sets what its own condition reads: `if not on then on = true ... end`. A block that does so
-	-- is a one-shot guard, whatever else the condition reads.
-	local function setsItsGuard(node: syntax.CstStatIf): boolean
+	-- Returns a test for blocks of this `if` that set what its own conditions read: `if not on then on = true ... end`.
+	-- A block that does so is a one-shot guard, whatever else the condition reads. A branch that does not set it is not
+	-- one-shot: it can run on every pass after the guard is set.
+	local function guardSetter(node: syntax.CstStatIf): (block: any) -> boolean
 		local read: Marks = {}
 		local scan = visitor.create()
 		scan.visitExprLocal = function(local_: syntax.CstExprLocal)
@@ -469,19 +477,18 @@ local function lint(
 		for _, branch in node.elseifs do
 			visitor.visit(branch.condition :: any, scan)
 		end
-		local blocks: { any } = { node.thenBlock, node.elseBlock }
-		for _, branch in node.elseifs do
-			table.insert(blocks, branch.thenBlock)
-		end
-		for _, block in blocks do
+		return function(block: any): boolean
+			if not block then
+				return false
+			end
 			for target in writes.targets(block) do
 				local root = writtenRoot(target)
 				if root ~= nil and read[root] then
 					return true
 				end
 			end
+			return false
 		end
-		return false
 	end
 
 	-- True when the loop (its body and its `while` / `until` condition, closures included) reads `binding`.
@@ -505,17 +512,26 @@ local function lint(
 		return found
 	end
 
-	local function checkLoop(body: syntax.CstStatBlock, variables: { syntax.CstLocal }, condition: syntax.CstExpr?)
+	local function checkLoop(
+		body: syntax.CstStatBlock,
+		variables: { syntax.CstLocal },
+		condition: syntax.CstExpr?,
+		numericFor: boolean?
+	)
 		local changing = changingNames(body, variables)
 
-		-- Connects that run once however often the loop would: followed by a `break` or `return` in their own block,
-		-- or inside an `if` whose condition can change.
+		-- Connects that run once however often the loop would, so they are not reported: followed by a `break` or
+		-- `return` in their own block, in a branch that sets the flag its `if` reads (`if not on then on = true ...`), or
+		-- in the branch of `if i == 1` for a numeric `for` counter. Other connects under a changing condition are in
+		-- `unjudged`.
 		local exits: { [syntax.CstStat]: true } = {}
 
-		-- `i == 1`: the loop's own counter or key against a constant is true on one pass at most.
+		-- `i == 1`: the counter of a numeric `for` against a number is true on one pass at most. Any other iterator can
+		-- yield the same value again (`for word in text:gmatch(...)`), and a counter the body reassigns can match on
+		-- every pass.
 		local function isFirstPassTest(condition: syntax.CstExpr): boolean
 			local test = unwrap(condition)
-			if test.tag ~= "binary" or variables[1] == nil then
+			if not numericFor or variables[1] == nil or reassigned[variables[1]] then
 				return false
 			end
 			local binary = test :: syntax.CstExprBinary
@@ -526,8 +542,8 @@ local function lint(
 				local inner = unwrap(expr)
 				return inner.tag == "local" and (inner :: syntax.CstExprLocal)["local"] == variables[1]
 			end
-			return (isCounter(binary.lhsOperand) and isConstant(binary.rhsOperand))
-				or (isCounter(binary.rhsOperand) and isConstant(binary.lhsOperand))
+			return (isCounter(binary.lhsOperand) and isNumeric(binary.rhsOperand))
+				or (isCounter(binary.rhsOperand) and isNumeric(binary.lhsOperand))
 		end
 
 		-- Connects under a condition that can change but sets nothing the block could be guarding on: they may repeat or
@@ -563,7 +579,8 @@ local function lint(
 		end
 		visitor.visit(body :: any, finder)
 
-		-- Marks every call and assignment statement inside `node`, which runs once per entry to the loop.
+		-- Adds every call and assignment statement inside `node` to `marked` (default `exits`, the connects that run once
+		-- per entry to the loop; `unjudged` for those under a condition the rule cannot call).
 		local function markOnce(node: any, marked: { [syntax.CstStat]: true }?)
 			if not node then
 				return
@@ -608,16 +625,15 @@ local function lint(
 				varies = varies or conditionVaries(branch.condition, changing)
 			end
 			if varies then
-				-- A flag the block sets itself is one-shot; a condition that sets nothing is only unknown.
-				local sets = setsItsGuard(node)
-				local unjudgedElse = if sets then exits else unjudged
+				-- A branch that sets a flag its condition reads is one-shot; any other is only unknown.
+				local sets = guardSetter(node)
 				-- `if i == 1 then` runs its block on one pass, but the branches after it run on all the others.
 				local first = isFirstPassTest(node.condition)
-				markOnce(node.thenBlock, if sets or first then exits else unjudged)
+				markOnce(node.thenBlock, if first or sets(node.thenBlock) then exits else unjudged)
 				for _, branch in node.elseifs do
-					markOnce(branch.thenBlock, unjudgedElse)
+					markOnce(branch.thenBlock, if sets(branch.thenBlock) then exits else unjudged)
 				end
-				markOnce(node.elseBlock, unjudgedElse)
+				markOnce(node.elseBlock, if sets(node.elseBlock) then exits else unjudged)
 			end
 			return true
 		end
@@ -732,7 +748,7 @@ local function lint(
 			and to.tag == "number"
 			and (to :: syntax.CstExprConstantNumber).value - (from :: syntax.CstExprConstantNumber).value < 1
 		if not once then
-			checkLoop(node.body, { node.variable })
+			checkLoop(node.body, { node.variable }, nil, true)
 		end
 		return true
 	end

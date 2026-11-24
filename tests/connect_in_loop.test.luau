@@ -227,6 +227,9 @@ test.suite("connect_in_loop", function(suite)
 		-- The counter or key against a constant is true on one pass.
 		assert.eq(#check("for i = 1, 3 do if i == 1 then part.Touched:Connect(f) end end"), 0)
 		assert.eq(#check("for i = 1, 3 do if 1 == i then part.Touched:Connect(f) end end"), 0)
+		-- A negative literal is a number too.
+		assert.eq(#check("for i = -2, 2 do if i == -1 then part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("for i = -2, 2 do if -1 == i then part.Touched:Connect(f) end end"), 0)
 		-- A condition that is the same on every pass does not stop the repeat.
 		assert.eq(#check("local on = true\nwhile true do if on then part.Touched:Connect(f) end end"), 1)
 	end)
@@ -246,6 +249,18 @@ test.suite("connect_in_loop", function(suite)
 		-- The branches after an `i == 1` run on every other pass.
 		assert.eq(#check("for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end"), 1)
 		assert.eq(#check("for i = 1, 3 do if i == 1 then elseif i == 2 then part.Touched:Connect(f) end end"), 1)
+		-- Only a numeric `for` counter the body leaves alone is one-pass: another iterator can repeat a value.
+		assert.eq(#check('for word in text:gmatch("%a+") do if word == "on" then part.Touched:Connect(f) end end'), 1)
+		assert.eq(#check("for _, k in items do if k == 1 then part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end"), 1)
+		-- Only the branch that sets the flag is one-shot; the others run on every later pass.
+		assert.eq(#check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end"), 1)
+		assert.eq(#check("local n = 0\nwhile true do if n < 3 then n += 1 else part.Touched:Connect(f) end end"), 1)
+		assert.eq(
+			#check("local on = false\nwhile true do if not on then on = true elseif f() then part.Touched:Connect(f) end end"),
+			1
+		)
+		assert.eq(check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end")[1].severity, "info")
 		-- Not a loop counter, or not a constant.
 		assert.eq(#check("for i = 1, 3 do local n = f() if n == 1 then part.Touched:Connect(f) end end"), 1)
 		assert.eq(#check("for i = 1, 3 do if i == f() then part.Touched:Connect(f) end end"), 1)
