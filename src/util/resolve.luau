@@ -18,6 +18,8 @@ export type Resolved = { className: string, exact: boolean }
 
 export type Resolver = {
 	classOf: (expr: syntax.CstExpr) -> Resolved?,
+	-- The expression a local was declared with, when the file never assigns the local again. nil for anything else.
+	initializerOf: (expr: syntax.CstExpr) -> syntax.CstExpr?,
 	stringArg: (call: syntax.CstExprCall, index: number) -> string?,
 }
 
@@ -116,6 +118,11 @@ local function create(root: syntax.CstStatBlock): Resolver
 	end
 	collector.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
 		markAssigned(node.variable)
+		return true
+	end
+	collector.visitStatFunction = function(node: syntax.CstStatFunction)
+		-- `function name()` replaces the local, the same as an assignment.
+		markAssigned(node.name)
 		return true
 	end
 	visitor.visit(root, collector)
@@ -255,8 +262,20 @@ local function create(root: syntax.CstStatBlock): Resolver
 		return result
 	end
 
+	local function initializerOf(expr: syntax.CstExpr): syntax.CstExpr?
+		if expr.tag ~= "local" then
+			return nil
+		end
+		local binding = (expr :: syntax.CstExprLocal)["local"]
+		if reassigned[binding] then
+			return nil
+		end
+		return initializers[binding]
+	end
+
 	return {
 		classOf = classOf,
+		initializerOf = initializerOf,
 		stringArg = stringArg,
 	}
 end
