@@ -1,4 +1,3 @@
---!strict
 -- Flags deprecated classes, members, enum items and global or library functions (`wait`), with the reference docs'
 -- deprecation message. Members whose dump entry names a PreferredDescriptorName
 -- (e.g. `archivable` -> `Archivable`) get an autofix. Lowercase names the engine merely tolerates

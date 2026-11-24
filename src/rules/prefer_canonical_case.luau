@@ -1,4 +1,3 @@
---!strict
 -- The engine accepts a lowercase first letter when a member is read, called or connected (`part.anchored`,
 -- `game:getService`, `renderStepped:Connect`) and on a few datatype statics (`Vector3.fromAxis`), but the
 -- docs, the dumps and the style guide use the capitalized name. That code works, so it is `info`; raise

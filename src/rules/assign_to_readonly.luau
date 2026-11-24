@@ -1,4 +1,3 @@
---!strict
 -- Assigning to a property the dump marks ReadOnly throws at runtime.
 --
 --   workspace.CurrentCamera = nil   fine

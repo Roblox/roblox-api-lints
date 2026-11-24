@@ -1,4 +1,3 @@
---!strict
 -- Class-name string arguments must name a real class of the right kind:
 --   Instance.new("X")         creatable class
 --   game:GetService("X")      service

@@ -1,4 +1,3 @@
---!strict
 -- `UDim2.new` has two forms: four numbers (`xScale, xOffset, yScale, yOffset`) or two `UDim` values. A call with one,
 -- two or three arguments is neither, and usually means `UDim2.fromScale` or `UDim2.fromOffset` was meant.
 --

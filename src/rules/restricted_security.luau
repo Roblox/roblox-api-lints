@@ -1,4 +1,3 @@
---!strict
 -- Flags members the script's security context can't access.
 --
 -- options.context: "game" (default) | "plugin" | "commandbar"

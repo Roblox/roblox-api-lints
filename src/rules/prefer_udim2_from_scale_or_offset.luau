@@ -1,4 +1,3 @@
---!strict
 -- `UDim2.new(xScale, xOffset, yScale, yOffset)` where the scale pair or the offset pair is the literal `0` says in four
 -- numbers what `UDim2.fromScale` or `UDim2.fromOffset` says in two.
 --

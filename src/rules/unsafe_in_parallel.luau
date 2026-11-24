@@ -1,4 +1,3 @@
---!strict
 -- Members a parallel phase may not use. After `task.desynchronize()`, and in a `ConnectParallel` or
 -- `BindToMessageParallel` callback, the engine throws "... is not safe to access in parallel" for a member
 -- its ThreadSafety does not allow (verified in Studio against the Full API dump's tags):

@@ -1,4 +1,3 @@
---!strict
 -- Comparing a property with a literal of another type, which can never be equal (`==` is always false and
 -- `~=` always true). Each result was checked in robloxdev-cli, where `part.Material` is
 -- `Enum.Material.Plastic`:

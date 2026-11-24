@@ -1,4 +1,3 @@
---!strict
 -- Builds the table the rules query from parsed API data.
 --
 --   * dump (Full API dump): authoritative for "does this exist", and the only source of

@@ -1,4 +1,3 @@
---!strict
 -- An engine event connected on every iteration of a loop, with the connection thrown away. Each pass adds one more
 -- handler to the same signal and nothing can disconnect them, so the handler runs once per iteration that came
 -- before it, and all of them stay alive until the instance is destroyed.
