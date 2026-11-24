@@ -1,7 +1,8 @@
 -- Flags deprecated classes, members, enum items and global or library functions (`wait`), with the reference docs'
 -- deprecation message. A member whose dump entry names a PreferredDescriptorName gets an autofix only when the
--- replacement is a drop-in (`@util/replacement`): the same kind, arguments, types and yielding, on the same class. Lowercase names the engine merely tolerates
--- (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
+-- replacement is a drop-in (`@util/replacement`): the same kind, arguments, types and yielding, on the same class, or
+-- the engine's own lowercase alias of the member (`brickColor` -> `BrickColor`). Lowercase names the engine merely
+-- tolerates (`renderStepped`) are not deprecated in the data; prefer_canonical_case reports those.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
