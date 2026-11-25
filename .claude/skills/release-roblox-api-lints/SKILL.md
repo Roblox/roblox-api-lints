@@ -42,8 +42,8 @@ Each consumer decides when to move; none has to.
 |---|---|---|
 | StudioPlugins | `Tools/LuteLint/rotriever.toml` (`RobloxApiLints = "=<version>"`), `Tools/LuteLint/rotriever.lock`, `scripts/rotriever/dependency-versions.yaml`, rule configs in `Tools/LuteLint/.config.luau` | A past bump touched exactly these four files (StudioPlugins #9399). Refresh the lock with `scripts/rotriever/update.py` (see `update.py set --help`) or `rotrieve install` in `Tools/LuteLint`. |
 | game-engine | `Client/Schema/docs/tools/sample_lint/Rules.luau`: `Rules.VERSION` and `Rules.SHA256` | The sha256 is of `RobloxApiLints.tar.gz` as the registry serves it, from step 3. Test it by running the sample lint it feeds. |
-| foundation | its `rotriever.toml` | Unverified location; search for `RobloxApiLints`. foundation stays off smart-lint. |
-| lua-apps | `content/LuaPackages/rotriever.toml`, lock via `rotrieve install` | Unverified location; search for `RobloxApiLints`. |
+| foundation | root `rotriever.toml` (`RobloxApiLints = "x.y.z"`; `modules/foundation/rotriever.toml` uses `{ workspace = true }`); no lockfile is committed | foundation stays off smart-lint. |
+| lua-apps | `content/LuaPackages/rotriever.toml` (a dev dependency), lock via `rotrieve install` in `content/LuaPackages` | The repo's default branch is `master`. |
 
 Before bumping a consumer, run the new package over that consumer's code (see the `validate-autofix` skill's single-rule setup, or the full rule set) and compare against the old version. Say in the PR what new hits appear and how many are real. When a rule is new and noisy, add it to the consumer's `ruleconfigs` as `off = true` or `severity = "info"` in the same PR rather than leaving a failing build.
 
