@@ -70,8 +70,8 @@ test.suite("restricted_security", function(suite)
 		assert.eq(#violations(restrictedSecurity, `task.spawn(function() {SELECTION}:Get() end)`), 1)
 	end)
 
-	-- The examples from Roblox/roblox-api-lints#47, found in foundation.
-	suite:case("skips the foundation probes", function(assert)
+	-- The examples from Roblox/roblox-api-lints#47, found in a large real-world codebase.
+	suite:case("skips the probes from a large real-world codebase", function(assert)
 		local options = { context = "plugin" }
 		local game = "local hasFeature, enabled = pcall(game.GetEngineFeature, game, 'GuiObjectInputSink')"
 		assert.eq(#violations(restrictedSecurity, game, options), 0)
@@ -84,7 +84,7 @@ test.suite("restricted_security", function(suite)
 		assert.eq(#violations(restrictedSecurity, testing, options), 0)
 	end)
 
-	suite:case("reports the foundation probes when they are not guarded", function(assert)
+	suite:case("reports the probes from a large real-world codebase when they are not guarded", function(assert)
 		local options = { context = "plugin" }
 		assert.eq(#violations(restrictedSecurity, "local _ = game:GetEngineFeature('X')", options), 1)
 		assert.eq(#violations(restrictedSecurity, "game:SetFastFlagForTesting(name, checked)", options), 1)

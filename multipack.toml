@@ -1,5 +1,4 @@
-# Read by Multipack (Roblox/multipack), which publishes an approved commit to each endpoint marked here.
-# The version in pkg.luau and rotriever.toml must match.
+# Publishing configuration. The version in pkg.luau and rotriever.toml must match.
 
 [rotriever]
 publish_to = true

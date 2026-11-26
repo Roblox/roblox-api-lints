@@ -1,6 +1,6 @@
 -- The engine takes an enum's item name as a string where it expects the enum (`part.Material = "Plastic"`,
 -- `humanoid:ChangeState("Jumping")`), but the docs, the dumps and the style guide use the item itself:
--- `Enum.Material.Plastic`. The string works (verified in robloxdev-cli), so this is `info`, with a fix; raise
+-- `Enum.Material.Plastic`. The string works (verified in the engine), so this is `info`, with a fix; raise
 -- or silence it per project with `severity` or `off` in the rule's config.
 --
 -- A string that is not an item of the enum is not this rule's: property_type_mismatch reports it when

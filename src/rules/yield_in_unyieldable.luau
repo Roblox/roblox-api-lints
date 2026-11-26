@@ -1,6 +1,6 @@
 -- A call that yields, inside a function the engine runs where yielding is not allowed. The thread throws
 -- "thread is not yieldable" or "attempt to yield across metamethod/C-call boundary" (verified in
--- robloxdev-cli). Yielding is rejected in:
+-- the engine). Yielding is rejected in:
 --
 --   a table.sort comparator                   table.sort(t, function(a, b) task.wait() ... end)
 --   a string.gsub replacement function        s:gsub("x", function() part:WaitForChild("y") end)
