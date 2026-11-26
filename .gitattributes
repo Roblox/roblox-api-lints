@@ -1,5 +1,5 @@
 # Written by scripts/generate.luau from the Full API dump, the v2 API dump and documentation.json. GitHub
-# collapses the diff, and BuilderAI and other review tools skip it. For a code change, review
+# collapses the diff, and automated review tools skip it. For a code change, review
 # scripts/generate.luau and src/api/build.luau instead. On a regeneration PR the diff is the API changelog,
 # so expand it and read it.
 src/api/generated.luau linguist-generated=true

@@ -3,7 +3,7 @@ local fs = require("@std/fs")
 local test = require("@std/test")
 
 -- A `--!strict` or `--!nonstrict` hot comment in a published module overrides the `nocheck` that consumers such as
--- lua-apps set for their packages, so `robloxdev-cli` analyze type-checks the rules and fails on lute's types. Luau
+-- projects that type-check dependencies by default set for their packages, so the type checker checks the rules and fails on lute's types. Luau
 -- reads a mode comment anywhere in the header, before the first token, so a doc comment above it does not hide it.
 
 -- The type-checking mode a header asks for (`strict`, `nonstrict`), or nil.

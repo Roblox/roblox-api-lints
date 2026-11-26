@@ -83,7 +83,7 @@ Clone this repo and point lute at the rules (needs [lute](https://github.com/lua
 lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 ```
 
-`RobloxApiLints` is published to Roblox's internal LPM and Rotriever registries by Roblox, from an approved commit, so this repository holds no publish workflow or credentials. Versions are immutable, so a release bumps `version` in both `pkg.luau` and `rotriever.toml`. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
+`RobloxApiLints` is published by the maintainers from a reviewed commit, so this repository holds no publish workflow or credentials. Versions are immutable, so a release bumps `version` in both `pkg.luau` and `rotriever.toml`. `examples/consumer.config.luau` shows the `.config.luau` rule path for a package installed under `Packages/`.
 
 The package ships the rules and an API snapshot of one Studio release (`api.version`). Code that targets newer APIs needs a newer package version.
 
