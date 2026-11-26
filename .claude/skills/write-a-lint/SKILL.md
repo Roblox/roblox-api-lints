@@ -43,9 +43,9 @@ local function lint(
 	v.visitExprCall = function(call: syntax.CstExprCall)
 		local args = datatypeCall.staticCall(call, "UDim2", "new")
 		if not args or #args ~= 4 or datatypeCall.mayExpand(args) then
-			return true -- not our call: keep walking
+			return true
 		end
-		-- decide; build `fix` only when it is a drop-in
+		-- ... decide, and build `fix` only when it is a drop-in
 		table.insert(violations, violation(name, sourcepath, call.location, message, "info", api.datatypeUrl("UDim2"), fix))
 		return true
 	end
@@ -80,7 +80,7 @@ return table.freeze({ name = name, lint = lint })
 ## 5. Autofix
 
 - A fix is a drop-in or it does not exist. The dump's `PreferredDescriptorName` says where to look, not that the replacement is interchangeable (`FindPartOnRay` to `Raycast` changes arguments; `FontSize` to `TextSize` changes type). Use `replacement.dropIn`.
-- A fuzzy "did you mean" should not be a fix: a near miss can be a real name (a fuzzy fix once rewrote the internal class `ProcessService` to `PlacesService`). `suggest` returns only a string, so compare `suggestion:lower() == written:lower()` yourself before attaching a fix, and otherwise put the suggestion in the message only. (`invalid_class_name` currently still attaches every suggestion as a fix; do not copy that.)
+- A fuzzy "did you mean" should not be a fix: a near miss can be a real name (a class that exists in the engine but is missing from the public snapshot gets "corrected" to a similarly named class). `suggest` returns only a string, so compare `suggestion:lower() == written:lower()` yourself before attaching a fix, and otherwise put the suggestion in the message only. (`invalid_class_name` currently still attaches every suggestion as a fix; do not copy that.)
 - Never rewrite a name inside `require(...)`, including through casts, parentheses and bracket steps.
 - A fix that copies source text between delimiters refuses when the copied text has a comment (`datatypeCall.hasComment`). Keep the message and drop the fix.
 - Validate with the `validate-autofix` skill before opening the PR.
@@ -105,8 +105,22 @@ EOS
 lute lint --no-default-lints -c "$tmp/config.luau" --json -o "$tmp/new.json" <repo dirs>
 ```
 
-Do the same from a checkout of `main` into `old.json`, then compare counts per rule and read the diff of reported locations. Include StudioPlugins, lua-apps, foundation and game-engine samples when the rule is general. Report new hits, what was fixed, and what you checked by hand. Never call a fix "safe and mechanical" without reading its diff.
+Do the same from a checkout of `main` into `old.json`, then compare counts per rule and read the diff of reported locations. Use several representative real-world codebases that use the rules, plus engine code samples when the rule is general. Report new hits, what was fixed, and what you checked by hand. Never call a fix "safe and mechanical" without reading its diff.
 
 ## 8. Docs that change with the rule
 
 README rule row, the rule's header comment, the CONTRIBUTING table (new helper or case), and tests. All four, in the same PR; reviewers flag stale ones. Do not bump the version.
+
+## 9. What reviewers ask for
+
+- No `any` casts or suppressions to hide a type error. Fix the type, or leave the error visible.
+- Keep the PR small and scoped: no refactor mixed with a behavior change, no speculative fields or types for a later PR. Gate a risky behavior change behind an option.
+- Tests are isolated and order-independent. Include negative cases (what the rule leaves alone) and a file or case that is not ignored.
+- Reuse a helper before adding one, and delete one-off copies of a check the helper already covers. No unused parameters or functions.
+- An autofix keeps the user's formatting: replace the exact span of the node, do not rebuild the surrounding text. Assert the fixed source in a test, and cover separator and comma edge cases (`f(a, b)`, trailing commas, line breaks).
+- A message is a full sentence that names the remedy ("Use `UDim2.fromScale` instead.").
+- A default-on rule must have a low false-positive rate; put a noisy one off by default. Name a rule for what it finds, in the style of its neighbours.
+- A list a user supplies in `options` merges with the rule's defaults. It never silently replaces them.
+- Hoist work that does not depend on the node out of per-node and per-file loops.
+- Comments say why, briefly. Do not restate the code.
+- Every rule has docs: a README row and a header comment (step 8).

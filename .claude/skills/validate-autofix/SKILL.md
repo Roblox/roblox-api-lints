@@ -1,6 +1,6 @@
 ---
 name: validate-autofix
-description: Run one roblox-api-lints rule's autofix on a real repo safely and review the result before claiming the fix is safe. Use before opening a PR that adds or changes a suggestedfix, or before applying a rule's fixes to a consumer repo.
+description: Run one roblox-api-lints rule's autofix on a real codebase safely and review the result before claiming the fix is safe. Use before opening a PR that adds or changes a suggestedfix, or before applying a rule's fixes to a consumer repo.
 ---
 
 # Validate a rule's autofix on real code
@@ -28,7 +28,7 @@ Always pass `--no-default-lints` and `-c "$tmp/config.luau"` from a directory th
 lute lint --no-default-lints -c "$tmp/config.luau" --json -o "$tmp/before.json" <dirs>
 ```
 
-Run on directories of the target repo (a single file also works). Count violations and how many carry a suggested fix. Do this for the rule from `main` and from your branch, and compare counts: a changed fix count is a behavior change to explain in the PR.
+Run on directories of the target codebase (a single file also works). Count violations and how many carry a suggested fix. Do this for the rule from `main` and from your branch, and compare counts: a changed fix count is a behavior change to explain in the PR.
 
 ## 3. Fix on a throwaway copy or a clean branch
 
@@ -61,15 +61,15 @@ end
 
 ## 5. The lute sort-order bug
 
-Older lute sorted fixes with `not (a < b)`, which is not a valid ordering. `table.sort` then misorders some inputs without an error, so with many fixes in one file an earlier fix on a line applies before a later one on the same line and shifts its columns. The symptom is garbled output such as `elseUDim2.fromOffset(10, 10))`. The fix is in lute commit `0ddecd77` ("lint: sort autofixes last-to-first with a strict ordering"). I could not reproduce it with identical-length fixes on the pinned nightly, so do not rely on it being absent.
+Older lute sorted fixes with `not (a < b)`, which is not a valid ordering. `table.sort` then misorders some inputs without an error, so with many fixes in one file an earlier fix on a line applies before a later one on the same line and shifts its columns. The symptom is garbled output such as `elseUDim2.fromOffset(10, 10))`. The fix is luau-lang/lute#1451 ("lint: sort autofixes last-to-first with a strict ordering"). It depends on the input, and identical-length fixes did not trigger it on one nightly, so do not assume it is absent.
 
 Detect it: run the parse check above on every fixed file, and read the diff for any line that holds two or more fixes. Hand-fix a same-line pair that looks wrong, or restore the files and fix again with a lute that has the commit.
 
 ## 6. Formatters and linters after
 
-Run each repo's own checks on the touched files only, and compare against the state before the fix so existing findings do not count against you:
+Run the codebase's own checks on the touched files only, and compare against the state before the fix so existing findings do not count against you:
 
-- StudioPlugins: `stylua --syntax Luau -c ./` in each plugin directory (plain `stylua` on touched files is not equivalent; it hid 14 diffs), and `selene` with the repo's config.
-- Any repo: its type check (`gobot plugin analyze`, `robloxdev-cli analyze`) when a rename touches module names.
+- Your project's formatter, run the way its CI runs it (for stylua, pass the same `--syntax` and config flags; running it bare on touched files can hide diffs).
+- Your project's linter (for example `selene`) and type checker, when a rename touches module names.
 
-A fix that breaks a type check or a formatter is a bug in the rule or the fix, not in the consumer.
+A fix that breaks a type check or a formatter is a bug in the rule or the fix, not in the code it ran on.
