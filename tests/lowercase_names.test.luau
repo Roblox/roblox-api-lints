@@ -41,7 +41,7 @@ test.suite("lowercase-first-letter member names", function(suite)
 
 	suite:case("still resolve the receiver of a lowercase GetService", function(assert)
 		local src = 'local players = game:getService("Players")\nplayers:Destory()'
-		assert.eq(fixes(unknownMember, src), { "Destroy" })
+		assert.eq(fixes(unknownMember, src), { "<none>" })
 	end)
 
 	suite:case("do not apply to enum items or class names", function(assert)
@@ -59,12 +59,12 @@ end)
 test.suite("lowercase names: the cases a review found", function(suite)
 	suite:case("a member declared only in lowercase still resolves", function(assert)
 		local src = 'local players = game:GetService("Players")\nlocal p = players:playerFromCharacter(c)\np:Destory()'
-		assert.eq(fixes(unknownMember, src), { "Destroy" })
+		assert.eq(fixes(unknownMember, src), { "<none>" })
 	end)
 
 	suite:case("GetPropertyChangedSignal: the method name may be lowercase, the property string may not", function(assert)
 		local part = 'local p = Instance.new("Part")\n'
-		assert.eq(fixes(unknownMember, part .. 'p:getPropertyChangedSignal("Colr")'), { "Color" })
+		assert.eq(fixes(unknownMember, part .. 'p:getPropertyChangedSignal("Colr")'), { "<none>" })
 		assert.eq(#messages(unknownMember, part .. 'p:GetPropertyChangedSignal("anchored")'), 1)
 		assert.eq(#messages(unknownMember, part .. 'p:getPropertyChangedSignal("Anchored")'), 0)
 	end)

@@ -2,6 +2,10 @@
 -- optimal string alignment distance (Levenshtein plus adjacent transpositions, so `Destory` ->
 -- `Destroy` costs 1) within a length-scaled threshold.
 --
+-- The second result says whether the match is certain: only a case-insensitive exact match is (`part` ->
+-- `Part`). A fuzzy match is a hint for the message, never a fix, because a name that is unknown to the API
+-- snapshot is often real, just newer or internal (`ProcessService` is not `PlacesService`).
+--
 -- A suggestion replaces a token in the source, so only names made of letters, digits and underscores
 -- are offered: enum items like `Corroded Metal` exist in the data but would produce code that does
 -- not parse.
@@ -39,7 +43,7 @@ local function distance(a: string, b: string, limit: number): number
 	return prev[lb + 1]
 end
 
-local function suggest(name: string, candidates: { string }): string?
+local function suggest(name: string, candidates: { string }): (string?, boolean)
 	local usable = {}
 	for _, candidate in candidates do
 		if candidate:match("^[%w_]+$") then
@@ -50,7 +54,7 @@ local function suggest(name: string, candidates: { string }): string?
 	local lower = name:lower()
 	for _, candidate in candidates do
 		if candidate:lower() == lower then
-			return candidate
+			return candidate, true
 		end
 	end
 
@@ -62,7 +66,7 @@ local function suggest(name: string, candidates: { string }): string?
 			best, bestDistance = candidate, d
 		end
 	end
-	return best
+	return best, false
 end
 
 return suggest

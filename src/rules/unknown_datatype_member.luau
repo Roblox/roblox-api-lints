@@ -3,6 +3,8 @@
 --
 -- Data comes from the hand-written reference docs, so a miss can also mean the
 -- docs are incomplete; `options.allow` takes `"lib.member"` names to accept.
+-- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
+-- difference, since an unknown name may be real but missing from the API snapshot.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
@@ -56,7 +58,7 @@ local function lint(
 			return true
 		end
 
-		local suggestion = suggest(key, api.keys(known))
+		local suggestion, certain = suggest(key, api.keys(known))
 		table.insert(
 			violations,
 			violation(
@@ -66,7 +68,7 @@ local function lint(
 				`'{key}' is not a member of {owner}.{if suggestion then ` Did you mean '{suggestion}'?` else ""}`,
 				"error",
 				target,
-				if suggestion then { location = node.index.location, fix = suggestion } else nil
+				if suggestion and certain then { location = node.index.location, fix = suggestion } else nil
 			)
 		)
 		return true

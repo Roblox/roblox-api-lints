@@ -8,10 +8,10 @@ the live engine build. The API snapshot is regenerated per engine release.
 
 | Rule | Severity | Catches |
 |---|---|---|
-| `unknown_enum` | error | `Enum.Matrial`, `Enum.Material.Plastik`, `Enum.Material:GetItems()` |
-| `invalid_class_name` | error | `Instance.new("Prat")`, `Instance.new("BasePart")` (not creatable), `game:GetService("Part")`, `inst:IsA("Modle")` |
-| `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty` |
-| `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat` |
+| `unknown_enum` | error | `Enum.Matrial`, `Enum.Material.Plastik`, `Enum.Material:GetItems()`. A close name is offered as "did you mean" in the message; the autofix is only for a case-only difference (`Enum.material`) |
+| `invalid_class_name` | error | `Instance.new("Prat")`, `Instance.new("BasePart")` (not creatable), `game:GetService("Part")`, `inst:IsA("Modle")`. A close name is only a hint in the message (`ProcessService` is a real internal class, not `PlacesService`); the autofix is only for a case-only difference (`Instance.new("part")`) |
+| `unknown_member` | error / warning | `part:Destory()`, `part:Touched()`, `part.Ancored = true`, `p:GetPropertyChangedSignal("Colr")`; warning for near-miss reads like `workspace.Gravty`. A close name is only a hint in the message; the autofix is only for a case-only difference |
+| `unknown_datatype_member` | error | `Vector3.nwe`, `CFrame.Identity`, `task.wiat`. A close name is only a hint in the message; the autofix is only for a case-only difference (`CFrame.Identity` -> `identity`) |
 | `suspicious_udim2_new` | warning | `UDim2.new` with one, two or three arguments, which is neither the four-number form nor the two-`UDim` form (`UDim2.new(1, 1)`), and usually means `UDim2.fromScale` or `fromOffset`. Two arguments with no number literal are left alone, since they may be `UDim` values, and so is a call whose last argument is a call or `...`, since it may supply the rest. No fix, since scale or offset is a guess |
 | `color3_new_out_of_range` | warning | `Color3.new` with a number literal outside 0 to 1 (`Color3.new(255, 0, 0)`), usually 0 to 255 values meant for `Color3.fromRGB`. Only literals are judged. Autofix to `Color3.fromRGB` when all three arguments are whole numbers from 0 to 255 and one is above 25; a small value above 1 can be a deliberate overbright color, so otherwise the message comes without a fix |
 | `deprecated_api` | warning | deprecated classes / members / enum items, global and library functions (`wait`, `spawn`, `delay`), with the docs' message; autofix when the dump names a preferred descriptor (`archivable` → `Archivable`) |
@@ -57,8 +57,13 @@ ruleconfigs = {
 
 lute's own `off = true` still turns any rule off.
 
-Most violations carry a "did you mean" `suggestedfix` (`lute lint --auto-fix`)
+Most violations carry a `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.
+
+A "did you mean" hint is not a fix. A name the snapshot does not know is often real, just
+newer or internal, so the unknown-name rules (`invalid_class_name`, `unknown_enum`,
+`unknown_datatype_member`, `unknown_member`) put the closest name in the message but offer a
+`suggestedfix` only for a case-insensitive exact match (`part` -> `Part`).
 
 ## How receivers are resolved
 

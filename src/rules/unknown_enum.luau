@@ -1,4 +1,6 @@
 -- `Enum.Foo` must name an enum; `Enum.Foo.Bar` must name one of its items.
+-- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
+-- difference, since an unknown name may be real but missing from the API snapshot.
 
 local api = require("@api")
 local ignore = require("@util/ignore")
@@ -27,7 +29,7 @@ local function lint(
 	local violations = {}
 
 	local function report(node: syntax.CstExprIndexName, message: string, target: string, candidates: { string })
-		local suggestion = suggest(node.index.text, candidates)
+		local suggestion, certain = suggest(node.index.text, candidates)
 		table.insert(
 			violations,
 			violation(
@@ -37,7 +39,7 @@ local function lint(
 				if suggestion then `{message} Did you mean '{suggestion}'?` else message,
 				"error",
 				target,
-				if suggestion then { location = node.index.location, fix = suggestion } else nil
+				if suggestion and certain then { location = node.index.location, fix = suggestion } else nil
 			)
 		)
 	end

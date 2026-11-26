@@ -47,13 +47,13 @@ test.suite("rules on configured data", function(suite)
 	suite:case("unknown_member uses the supplied classes", function(assert)
 		local src = "local p = Instance.new('Part')\np:FixtureOnlyMethod()\np:Destory()"
 		assert.eq(#messages(unknownMember, src), 2)
-		assert.eq(fixes(unknownMember, src, docsOnly()), { "Destroy" })
+		assert.eq(fixes(unknownMember, src, docsOnly()), { "<none>" })
 	end)
 
 	suite:case("unknown_enum uses the supplied enums", function(assert)
 		local src = "local a = Enum.FixtureOnlyEnum.A\nlocal b = Enum.Material.Plastik"
 		assert.eq(#messages(unknownEnum, src), 2)
-		assert.eq(fixes(unknownEnum, src, docsOnly()), { "Plastic" })
+		assert.eq(fixes(unknownEnum, src, docsOnly()), { "<none>" })
 	end)
 
 	suite:case("invalid_class_name checks existence but not kinds without class kinds", function(assert)
@@ -62,13 +62,13 @@ test.suite("rules on configured data", function(suite)
 			local b = Instance.new("BasePart")
 			local c = game:GetService("Part")
 		]]
-		assert.eq(fixes(invalidClassName, src, docsOnly()), { "Part" })
+		assert.eq(fixes(invalidClassName, src, docsOnly()), { "<none>" })
 		assert.eq(#messages(invalidClassName, src), 3)
 	end)
 
 	suite:case("members called on a service from GetService still resolve", function(assert)
 		local src = 'local players = game:GetService("Players")\nplayers:Destory()'
-		assert.eq(fixes(unknownMember, src, docsOnly()), { "Destroy" })
+		assert.eq(fixes(unknownMember, src, docsOnly()), { "<none>" })
 	end)
 
 	suite:case("deprecated_api reads deprecations from the supplied data", function(assert)
@@ -96,6 +96,6 @@ test.suite("a Full API dump as the source", function(suite)
 
 	suite:case("a dump and documentation together accept both", function(assert)
 		local src = "local p = Instance.new('Part')\np:DumpOnlyMethod()\np:FixtureOnlyMethod()\np:Destory()"
-		assert.eq(fixes(unknownMember, src, config({ dump = DUMP, docs = FIXTURE })), { "Destroy" })
+		assert.eq(fixes(unknownMember, src, config({ dump = DUMP, docs = FIXTURE })), { "<none>" })
 	end)
 end)

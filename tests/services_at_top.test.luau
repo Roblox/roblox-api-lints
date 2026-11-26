@@ -452,8 +452,8 @@ test.suite("services_at_top", function(suite)
 		local sources = {
 			["print(game.Players, game:GetService('RunService'))\n"] = declaration("RunService")
 				.. "\nprint(game:GetService(\"Players\"), RunService)\n",
-			["print(game:GetService('Player').Name)\n"] = "print(game:GetService('Players').Name)\n",
-			["print(1)\nlocal P = game:GetService('Player')\n"] = "print(1)\nlocal P = game:GetService('Players')\n",
+			["print(game:GetService('players').Name)\n"] = "print(game:GetService('Players').Name)\n",
+			["print(1)\nlocal P = game:GetService('players')\n"] = "print(1)\nlocal P = game:GetService('Players')\n",
 			["local Workspace = game:getService('Workspace')\n" .. declaration("Players") .. "print(Players, Workspace, game:getService('Players'))\n"] = "local Workspace = game:GetService('Workspace')\n"
 				.. declaration("Players")
 				.. "print(Players, Workspace, game:GetService('Players'))\n",

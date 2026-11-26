@@ -30,4 +30,17 @@ local function of(expr: syntax.CstExpr): Literal?
 	return nil
 end
 
-return table.freeze({ of = of, unwrap = unwrap })
+-- The span of the characters between the quotes of a string literal, for a fix that replaces the text itself. The value
+-- token's location starts on the opening quote and runs for `#value` columns, so it is not the name. The literal's own
+-- span is wider by one quote on each side, or `2 + blockDepth` brackets on each side for a block string.
+local function contentSpan(arg: syntax.CstExprConstantString): syntax.Span
+	local pad = if arg.quoteStyle == "block" then 2 + arg.blockDepth else 1
+	return syntax.span.create({
+		beginLine = arg.location.beginLine,
+		beginColumn = arg.location.beginColumn + pad,
+		endLine = arg.location.endLine,
+		endColumn = arg.location.endColumn - pad,
+	})
+end
+
+return table.freeze({ of = of, unwrap = unwrap, contentSpan = contentSpan })
