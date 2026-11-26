@@ -63,7 +63,7 @@ return table.freeze({ name = name, lint = lint })
 - Check `node.tag` before reading any other field (`condition.operator` on a non-binary node crashed a whole lint run).
 - Unwrap `group` and `cast` nodes with `literal.unwrap` before matching a tag. When walking `a.b["c"]`, step through both `indexname` and `index` nodes.
 - Writes: `a.b = 1`, `a.b += 1` (a read and a write), and `function a.b()` (a reassignment of `a.b`) are all writes. Use `writes.targets(root, true)` and `writes.compoundTargets`.
-- `typeof(x)` operands are erased types, not reads of `x`. Visitors descend into them; return false from `visitTypeTypeof` (see `connect_in_loop.luau`, `services_at_top.luau`).
+- `typeof(x)` operands are erased types, not reads of `x`. Visitors descend into them; return false from `visitTypeTypeof` when the operand must not count as a read (see `connect_in_loop.luau`). `services_at_top.luau` descends on purpose, to mark the calls inside as erased.
 - A nested function runs later in an unknown context: `visit.skipFunctions(v)`. Scope reads to the innermost function.
 - A trailing `...` or `unpack(t)` argument hides the real argument count: `calls.mayExpand`.
 - A nil data field can mean "unknown" (the dump reduces BrickColor, Content, events to no `valueType`). Treat missing data as unknown, never as "same type"; see `typesUnknown` in `src/api/build.luau` and its use in `src/util/replacement.luau`.
@@ -75,7 +75,7 @@ return table.freeze({ name = name, lint = lint })
 - `error`: the engine rejects or throws. Confirm it in the engine, not only in the API data.
 - `warning`: the engine accepts it but loses the value, or the data is a near miss, or the behavior was not checked in the engine.
 - `info`: style or robustness hints.
-- A rule too noisy to be on everywhere is off by default: `ignore.skipped(sourcepath, context.options, false)`; consumers set `options = { enabled = true }`. lute has no default-off flag. Add the rule to the table in `tests/ignore.test.luau`.
+- A rule too noisy to be on everywhere is off by default: `ignore.skipped(sourcepath, context.options, false)`; consumers set `options = { enabled = true }`. lute has no default-off flag. Every rule, on or off by default, needs a `CASES` entry in `tests/ignore.test.luau` with a snippet it reports (the test `the table above has a case for every rule` fails without one); an off-by-default rule also sets `options = { enabled = true }` there.
 
 ## 5. Autofix
 
@@ -87,7 +87,7 @@ return table.freeze({ name = name, lint = lint })
 
 ## 6. Tests
 
-- Put tests in `tests/<rule>.test.luau`: every form reported, every form left alone, the fix applied to source (`helpers.applyFix`), and a `known gaps` suite asserting what the rule knowingly misses.
+- Put tests in `tests/<rule>.test.luau`: every form reported, every form left alone, the fix applied to source (`helpers.applyFix` splices one-line sources only; for multi-line or later-line fixes use a line-aware applier such as `applyFixes` in `tests/services_at_top.test.luau`), and a `known gaps` suite asserting what the rule knowingly misses.
 - Data-dependent behavior: use `helpers.config({ dump = helpers.DUMP })`, `helpers.docsOnly()` and the fixtures in `tests/fixtures/`.
 - Show each new test fails without the change: revert the fix, run `lute test tests`, restore. A guard test that scans files must count what it scanned and fail when the count is small (one passed vacuously because `.luau` is 5 characters, not 6).
 
@@ -100,7 +100,7 @@ tmp=$(mktemp -d)
 cp -R src/. "$tmp/src"                      # the dot copies src/.luaurc, which defines the aliases
 (cd "$tmp/src/rules" && ls | grep -v '^<rule>.luau$' | xargs rm)
 cat > "$tmp/config.luau" <<EOS
-return { lute = { lint = { rulepaths = { "$tmp/src/rules" } } } }
+return { lute = { lint = { rulepaths = { "$tmp/src/rules" }, ruleconfigs = { <rule> = { options = { enabled = true } } } } } }
 EOS
 lute lint --no-default-lints -c "$tmp/config.luau" --json -o "$tmp/new.json" <repo dirs>
 ```

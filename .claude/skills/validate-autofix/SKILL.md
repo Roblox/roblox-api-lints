@@ -14,11 +14,11 @@ tmp=$(mktemp -d)
 cp -R src/. "$tmp/src"                       # `.` matters: it copies src/.luaurc
 (cd "$tmp/src/rules" && ls | grep -v '^prefer_udim2_from_scale_or_offset.luau$' | xargs rm)
 cat > "$tmp/config.luau" <<EOS
-return { lute = { lint = { rulepaths = { "$tmp/src/rules" } } } }
+return { lute = { lint = { rulepaths = { "$tmp/src/rules" }, ruleconfigs = { prefer_udim2_from_scale_or_offset = { options = { enabled = true } } } } } }
 EOS
 ```
 
-Keep `api/`, `util/` and `.luaurc`. `.luaurc` is a dotfile and carries the `@api` and `@util` aliases; without it the rule fails to load with `@api is not a valid alias`. Add `ignores = { ... }` to the config for vendored `Packages`, generated or minified files (they crash lute's printer), and `*.story.lua`, `*.spec.lua`, `*.test.lua` if the consumer lints them separately.
+The `enabled = true` entry makes a rule that is off by default (`services_at_top`, `wait_for_child_no_timeout`) run; without it such a rule reports nothing and the run looks clean. It does no harm for a rule that is on by default. Keep `api/`, `util/` and `.luaurc`. `.luaurc` is a dotfile and carries the `@api` and `@util` aliases; without it the rule fails to load with `@api is not a valid alias`. Add `ignores = { ... }` to the config for vendored `Packages`, generated or minified files (they crash lute's printer), and `*.story.lua`, `*.spec.lua`, `*.test.lua` if the consumer lints them separately.
 
 Always pass `--no-default-lints` and `-c "$tmp/config.luau"` from a directory that has no other `.config.luau` you rely on.
 
@@ -43,15 +43,18 @@ Fixes overwrite files in place. Never run this on a dirty tree.
 ## 4. Review the diff
 
 - Read every hunk, or sample at least a few per distinct shape. "Mechanical" is a claim to check, not assume.
-- Check the changed files still parse. Save this as `parsecheck.luau` outside the repo and run `lute run parsecheck.luau $(git -C <repo> diff --name-only | sed "s|^|<repo>/|")`:
+- Check the changed files still parse. Save this as `parsecheck.luau` outside the repo and run it on the changed files, NUL-separated so paths with spaces survive: `git -C <repo> diff -z --name-only | xargs -0 -I{} lute run parsecheck.luau <repo>/{}`:
 
 ```luau
 local fs = require("@std/fs")
 local parser = require("@std/syntax/parser")
 local process = require("@std/process")
 for _, file in process.args do
-	if not pcall(parser.parse, fs.readFileToString(file)) then
-		print("does not parse: " .. file)
+	local ok = pcall(function()
+		return parser.parse(fs.readFileToString(file))
+	end)
+	if not ok then
+		print("does not parse (or cannot be read): " .. file)
 	end
 end
 ```
