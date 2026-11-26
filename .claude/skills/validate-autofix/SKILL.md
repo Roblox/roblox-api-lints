@@ -59,11 +59,11 @@ end
 - Compare arguments, not eyes, when a fix rewrites a call: parse the old and new call and compare the arguments with a script. Hand edits by an agent kept the wrong number of arguments in seven multi-line `UDim2` rewrites.
 - Look for renames inside `require(...)` paths and for comments the fix removed.
 
-## 5. The lute sort-order bug
+## 5. Several fixes on one line
 
-Older lute sorted fixes with `not (a < b)`, which is not a valid ordering. `table.sort` then misorders some inputs without an error, so with many fixes in one file an earlier fix on a line applies before a later one on the same line and shifts its columns. The symptom is garbled output such as `elseUDim2.fromOffset(10, 10))`. The fix is luau-lang/lute#1451 ("lint: sort autofixes last-to-first with a strict ordering"). It depends on the input, and identical-length fixes did not trigger it on one nightly, so do not assume it is absent.
+`lute lint --auto-fix` applies every fix of a file in one pass, last to first, so earlier columns stay valid. If a lute version applies two fixes on the same line in the wrong order, the second lands at shifted columns and the output is garbled (`elseUDim2.fromOffset(10, 10))`). It depends on the input: fixes of equal length shift nothing, so a clean run on one file proves little.
 
-Detect it: run the parse check above on every fixed file, and read the diff for any line that holds two or more fixes. Hand-fix a same-line pair that looks wrong, or restore the files and fix again with a lute that has the commit.
+Check for it every time: run the parse check above on every fixed file, and read the diff of any line that holds two or more fixes. If a same-line pair is wrong, restore the file and fix that line by hand.
 
 ## 6. Formatters and linters after
 

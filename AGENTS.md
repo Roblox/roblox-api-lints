@@ -31,6 +31,7 @@ Run it from the repo root. The version matters: `foreman.toml` pins it (`lute --
 - A rule change updates, in the same PR: the rule's header comment, its README table row, the CONTRIBUTING table if it adds a helper or a case, and its tests. A rule that is off by default is also listed in `tests/ignore.test.luau`.
 - Do not bump the version in a feature PR. Releases are their own PR.
 - Show a new test fails without the change (revert the fix, run, restore).
+- Keep this guidance and the skills durable: describe how things behave, not the state of an open PR or a fix in flight ("until X merges", "currently still does Y"). Fix the code, then write the rule down once it is true.
 
 ## Skills
 

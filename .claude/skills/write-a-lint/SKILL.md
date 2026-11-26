@@ -80,7 +80,7 @@ return table.freeze({ name = name, lint = lint })
 ## 5. Autofix
 
 - A fix is a drop-in or it does not exist. The dump's `PreferredDescriptorName` says where to look, not that the replacement is interchangeable (`FindPartOnRay` to `Raycast` changes arguments; `FontSize` to `TextSize` changes type). Use `replacement.dropIn`.
-- A fuzzy "did you mean" should not be a fix: a near miss can be a real name (a class that exists in the engine but is missing from the public snapshot gets "corrected" to a similarly named class). `suggest` returns only a string, so compare `suggestion:lower() == written:lower()` yourself before attaching a fix, and otherwise put the suggestion in the message only. (`invalid_class_name` currently still attaches every suggestion as a fix; do not copy that.)
+- A fuzzy "did you mean" is a message, not a fix: a near miss can be a real name (a class that exists in the engine but is missing from the public snapshot gets "corrected" to a similarly named class). Use `suggest` to word the hint, and attach a fix only for a case-insensitive exact match of a known name.
 - Never rewrite a name inside `require(...)`, including through casts, parentheses and bracket steps.
 - A fix that copies source text between delimiters refuses when the copied text has a comment (`datatypeCall.hasComment`). Keep the message and drop the fix.
 - Validate with the `validate-autofix` skill before opening the PR.
