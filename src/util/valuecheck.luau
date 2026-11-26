@@ -1,5 +1,5 @@
 -- Whether a literal can be stored in a property or passed to a parameter of a given type token (see
--- `typeToken` in src/api/build.luau). Every verdict was checked against the engine's type checker:
+-- `typeToken` in src/api/build.luau). Every verdict was verified in the engine:
 --
 --   * Instance, Vector3-like datatypes: only a value of that type is accepted; anything else throws.
 --   * string: a number is converted; a boolean or table throws when assigned and is passed with a warning.
