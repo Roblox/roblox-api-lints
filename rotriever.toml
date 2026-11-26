@@ -1,6 +1,6 @@
 [package]
 name = "RobloxApiLints"
-authors = ["Andrea Fletcher <afletcher@roblox.com>"]
+authors = ["BitwiseAndrea <afletcher@roblox.com>"]
 version = "0.5.1"
 content_root = "src"
 files = [

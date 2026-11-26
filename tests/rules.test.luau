@@ -189,6 +189,19 @@ test.suite("unknown_member", function(suite)
 		]]), { "FindFirstChild", "Anchored", "Color", "Gravity" })
 	end)
 
+	suite:case("a string-argument fix replaces the name between the quotes, not the quote", function(assert)
+		for _, quoted in { `"COLOR"`, `'COLOR'`, "[[COLOR]]", "[=[COLOR]=]" } do
+			local src = `local p = Instance.new("Part") p:GetPropertyChangedSignal({quoted})`
+			local found = lint(unknownMember, src)
+			assert.eq(#found, 1)
+			local fix = found[1].suggestedfix
+			assert.neq(fix, nil)
+			-- One-line source: splice the fix in as `lute lint --auto-fix` does.
+			local fixed = src:sub(1, fix.location.beginColumn - 1) .. fix.fix .. src:sub(fix.location.endColumn)
+			assert.eq(fixed, (src:gsub("COLOR", "Color")))
+		end
+	end)
+
 	suite:case("flags calling a non-function member", function(assert)
 		local m = messages(unknownMember, "local p = Instance.new('Part')\np:Touched()")
 		assert.eq(#m, 1)

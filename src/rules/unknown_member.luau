@@ -12,6 +12,7 @@
 local api = require("@api")
 local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
 local suggest = require("@util/suggest")
@@ -57,7 +58,7 @@ local function lint(
 
 	local function report(
 		location: syntax.Span,
-		token: syntax.CstToken<string>,
+		fixSpan: syntax.Span,
 		message: string,
 		severity: lintTypes.severity,
 		className: string,
@@ -73,7 +74,7 @@ local function lint(
 				if suggestion then `{message} Did you mean '{suggestion}'?` else message,
 				severity,
 				api.classUrl(className, suggestion),
-				if suggestion and certain then { location = token.location, fix = suggestion } else nil
+				if suggestion and certain then { location = fixSpan, fix = suggestion } else nil
 			)
 		)
 	end
@@ -93,14 +94,14 @@ local function lint(
 			if not member then
 				report(
 					node.indexLocation,
-					node.index,
+					node.index.location,
 					`'{key}' is not a method of {className}.`,
 					"error",
 					className,
 					suggest(key, namesOfKind(className, "Function"))
 				)
 			elseif member.kind ~= "Function" then
-				report(node.indexLocation, node.index, `'{key}' is {if member.kind == "Event" then "an" else "a"} {member.kind:lower()} of {className}, not a method.`, "error", className)
+				report(node.indexLocation, node.index.location, `'{key}' is {if member.kind == "Event" then "an" else "a"} {member.kind:lower()} of {className}, not a method.`, "error", className)
 			end
 		elseif not member then
 			local cls = api.class(key)
@@ -109,11 +110,11 @@ local function lint(
 			end
 			local suggestion, certain = suggest(key, namesOfKind(className))
 			if assignTargets[node] then
-				report(node.indexLocation, node.index, `'{key}' is not a property of {className}.`, "error", className, suggestion, certain)
+				report(node.indexLocation, node.index.location, `'{key}' is not a property of {className}.`, "error", className, suggestion, certain)
 			elseif suggestion and (suggestion:lower() == key:lower() or #key >= MIN_TYPO_LENGTH) then
 				report(
 					node.indexLocation,
-					node.index,
+					node.index.location,
 					`'{key}' is not a member of {className}; if it is a child, prefer FindFirstChild/WaitForChild.`,
 					"warning",
 					className,
@@ -148,7 +149,7 @@ local function lint(
 		if not member or member.kind ~= "Property" then
 			report(
 				str.location,
-				str.value,
+				literal.contentSpan(str),
 				`'{str.value.text}' is not a property of {receiver.className}.`,
 				"error",
 				receiver.className,

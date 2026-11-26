@@ -2,6 +2,10 @@
 
 Bug reports and pull requests are welcome.
 
+## Agent skills
+
+If you use a coding agent, `AGENTS.md` has the repo's rules and points to skills for writing a rule, validating an autofix and releasing (`.claude/skills`).
+
 ## Setup
 
 You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary from its [releases page](https://github.com/luau-lang/lute/releases) and put it on your `PATH`; its README has other ways to install it. Use the version in `foreman.toml` (`1.0.1-nightly.20261103` today) or newer. CI uses that version.
@@ -27,7 +31,7 @@ Commit the result with the change that needs it. The generated diff is the API c
 
 ## Rules
 
-A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong, and offer a `suggestedfix` only when it is certain: a "did you mean" guess goes in the message, not in the fix, because a name unknown to the snapshot is often real (see `suggest` below).
+A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong. Put a "did you mean" in the message, and attach a `suggestedfix` only when it is certain: a case-insensitive exact match or a `replacement.dropIn` rename. A fuzzy guess is a hint, not a fix, because a name unknown to the snapshot is often real (see `suggest` below).
 
 ### Cases every rule runs into
 
@@ -36,6 +40,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | Case | Example | Use |
 |---|---|---|
 | Parentheses and casts do not change a value | `(script)` and `script :: Instance` are `script` | `literal.unwrap` |
+| A fix that replaces the text inside a string literal | `p:GetPropertyChangedSignal("COLOR")`: the value token starts on the quote, so its location is not the name | `literal.contentSpan(str)` |
 | A name that is written, not read | `a.b = 1`, `a.b += 1`, and in `function a.b.c()` every link of the name | `writes.targets(root, functionNames)`; `writes.assignments(stat)` pairs each target with its value |
 | An argument count you cannot know | a trailing `...` or `unpack(t)` can pass more than the call shows | `calls.args(call)` for the list, `calls.mayExpand(args)` before judging the count |
 | A function inside the code you are judging runs later, in a context you cannot know | a callback written in a loop, a helper defined in a block | `visit.skipFunctions(visitor)` |
@@ -46,7 +51,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | An autofix that renames a deprecated member to the dump's preferred name | `FontSize` -> `TextSize` (enum vs number), `RemoveSelectionGroup` -> `SelectionGroup` (another class), `FindPartOnRay` -> `Raycast` (other arguments) | `replacement.dropIn(className, writtenName, member)`: only the same kind, arguments, types and yielding on the same class get a fix, plus the engine's own lowercase alias of a member (`brickColor` -> `BrickColor`), which is renamed whatever its type |
 | A "did you mean" for an unknown name | `Instance.new("ProcessService")` is a real internal class, not `PlacesService`; `Instance.new("part")` is `Part` | `suggest(name, candidates)` returns the closest name and whether it is certain (a case-insensitive exact match); put the name in the message, and attach a `suggestedfix` only when certain |
 | A file the user excluded | `ruleconfigs = { rule = { ignores = { "**/*.story.lua" } } }` | Nothing: lute skips the file before the rule runs. Do not add a rule option for it |
-| A rule that should be off unless a config turns it on | `ruleconfigs = { rule = { options = { enabled = true } } }` | `ignore.skipped(sourcepath, context.options, false)`, and add the rule to the table in `tests/ignore.test.luau` |
+| A rule that should be off unless a config turns it on | `ruleconfigs = { rule = { options = { enabled = true } } }` | `ignore.skipped(sourcepath, context.options, false)`, and give every rule a `CASES` entry in `tests/ignore.test.luau` (an off-by-default rule also sets `options = { enabled = true }` there) |
 
 ### What a rule's tests cover
 
