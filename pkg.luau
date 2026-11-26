@@ -8,7 +8,7 @@ return {
 			"*",
 		},
 		metadata = {
-			authors = { "Andrea Fletcher <afletcher@roblox.com>" },
+			authors = { "BitwiseAndrea <afletcher@roblox.com>" },
 			description = "Lute lint rules that check Luau against the Roblox engine API.",
 			repository = "https://github.com/Roblox/roblox-api-lints",
 			keywords = { "lint", "lute", "roblox", "api" },
