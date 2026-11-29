@@ -9,7 +9,7 @@ Work through this in order. Each step has caught real bugs in review.
 
 ## 1. Check what exists
 
-- Read lute's own options before adding a rule option: `lute lint --help`, and per-rule `ruleconfigs.<rule> = { ignores, off, severity, options }`. File exclusion is `ignores`; do not add a rule option for it. The only repo-wide option is `enabled` (`src/util/ignore.luau`).
+- Read lute's own options before adding a rule option: `lute lint --help`, and per-rule `ruleconfigs.<rule> = { ignores, off, severity, options }`. File exclusion is `ignores`; do not add a rule option for it. There is no on/off option: a rule that should be off by default goes in `src/optional_rules/`.
 - Read `src/util` and the helper table in CONTRIBUTING.md before writing a check. If the helper you need is generic, add it there, with a test and a table row. It never goes in a consumer repo.
 - Copy a small existing rule and its test (`src/rules/prefer_udim2_from_scale_or_offset.luau`, `tests/prefer_udim2_from_scale_or_offset.test.luau`).
 
@@ -20,7 +20,6 @@ Every rule has this shape (from `prefer_udim2_from_scale_or_offset.luau`, abridg
 ```luau
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local syntax = require("@std/syntax")
@@ -35,9 +34,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options) then
-		return {}
-	end
 	local violations = {}
 	local v = visitor.create()
 	v.visitExprCall = function(call: syntax.CstExprCall)
@@ -75,7 +71,7 @@ return table.freeze({ name = name, lint = lint })
 - `error`: the engine rejects or throws. Confirm it in the engine, not only in the API data.
 - `warning`: the engine accepts it but loses the value, or the data is a near miss, or the behavior was not checked in the engine.
 - `info`: style or robustness hints.
-- A rule too noisy to be on everywhere is off by default: `ignore.skipped(sourcepath, context.options, false)`; consumers set `options = { enabled = true }`. lute has no default-off flag. Every rule, on or off by default, needs a `CASES` entry in `tests/ignore.test.luau` with a snippet it reports (the test `the table above has a case for every rule` fails without one); an off-by-default rule also sets `options = { enabled = true }` there.
+- A rule too noisy to be on everywhere goes in `src/optional_rules/` instead of `src/rules/`: consumers turn it on by adding its file to `rulepaths`, and lute's `off = true` turns any rule off, so no rule has an on/off option. Every rule, optional or not, needs a `CASES` entry in `tests/every_rule.test.luau` with a snippet it reports (the test `the table above has a case for every rule` fails without one).
 
 ## 5. Autofix
 
@@ -98,9 +94,9 @@ Run the old and new rule over several repos before the PR and compare. For a rul
 ```sh
 tmp=$(mktemp -d)
 cp -R src/. "$tmp/src"                      # the dot copies src/.luaurc, which defines the aliases
-(cd "$tmp/src/rules" && ls | grep -v '^<rule>.luau$' | xargs rm)
+(cd "$tmp/src" && find rules optional_rules -name '*.luau' ! -name '<rule>.luau' -delete)
 cat > "$tmp/config.luau" <<EOS
-return { lute = { lint = { rulepaths = { "$tmp/src/rules" }, ruleconfigs = { <rule> = { options = { enabled = true } } } } } }
+return { lute = { lint = { rulepaths = { "$tmp/src/rules", "$tmp/src/optional_rules" } } } }
 EOS
 lute lint --no-default-lints -c "$tmp/config.luau" --json -o "$tmp/new.json" <repo dirs>
 ```

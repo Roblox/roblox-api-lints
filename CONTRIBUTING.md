@@ -51,7 +51,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | An autofix that renames a deprecated member to the dump's preferred name | `FontSize` -> `TextSize` (enum vs number), `RemoveSelectionGroup` -> `SelectionGroup` (another class), `FindPartOnRay` -> `Raycast` (other arguments) | `replacement.dropIn(className, writtenName, member)`: only the same kind, arguments, types and yielding on the same class get a fix, plus the engine's own lowercase alias of a member (`brickColor` -> `BrickColor`), which is renamed whatever its type |
 | A "did you mean" for an unknown name | `Instance.new("ProcessService")` is a real internal class, not `PlacesService`; `Instance.new("part")` is `Part` | `suggest(name, candidates)` returns the closest name and whether it is certain (a case-insensitive exact match); put the name in the message, and attach a `suggestedfix` only when certain |
 | A file the user excluded | `ruleconfigs = { rule = { ignores = { "**/*.story.lua" } } }` | Nothing: lute skips the file before the rule runs. Do not add a rule option for it |
-| A rule that should be off unless a config turns it on | `ruleconfigs = { rule = { options = { enabled = true } } }` | `ignore.skipped(sourcepath, context.options, false)`, and give every rule a `CASES` entry in `tests/ignore.test.luau` (an off-by-default rule also sets `options = { enabled = true }` there) |
+| A rule that should be off unless a config turns it on | `rulepaths = { ".../optional_rules/rule.luau" }` | Put the rule in `src/optional_rules/` instead of `src/rules/`. No rule option: lute loads only what `rulepaths` lists, and `ruleconfigs = { rule = { off = true } }` turns any rule off. Every rule, optional or not, needs a `CASES` entry in `tests/every_rule.test.luau` |
 
 ### What a rule's tests cover
 
@@ -61,6 +61,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 
 ## Releases
 
-A maintainer bumps `version` in `pkg.luau` and `rotriever.toml` in a pull request. Publishing is done by Roblox from the merged commit, so contributors never need registry access.
+A pull request that changes what users see adds an entry under **Unreleased** in `CHANGELOG.md`, with upgrade steps for anything breaking.
+A maintainer bumps `version` in `pkg.luau` and `rotriever.toml` in a pull request, and turns **Unreleased** into that version's heading. Publishing is done by Roblox from the merged commit, so contributors never need registry access.
 
 No module under `src` may start with `--!strict`: it overrides the `nocheck` that projects that type-check dependencies by default set for their packages, and the type checker then checks the rules. `tests/published_sources.test.luau` fails if one does. Lute still checks the files strictly through the repo's `.luaurc`.

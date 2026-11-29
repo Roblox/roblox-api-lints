@@ -28,9 +28,9 @@ the live engine build. The API snapshot is regenerated per engine release.
 | `wrong_argument_count` | error | method calls with too few arguments (`part:FindFirstChild()`); `options.reportExtra = true` also warns about extra ones, which the engine ignores. Needs a Full API dump: a docs-only config has no argument data |
 | `comparison_type_mismatch` | error | a property compared with a literal of another type, which is always false (`==`) or always true (`~=`): `part.Material == "Plastic"` (an EnumItem never equals a string; fix `Enum.Material.Plastic`), `part.Name == 5`, `part.Anchored == "true"`. `nil` is left alone. Needs a Full API dump |
 | `yield_in_unyieldable` | error / warning | a yield inside a function the engine runs where yielding throws: a `table.sort` comparator, a `string.gsub` callback, a metamethod other than `__call` (`__index`, `__tostring`, ...) or a generic-for iterator function. `task.wait()`, `wait()`, `coroutine.yield()` and `event:Wait()` are errors; a method the dump tags `Yields` (`GetProductInfo`, `WaitForChild`) is a warning. Only calls written directly in the function are found. Needs a Full API dump for the methods |
-| `wait_for_child_no_timeout` | info, **off by default** | `:WaitForChild(name)` with no timeout (`workspace:WaitForChild("Folder")`, `character:WaitForChild("Humanoid")`): it waits forever if the child never appears, and the engine only warns after 5 seconds. A second argument of any kind counts as a timeout. No fix, since the wait and the nil handling are the author's call. The receiver does not have to be resolved, since nothing but an Instance has a method of this name; `options.resolvedOnly = true` reports only receivers known to be an Instance. `script:WaitForChild(...)` is left alone, since a script's own children ship with it. A robustness hint rather than a bug, and noisy where most waits are deliberate, so it is `info` and off until enabled with `ruleconfigs = { wait_for_child_no_timeout = { options = { enabled = true } } }`; raise it with `severity = "warning"` |
+| `wait_for_child_no_timeout` | info, **optional** | `:WaitForChild(name)` with no timeout (`workspace:WaitForChild("Folder")`, `character:WaitForChild("Humanoid")`): it waits forever if the child never appears, and the engine only warns after 5 seconds. A second argument of any kind counts as a timeout. No fix, since the wait and the nil handling are the author's call. The receiver does not have to be resolved, since nothing but an Instance has a method of this name; `options.resolvedOnly = true` reports only receivers known to be an Instance. `script:WaitForChild(...)` is left alone, since a script's own children ship with it. A robustness hint rather than a bug, and noisy where most waits are deliberate, so it is `info` and optional: add `optional_rules/wait_for_child_no_timeout.luau` to `rulepaths` to turn it on, and raise it with `severity = "warning"` |
 | `service_via_dot` | info | a service read as a child of `game` (`game.Players`, `game.CoreGui`) instead of `game:GetService("Players")`: the child lookup errors for a service that has not been created yet and misses one that was renamed. Only a bare `game` and a name that is a service class are checked. Autofix to `game:GetService("X")`. Left alone: `game.Workspace` and `game.RunService`, which are real properties of DataModel; a write (`game.Players = x`) and a name in a function statement (`function game.Players.Remote.OnServerInvoke()`), where the fix would not parse; and code in a parallel phase, where `GetService` is not safe to call. `options.allow` lists more services to leave alone. A robustness hint, so `info` |
-| `services_at_top` | info, **off by default** | Services declared once, at the top of the file, in alphabetical order. Reports a block of `local X = game:GetService("X")` lines that is out of order (a blank line starts a new block; a comment above a line moves with it; the file header stays), a `local X = game:GetService("X")` after other code, and `game:GetService("X")` used inline. `lute lint --auto-fix` sorts the block, moves a late declaration up, turns an inline use into the local's name and adds the local to the top (a new block above the first statement if there is none), all in one pass. A call is moved only when it runs on every load: at the top level, outside a function, not in a branch or loop body, not on the right of `and` / `or` or in an `if` expression's branch, not inside `typeof` (types are erased), and not after a top-level `return` that can skip it. The condition of an `if` or `while`, a `for`'s bounds and iterator, a `repeat` body, and the left of `and` / `or` do run, so those are moved. A late declaration after a top-level `return` is not reported, and a class that exists but is not a service (such as `"Player"`) is left to `invalid_class_name`. A use that may not run is still renamed to the local when the file already declares it at the top, and is otherwise left alone and not reported. A `GetService` inside `pcall` / `xpcall` is left alone, and a name the file already uses for something else (or that is bound again or reassigned) is reported without a fix, as are a use above the first block, a `GetService` call on a line of its own, and a line another rule fixes (`game:getService`, a misspelled service). Style only, so enable it with `ruleconfigs = { services_at_top = { options = { enabled = true } } }` |
+| `services_at_top` | info, **optional** | Services declared once, at the top of the file, in alphabetical order. Reports a block of `local X = game:GetService("X")` lines that is out of order (a blank line starts a new block; a comment above a line moves with it; the file header stays), a `local X = game:GetService("X")` after other code, and `game:GetService("X")` used inline. `lute lint --auto-fix` sorts the block, moves a late declaration up, turns an inline use into the local's name and adds the local to the top (a new block above the first statement if there is none), all in one pass. A call is moved only when it runs on every load: at the top level, outside a function, not in a branch or loop body, not on the right of `and` / `or` or in an `if` expression's branch, not inside `typeof` (types are erased), and not after a top-level `return` that can skip it. The condition of an `if` or `while`, a `for`'s bounds and iterator, a `repeat` body, and the left of `and` / `or` do run, so those are moved. A late declaration after a top-level `return` is not reported, and a class that exists but is not a service (such as `"Player"`) is left to `invalid_class_name`. A use that may not run is still renamed to the local when the file already declares it at the top, and is otherwise left alone and not reported. A `GetService` inside `pcall` / `xpcall` is left alone, and a name the file already uses for something else (or that is bound again or reassigned) is reported without a fix, as are a use above the first block, a `GetService` call on a line of its own, and a line another rule fixes (`game:getService`, a misspelled service). Style only, so it is optional: add `optional_rules/services_at_top.luau` to `rulepaths` to turn it on |
 | `restricted_security` | error | `PluginSecurity` / `RobloxScriptSecurity` members used from the wrong context, except those guarded by `pcall` / `xpcall` (`options.context = "game" \| "plugin" \| "commandbar"`) |
 
 ### Skipping files for one rule
@@ -47,15 +47,25 @@ Use it for code that is meant to use old APIs, such as compat shims, migration f
 
 ### Turning a rule on or off
 
-Every rule accepts `enabled`, which turns it on (`true`) or off (`false`) whatever its default. Most rules are on by default; a rule that is too noisy for that is off until asked for (the table marks it "off by default"):
+The rules use lute's own switches; no rule has an option for this.
 
-```luau
-ruleconfigs = {
-	wait_for_child_no_timeout = { options = { enabled = true } },
-}
-```
+- **Default rules** live in `rules/`, and pointing `rulepaths` at that folder turns all of them on.
+- **Optional rules** live in `optional_rules/`. They are too noisy to be on everywhere, so they are off until a project lists the file (the table marks them "optional"):
 
-lute's own `off = true` still turns any rule off.
+  ```luau
+  rulepaths = {
+  	"./Packages/_Index/RobloxApiLints/RobloxApiLints/rules",
+  	"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout.luau",
+  },
+  ```
+
+- **Any rule** turns off with lute's `off`:
+
+  ```luau
+  ruleconfigs = {
+  	deprecated_api = { off = true },
+  }
+  ```
 
 Most violations carry a `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.

@@ -60,7 +60,6 @@
 local api = require("@api")
 local calls = require("@util/calls")
 local datatypeCall = require("@util/datatype_call")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local literal = require("@util/literal")
 local path = require("@std/path")
@@ -134,9 +133,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options) then
-		return {}
-	end
 	local violations = {}
 	local resolver = resolve.create(root)
 	-- Where each reported connect sits in `violations`, so a warning from an inner loop can replace the `info` an outer loop

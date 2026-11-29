@@ -23,12 +23,12 @@ Run it from the repo root. The version matters: `foreman.toml` pins it (`lute --
 ## Rules of the road
 
 - Look in `src/util` before writing a helper, and add a new generic helper there with a row in CONTRIBUTING's table. Copies of a check drift and one misses a case.
-- Do not add a rule option for something lute already provides: per-rule `ignores` (globs), `off = true`, `severity`, `--rules`, `--auto-fix`, `-c`. The one repo-wide option is `enabled`, handled by `src/util/ignore.luau`. A per-rule `ignoreFiles` option was added once and removed.
+- Do not add a rule option for something lute already provides: per-rule `ignores` (globs), `off = true`, `severity`, `--rules`, `--auto-fix`, `-c`. There is no repo-wide on/off option: a rule that should be off by default goes in `src/optional_rules/`, which consumers opt into through `rulepaths`. Per-rule `ignoreFiles` and repo-wide `enabled` options were added once and removed.
 - Generic lint code belongs in this repo or in lute, never in a project that uses the rules.
 - Report only what you are sure is wrong. A missed case is cheap; a false positive teaches people to ignore the rule.
 - An autofix is a drop-in or does not exist. Never rewrite a name inside a `require(...)` path. Never delete a comment with a fix.
 - No module under `src` may start with `--!strict` or `--!nonstrict` (`tests/published_sources.test.luau` enforces it).
-- A rule change updates, in the same PR: the rule's header comment, its README table row, the CONTRIBUTING table if it adds a helper or a case, and its tests. Every rule needs an entry in the `CASES` table in `tests/ignore.test.luau` (a snippet it reports; `lute test tests` fails for a rule without one), and a rule that is off by default also sets `options = { enabled = true }` there.
+- A rule change updates, in the same PR: the rule's header comment, its README table row, the CONTRIBUTING table if it adds a helper or a case, and its tests. Every rule, in `src/rules/` or `src/optional_rules/`, needs an entry in the `CASES` table in `tests/every_rule.test.luau` (a snippet it reports; `lute test tests` fails for a rule without one).
 - Do not bump the version in a feature PR. Releases are their own PR.
 - Show a new test fails without the change (revert the fix, run, restore).
 - Keep this guidance and the skills durable: describe how things behave, not the state of an open PR or a fix in flight ("until X merges", "currently still does Y"). Fix the code, then write the rule down once it is true.

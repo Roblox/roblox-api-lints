@@ -9,7 +9,6 @@
 
 local api = require("@api")
 local guarded = require("@util/guarded")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
@@ -32,9 +31,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options) then
-		return {}
-	end
 	local violations = {}
 	local resolver = resolve.create(root)
 	local contextName = (context.options.context :: string?) or "game"

@@ -12,13 +12,13 @@ description: Run one roblox-api-lints rule's autofix on a real codebase safely a
 ```sh
 tmp=$(mktemp -d)
 cp -R src/. "$tmp/src"                       # `.` matters: it copies src/.luaurc
-(cd "$tmp/src/rules" && ls | grep -v '^prefer_udim2_from_scale_or_offset.luau$' | xargs rm)
+(cd "$tmp/src" && find rules optional_rules -name '*.luau' ! -name 'prefer_udim2_from_scale_or_offset.luau' -delete)
 cat > "$tmp/config.luau" <<EOS
-return { lute = { lint = { rulepaths = { "$tmp/src/rules" }, ruleconfigs = { prefer_udim2_from_scale_or_offset = { options = { enabled = true } } } } } }
+return { lute = { lint = { rulepaths = { "$tmp/src/rules", "$tmp/src/optional_rules" } } } }
 EOS
 ```
 
-The `enabled = true` entry makes a rule that is off by default (`services_at_top`, `wait_for_child_no_timeout`) run; without it such a rule reports nothing and the run looks clean. It does no harm for a rule that is on by default. Keep `api/`, `util/` and `.luaurc`. `.luaurc` is a dotfile and carries the `@api` and `@util` aliases; without it the rule fails to load with `@api is not a valid alias`. Add `ignores = { ... }` to the config for vendored `Packages`, generated or minified files (they crash lute's printer), and `*.story.lua`, `*.spec.lua`, `*.test.lua` if the consumer lints them separately.
+Listing `optional_rules` loads the optional rules (`services_at_top`, `wait_for_child_no_timeout`) too; consumers list only the optional files they want. Keep `api/`, `util/` and `.luaurc`. `.luaurc` is a dotfile and carries the `@api` and `@util` aliases; without it the rule fails to load with `@api is not a valid alias`. Add `ignores = { ... }` to the config for vendored `Packages`, generated or minified files (they crash lute's printer), and `*.story.lua`, `*.spec.lua`, `*.test.lua` if the consumer lints them separately.
 
 Always pass `--no-default-lints` and `-c "$tmp/config.luau"` from a directory that has no other `.config.luau` you rely on.
 

@@ -2,14 +2,13 @@
 local fs = require("@std/fs")
 local test = require("@std/test")
 
-local servicesAtTop = require("@rules/services_at_top")
+local servicesAtTop = require("@optional_rules/services_at_top")
 
 local helpers = require("./helpers")
 
-local ON = { enabled = true }
 
 local function check(src: string): { any }
-	return helpers.violations(servicesAtTop, src, ON)
+	return helpers.violations(servicesAtTop, src)
 end
 
 -- Applies the suggested fixes the way `lute lint --auto-fix` does: spans are 1-based lines and columns, applied from the
@@ -58,12 +57,6 @@ local function declaration(service: string): string
 end
 
 test.suite("services_at_top", function(suite)
-	suite:case("is off unless options.enabled is true", function(assert)
-		local src = declaration("Workspace") .. declaration("Players")
-		assert.eq(#helpers.violations(servicesAtTop, src), 0)
-		assert.eq(#helpers.violations(servicesAtTop, src, { enabled = true }), 1)
-	end)
-
 	suite:case("leaves a sorted block alone", function(assert)
 		assert.eq(#check(declaration("Players") .. declaration("Workspace") .. "print(Players)\n"), 0)
 		assert.eq(#check("local x = 1\n"), 0)
@@ -433,7 +426,7 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("its fixes do not overlap the fixes of every other rule", function(assert)
-		local rules = {}
+		local rules = { servicesAtTop :: any }
 		for _, file in fs.listDirectory("src/rules") do
 			if file.name:match("%.luau$") then
 				table.insert(rules, require(`@rules/{file.name:gsub("%.luau$", "")}`) :: any)
@@ -442,8 +435,7 @@ test.suite("services_at_top", function(suite)
 		local function fixedByAll(src: string): string
 			local found = {}
 			for _, rule in rules do
-				local options = if rule.name == "services_at_top" then ON else {}
-				for _, v in helpers.violations(rule, src, options) do
+				for _, v in helpers.violations(rule, src) do
 					table.insert(found, v)
 				end
 			end
