@@ -82,6 +82,13 @@ test.suite("service_via_dot", function(suite)
 	suite:case("leaves a read in a parallel phase, where GetService is not safe", function(assert)
 		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal p = game.Players"), 0)
 		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal p = game.Players.LocalPlayer"), 0)
+		-- The same for a name written as an index.
+		assert.eq(#violations(serviceViaDot, 'task.desynchronize()\nlocal p = game["Players"]'), 0)
+		assert.eq(
+			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game['Players']\nend)"),
+			0
+		)
+		assert.eq(#violations(serviceViaDot, 'local p = game["Players"]\ntask.desynchronize()'), 1)
 		assert.eq(
 			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game.Players\nend)"),
 			0
@@ -120,30 +127,68 @@ test.suite("service_via_dot", function(suite)
 
 	suite:case("leaves a receiver that is not the bare game global", function(assert)
 		assert.eq(#violations(serviceViaDot, "local _ = workspace.Players"), 0)
-		assert.eq(#violations(serviceViaDot, "local g = game\nlocal _ = g.Players"), 0)
+		-- A local that may not hold the DataModel when it is read.
+		assert.eq(#violations(serviceViaDot, "local g = game\ng = other\nlocal _ = g.Players"), 0)
+		assert.eq(#violations(serviceViaDot, "local function f(g) return g.Players end"), 0)
+		assert.eq(#violations(serviceViaDot, "local _ = game[name]"), 0)
 		assert.eq(#violations(serviceViaDot, "local _ = other.Players"), 0)
 		assert.eq(#violations(serviceViaDot, "local _ = game.Parent.Players"), 0)
+	end)
+
+	suite:case("reports a name written as an index, and fixes it", function(assert)
+		local found = violations(serviceViaDot, 'local _ = game["Players"]')
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, 'game["Players"] looks up a child', 1, true), nil)
+		assert.eq(fixed('local _ = game["Players"].LocalPlayer'), 'local _ = game:GetService("Players").LocalPlayer')
+		assert.eq(#violations(serviceViaDot, "local _ = game['Lighting']"), 1)
+		-- A real property, a write and a name that is not a service are left alone, as with `.`.
+		assert.eq(#violations(serviceViaDot, 'local _ = game["Workspace"]'), 0)
+		assert.eq(#violations(serviceViaDot, 'game["Players"] = 1'), 0)
+		assert.eq(#violations(serviceViaDot, 'local _ = game["Foo"]'), 0)
+	end)
+
+	suite:case("reports a DataModel held in a never-reassigned local, and fixes it on that local", function(assert)
+		local found = violations(serviceViaDot, "local DataModel = game\nlocal _ = DataModel.Players")
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, 'Use DataModel:GetService("Players")', 1, true), nil)
+		assert.eq(helpers.fixes(serviceViaDot, "local DataModel = game\nlocal _ = DataModel.Players"), { 'DataModel:GetService("Players")' })
+		assert.eq(#violations(serviceViaDot, "local a = game\nlocal b = a\nlocal _ = b.Players"), 1)
+		assert.eq(#violations(serviceViaDot, "local g = (game)\nlocal _ = g.Players"), 1)
+	end)
+
+	suite:case("reports a read with a comment inside it, with no fix", function(assert)
+		assert.eq(helpers.fixes(serviceViaDot, 'local _ = game[--[[why]] "Players"]'), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game -- note\n:: any).CoreGui"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = game. --[[x]] Players"), { "<none>" })
+		-- A comment before or after the read is outside what the fix replaces.
+		assert.eq(helpers.fixes(serviceViaDot, 'local _ = game["Players"] -- after'), { 'game:GetService("Players")' })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = --[[before]] game.Players"), { 'game:GetService("Players")' })
+	end)
+
+	suite:case("reports a service read off a parenthesized game", function(assert)
+		assert.eq(#violations(serviceViaDot, "local _ = (game).Players"), 1)
+		assert.eq(fixed("local _ = (game).Players"), 'local _ = game:GetService("Players")')
+		-- A cast to `any` stays on the result, so strict code that reads unlisted children still type-checks.
+		assert.eq(
+			fixed("local _ = (game :: any).CoreGui.RobloxGui"),
+			'local _ = (game:GetService("CoreGui") :: any).RobloxGui'
+		)
+		assert.eq(fixed("local _ = ((game) :: any).CoreGui"), 'local _ = (game:GetService("CoreGui") :: any)')
+		-- Any other cast is reported with no fix.
+		assert.eq(#violations(serviceViaDot, "local _ = (game :: DataModel).Players"), 1)
+		-- An alias whose own type has no `GetService` gets no fix, wherever the cast or annotation is.
+		assert.eq(helpers.fixes(serviceViaDot, "local dm = game :: Instance\nlocal _ = (dm :: any).Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local dm: Instance = game\nlocal _ = dm.Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local a: Instance = game\nlocal b = a\nlocal _ = b.Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local dm = game :: any\nlocal _ = dm.Players"), { 'dm:GetService("Players")' })
+		assert.eq(helpers.fixes(serviceViaDot, "local dm: DataModel = game\nlocal _ = dm.Players"), { 'dm:GetService("Players")' })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game :: DataModel).Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game :: typeof(game)).Players"), { "<none>" })
 	end)
 
 	suite:case("leaves a write, where the fix would not be valid code", function(assert)
 		assert.eq(#violations(serviceViaDot, "game.Players = 1"), 0)
 		assert.eq(#violations(serviceViaDot, "game.Players += 1"), 0)
 		assert.eq(#violations(serviceViaDot, "function game.Players() end"), 0)
-	end)
-end)
-
--- Every case below reads a service as a child of game and is not reported today. They assert 0 on purpose; when one
--- starts being found, this test fails: move the case into the suite above and change its count to 1.
-test.suite("service_via_dot known gaps", function(suite)
-	suite:case("misses a name written as an index", function(assert)
-		assert.eq(#violations(serviceViaDot, 'local _ = game["Players"]'), 0)
-	end)
-
-	suite:case("misses a DataModel held in a local", function(assert)
-		assert.eq(#violations(serviceViaDot, "local DataModel = game\nlocal _ = DataModel.Players"), 0)
-	end)
-
-	suite:case("misses a service read off a parenthesized game", function(assert)
-		assert.eq(#violations(serviceViaDot, "local _ = (game).Players"), 0)
 	end)
 end)
