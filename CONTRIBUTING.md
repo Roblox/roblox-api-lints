@@ -42,6 +42,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | Parentheses and casts do not change a value | `(script)` and `script :: Instance` are `script` | `literal.unwrap` |
 | A fix that replaces the text inside a string literal | `p:GetPropertyChangedSignal("COLOR")`: the value token starts on the quote, so its location is not the name | `literal.contentSpan(str)` |
 | A name that is written, not read | `a.b = 1`, `a.b += 1`, and in `function a.b.c()` every link of the name | `writes.targets(root, functionNames)`; `writes.assignments(stat)` pairs each target with its value |
+| A fix that rewrites a whole node would delete a comment inside it | `game[--[[why]] "Players"]`, `UDim2.new(0, 1 --[[px]], 0, 2)` | `datatype_call.hasCommentIn(node, lastToken)`; `hasComment(call)` for a call. Report anyway, without the fix |
 | An argument count you cannot know | a trailing `...` or `unpack(t)` can pass more than the call shows | `calls.args(call)` for the list, `calls.mayExpand(args)` before judging the count |
 | A function inside the code you are judging runs later, in a context you cannot know | a callback written in a loop, a helper defined in a block | `visit.skipFunctions(visitor)` |
 | Code that runs in a parallel phase (after `task.desynchronize()`, in a `ConnectParallel` callback) | `GetService` is `Unsafe` there, a child read is not | `parallel.statements(root)` |

@@ -14,6 +14,10 @@ User-facing changes in each release. Feature PRs add their entry under **Unrelea
   - Replace `options = { enabled = false }` with `off = true`.
   - Replace `options = { enabled = true }` on `wait_for_child_no_timeout` or `services_at_top` with a `rulepaths` entry for `optional_rules/<rule>.luau`.
 
+### Changes
+
+- `service_via_dot` finds a service read as an index (`game["Players"]`), off a parenthesized or cast `game` (`(game :: any).CoreGui`), and off a never-reassigned local that holds `game` (`local DataModel = game`). The fix keeps a cast to `any` on the call (`(game:GetService("CoreGui") :: any)`), and there is no fix under any other cast.
+
 ## 0.5.1 (2026-11-24)
 
 - `connect_in_loop` reports a `Connect` under a condition it can't judge as info, and its one-pass and one-shot exemptions are tighter.
