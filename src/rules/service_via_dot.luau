@@ -11,10 +11,10 @@
 -- The DataModel is `game`, in parentheses or cast (`(game :: any).CoreGui`), or a local that holds it and is never
 -- reassigned (`local DataModel = game`, fixed to `DataModel:GetService(...)`). The name may be written as an index with a
 -- string (`game["Players"]`). A cast to `any` stays on the fixed call, so strict code that reads children the API does
--- not list still type-checks. There is no fix under any other cast, through a local typed as something with no `GetService`
--- (`local dm: Instance = game`), or when a comment sits inside the read, which the fix would delete. Only a name that is a service class in the API
--- data is checked, so `game.Foo` and a child that happens to share a service's name in a place with no such service
--- are not reported. Left alone:
+-- not list still type-checks. There is no fix under any other cast, through a local typed as something with no
+-- `GetService` (`local dm: Instance = game`), or when a comment sits inside the read, which the fix would delete. Only a
+-- name that is a service class in the API data is checked, so `game.Foo` and a child that happens to share a service's
+-- name in a place with no such service are not reported. Left alone:
 --
 --   * `game.Workspace` and `game.RunService`, which are real read-only properties of DataModel, not child lookups.
 --   * A write (`game.Players = x`) and a name in a function statement (`function game.Players.Remote.OnServerInvoke()`),
