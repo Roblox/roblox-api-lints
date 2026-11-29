@@ -7,8 +7,8 @@
 --   	local n = #game:GetService("Players"):GetPlayers()   info: used inline instead of through a local at the top
 --   end
 --
--- Three things are reported. All are style, so the rule is off until a project asks for it
--- (`ruleconfigs = { services_at_top = { options = { enabled = true } } }`):
+-- Three things are reported. All are style, so the rule lives in optional_rules and is off until a project adds this
+-- file to lute's `rulepaths`:
 --
 --   * a block of `local X = game:GetService("X")` lines that is not in alphabetical order by service name. A block is
 --     the lines with no blank line between them; a blank line starts a new block, so groups the author kept apart are
@@ -56,7 +56,6 @@
 -- load, either way, so nothing that did not fail before can fail now, for any service, and no list of services is needed.
 
 local api = require("@api")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local printer = require("@std/syntax/printer")
@@ -127,9 +126,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options, false) then
-		return {}
-	end
 	local resolver = resolve.create(root)
 
 	-- `game:GetService("S")` -> "S".

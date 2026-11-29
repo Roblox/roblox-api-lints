@@ -2,6 +2,7 @@
     "aliases": {
         "api": "./api",
         "util": "./util",
-        "rules": "./rules"
+        "rules": "./rules",
+        "optional_rules": "./optional_rules"
     }
 }

@@ -3,7 +3,6 @@
 -- difference, since an unknown name may be real but missing from the API snapshot.
 
 local api = require("@api")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local suggest = require("@util/suggest")
@@ -23,9 +22,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options) then
-		return {}
-	end
 	local violations = {}
 
 	local function report(node: syntax.CstExprIndexName, message: string, target: string, candidates: { string })

@@ -15,13 +15,12 @@
 --
 -- This is a robustness hint, not a bug: waiting forever is correct for a child that is guaranteed to arrive (a
 -- sibling module, a child the same script creates), so it is `info`, and it is off until asked for: most code that
--- waits does so on purpose, so the hint is noise unless a project wants to audit its waits. Turn it on with the
--- `enabled` option every rule has (see @util/ignore): `ruleconfigs = { wait_for_child_no_timeout = { options = {
--- enabled = true } } }`, and raise it with `severity = "warning"`.
+-- waits does so on purpose, so the hint is noise unless a project wants to audit its waits. That is why it lives in
+-- optional_rules: add this file to lute's `rulepaths` to turn it on, and raise it with
+-- `ruleconfigs = { wait_for_child_no_timeout = { severity = "warning" } }`.
 
 local api = require("@api")
 local calls = require("@util/calls")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local literal = require("@util/literal")
 local path = require("@std/path")
@@ -38,9 +37,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options, false) then
-		return {}
-	end
 	local violations = {}
 	local resolver = resolve.create(root)
 

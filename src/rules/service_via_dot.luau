@@ -23,7 +23,6 @@
 -- `ruleconfigs = { service_via_dot = { severity = "warning" } }`, or silence it with `{ off = true }`.
 
 local api = require("@api")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local parallel = require("@util/parallel")
 local path = require("@std/path")
@@ -41,9 +40,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options) then
-		return {}
-	end
 	local violations = {}
 
 	local allowed: { [string]: true } = {}

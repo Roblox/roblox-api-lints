@@ -2,41 +2,13 @@
 local test = require("@std/test")
 
 local fs = require("@std/fs")
-local ignore = require("@util/ignore")
 local parser = require("@std/syntax/parser")
 local path = require("@std/path")
 
 local helpers = require("./helpers")
 
-test.suite("ignore.skipped", function(suite)
-	local function skipped(options: { [string]: unknown }, enabledByDefault: boolean?): boolean
-		return ignore.skipped(path.resolve("a.lua"), options, enabledByDefault)
-	end
-
-	suite:case("runs a rule unless it is turned off", function(assert)
-		assert.eq(skipped({}), false)
-		assert.eq(skipped({ enabled = true }), false)
-		assert.eq(skipped({ enabled = false }), true)
-	end)
-
-	suite:case("a rule that is off by default runs only when enabled is true", function(assert)
-		assert.eq(skipped({}, false), true)
-		assert.eq(skipped({ enabled = false }, false), true)
-		assert.eq(skipped({ enabled = true }, false), false)
-	end)
-
-	suite:case("ignores an enabled that is not a boolean", function(assert)
-		assert.eq(skipped({ enabled = "no" }), false)
-		assert.eq(skipped({ enabled = "yes" }, false), true)
-	end)
-
-	suite:case("does not skip a file for an ignoreFiles option, which lute's per-rule ignores replaced", function(assert)
-		assert.eq(skipped({ ignoreFiles = { "a.lua" } }), false)
-	end)
-end)
-
-test.suite("enabled in a rule", function(suite)
-	-- One snippet per rule that the rule reports, so each rule can be run with `enabled` set both ways.
+test.suite("every rule", function(suite)
+	-- One snippet per rule that the rule reports, including the optional ones lute loads only from `rulepaths`.
 	local TYPES = helpers.config({ dump = "tests/fixtures/types-dump.json" })
 	local PART = 'local p = Instance.new("Part")\n'
 	local CASES: { [string]: { src: string, globals: { [string]: unknown }?, options: { [string]: unknown }? } } = {
@@ -55,10 +27,8 @@ test.suite("enabled in a rule", function(suite)
 		property_type_mismatch = { src = PART .. "p.Size = 5", globals = TYPES },
 		restricted_security = { src = "game:GetService('Selection'):Get()" },
 		service_via_dot = { src = "local _ = game.Players" },
-		-- Off by default, so the case turns it on.
 		services_at_top = {
 			src = 'local Workspace = game:GetService("Workspace")\nlocal Players = game:GetService("Players")\nprint(Players, Workspace)\n',
-			options = { enabled = true },
 		},
 		suspicious_udim2_new = { src = "local _ = UDim2.new(1, 1)" },
 		unknown_datatype_member = { src = "local _ = Vector3.nwe(1, 2, 3)" },
@@ -67,29 +37,41 @@ test.suite("enabled in a rule", function(suite)
 		unsafe_in_parallel = {
 			src = PART .. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\nend)",
 		},
-		-- Off by default, so the case turns it on.
-		wait_for_child_no_timeout = { src = PART .. 'p:WaitForChild("Mesh")', options = { enabled = true } },
+		wait_for_child_no_timeout = { src = PART .. 'p:WaitForChild("Mesh")' },
 		wrong_argument_count = { src = PART .. "p:FindFirstChild()" },
 		yield_in_unyieldable = { src = "table.sort({}, function(a, b) task.wait() return true end)" },
 	}
 
-	suite:case("every rule honors enabled = false, and enabled = true overrides a rule that is off by default", function(assert)
-		for name, case in CASES do
-			local rule = require(`@rules/{name}`)
-			local function count(options: { [string]: unknown }): number
-				return #rule.lint(parser.parse(case.src).root, path.resolve("src/a.lua"), { globals = case.globals or {}, options = options })
+	-- Rule files live in src/rules (on whenever that folder is in `rulepaths`) or src/optional_rules (on only when a
+	-- project lists the file); the folder, not an option, decides.
+	local FOLDERS = { rules = "src/rules", optional_rules = "src/optional_rules" }
+
+	local function ruleNames(): { [string]: string }
+		local names = {}
+		for alias, folder in FOLDERS do
+			for _, file in fs.listDirectory(folder) do
+				if file.name:match("%.luau$") then
+					names[(file.name:gsub("%.luau$", ""))] = alias
+				end
 			end
-			assert.eq(count({ enabled = false }), 0, `{name}: enabled = false should turn it off`)
-			assert.eq(count({ enabled = true }) > 0, true, `{name}: enabled = true should report`)
+		end
+		return names
+	end
+
+	suite:case("every rule reports its case with no options set", function(assert)
+		for name, alias in ruleNames() do
+			local case = CASES[name]
+			if case then
+				local rule = require(`@{alias}/{name}`)
+				local found = rule.lint(parser.parse(case.src).root, path.resolve("src/a.lua"), { globals = case.globals or {}, options = case.options or {} })
+				assert.eq(#found > 0, true, `{name}: should report its case`)
+			end
 		end
 	end)
 
 	suite:case("the table above has a case for every rule, so a new rule cannot be left out", function(assert)
-		for _, file in fs.listDirectory("src/rules") do
-			if file.name:match("%.luau$") then
-				local name = file.name:gsub("%.luau$", "")
-				assert.neq(CASES[name], nil, `{name} has no case; add one to CASES`)
-			end
+		for name in ruleNames() do
+			assert.neq(CASES[name], nil, `{name} has no case; add one to CASES`)
 		end
 	end)
 end)

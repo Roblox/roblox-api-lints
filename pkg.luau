@@ -2,7 +2,7 @@ return {
 	registry = "https://apis.simulprod.com/luau-package-manager",
 	package = {
 		name = "RobloxApiLints",
-		version = "0.5.1",
+		version = "0.6.0",
 		content_root = "src",
 		files = {
 			"*",

@@ -16,7 +16,6 @@
 
 local api = require("@api")
 local declarations = require("@util/declarations")
-local ignore = require("@util/ignore")
 local lintTypes = require("@std/commands/lint/types")
 local literal = require("@util/literal")
 local path = require("@std/path")
@@ -54,9 +53,6 @@ local function lint(
 	context: lintTypes.RuleContext
 ): { lintTypes.LintViolation }
 	api.use(context)
-	if ignore.skipped(sourcepath, context.options) then
-		return {}
-	end
 	local violations = {}
 	local resolver = resolve.create(root)
 

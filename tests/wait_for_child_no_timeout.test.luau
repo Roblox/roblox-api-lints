@@ -1,20 +1,15 @@
 --!strict
 local test = require("@std/test")
 
-local waitForChildNoTimeout = require("@rules/wait_for_child_no_timeout")
+local waitForChildNoTimeout = require("@optional_rules/wait_for_child_no_timeout")
 
 local helpers = require("./helpers")
 local violations = helpers.violations
 
 local PRELUDE = 'local Players = game:GetService("Players")\nlocal part = Instance.new("Part")\n'
 
--- The rule is off unless `enabled` is set, so the cases turn it on.
 local function withOptions(extra: { [string]: unknown }?): { [string]: unknown }
-	local options: { [string]: unknown } = { enabled = true }
-	for key, value in extra or {} do
-		options[key] = value
-	end
-	return options
+	return extra or {}
 end
 
 local function check(src: string): { any }
@@ -22,14 +17,6 @@ local function check(src: string): { any }
 end
 
 test.suite("wait_for_child_no_timeout", function(suite)
-	suite:case("is off unless options.enabled is true", function(assert)
-		local src = PRELUDE .. 'local _ = part:WaitForChild("Mesh")'
-		assert.eq(#violations(waitForChildNoTimeout, src), 0)
-		assert.eq(#violations(waitForChildNoTimeout, src, { enabled = false }), 0)
-		assert.eq(#violations(waitForChildNoTimeout, src, { enabled = "yes" }), 0)
-		assert.eq(#violations(waitForChildNoTimeout, src, { enabled = true }), 1)
-	end)
-
 	suite:case("reports a WaitForChild with one argument on a known Instance", function(assert)
 		assert.eq(#check('local _ = workspace:WaitForChild("Baseplate")'), 1)
 		assert.eq(#check('local _ = part:WaitForChild("Mesh")'), 1)
