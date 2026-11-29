@@ -35,13 +35,22 @@
 --     counts only for the loop it leaves, so an inner loop's `break` does not hide a connect an outer loop repeats.
 --   * The connect is not in a branch that sets what its `if` condition reads (a call, a property, an assigned variable
 --     or a loop variable): `if not connected then connected = true ev:Connect(f) end` runs once. So does `if i == 1`
---     on a numeric `for` counter the body does not reassign. A branch that does not set the flag (an `else` after
---     it), and a changing condition that sets nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`),
---     cannot be judged and is reported as `info`.
+--     on a numeric `for` counter the body does not reassign, though only for that loop: an outer loop enters it every
+--     pass, so to the outer loop the block repeats when `1` is the inner loop's start. The flag must be the same path
+--     the block writes (`item.used = true` does not set `item.ready`), not a value the loop makes new or keyed by one
+--     (`seen[p]` guards once per `p`), and not written only in a function the block defines. A branch that does not set the flag (an `else` after it), and a changing
+--     condition that sets nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`), cannot be judged and is
+--     reported as `info`. What follows an `if` whose only branch ends in `return`, `break` or `continue` is that
+--     `if`'s `else`: `if done then return end done = true ev:Connect(f)` runs once.
 --   * The loop can run more than once: `repeat ... until true`, `while false` and `for i = 1, 1` are not checked.
 --
 -- A function written inside the loop is not searched (it may run later, or never), and a `Connect` in an event
 -- handler that fires repeatedly is not a loop here. `Once` is not checked, since it disconnects itself.
+--
+-- A call statement to a `local function` that is never reassigned is followed one call deep, as if its body were in
+-- the loop: `local function setup() part.Touched:Connect(f) end` ... `while true do setup() end` is reported. Its
+-- parameters and locals count as new on each call, a `return` ends only the call, and a connection it stores is left
+-- alone, since the caller may read it.
 --
 -- What it misses, on purpose. Each is a real leak that cannot yet be told from a case that is fine, and is pinned by
 -- a test in `connect_in_loop known gaps` (tests/connect_in_loop.test.luau) that must be flipped when it is found.
@@ -53,8 +62,7 @@
 --   2. A property chain or child lookup that does not change (`workspace.CurrentCamera.Changed`,
 --      `player.PlayerGui.ChildAdded`). Needs a per-property answer for "can this be replaced"; the API dump has none.
 --      Alternatively trust it when the loop body never yields, since nothing else can replace it between passes.
---   3. A connect in a function the loop calls. Follow a local function one call deep, then apply the rules above.
---   4. A service named by a variable, or a receiver behind a function call or table index. Needs type information
+--   3. A service named by a variable, or a receiver behind a function call or table index. Needs type information
 --      that lint rules do not have; likely never.
 
 local api = require("@api")
@@ -84,8 +92,15 @@ local CONSTANT_TAGS: { [string]: true } = { string = true, number = true, boolea
 -- Globals the engine defines and no script reassigns; any other global may be set from another file.
 local ENGINE_GLOBALS: { [string]: true } = { game = true, workspace = true, script = true, plugin = true }
 
--- What a loop makes new on each pass or a file assigns: a local's `CstLocal`, or a global's name.
+-- What a loop makes new on each pass or a file assigns: a local's `CstLocal`, a global's name, or `VARARGS`.
 type Marks = { [any]: true }
+
+-- Marks the `...` of a function the loop calls, which is new on each call. No global can have this name.
+local VARARGS = "..."
+
+-- The loop a function body is checked for: the function's name, what that loop makes new, and whether the call is under
+-- a condition the loop could not judge.
+type Caller = { name: string, changing: Marks, unjudged: boolean }
 
 -- Parentheses and `:: T` do not change what a value is.
 local unwrap = literal.unwrap
@@ -104,18 +119,66 @@ local function rootOf(expr: syntax.CstExpr): any
 	return nil
 end
 
--- The local or global a write lands on: `flag` for `flag = true`, `state` for `state.on = true` and `state[k] = true`.
-local function writtenRoot(target: syntax.CstExpr): any
-	local cursor = unwrap(target)
+-- A name and the fields read off it: `state.on` and `state["on"]` are `state` and `{ "on" }`. Any other `[k]` index
+-- cuts the path there, so `state[k].on` is `state` and `{}`, which matches anything under `state`; `keys` holds the
+-- `k`s, since a key the loop makes new (`seen[p]`) makes the whole path new each pass.
+type Path = { root: any, fields: { string }, keys: { syntax.CstExpr } }
+
+local function pathOf(expr: syntax.CstExpr): Path?
+	local fields: { string } = {}
+	local keys: { syntax.CstExpr } = {}
+	local cursor = unwrap(expr)
 	while cursor.tag == "indexname" or cursor.tag == "index" do
+		if cursor.tag == "indexname" then
+			table.insert(fields, 1, (cursor :: syntax.CstExprIndexName).index.text)
+		else
+			local key = unwrap((cursor :: syntax.CstExprIndexExpr).index)
+			if key.tag == "string" then
+				table.insert(fields, 1, (key :: syntax.CstExprConstantString).value.text)
+			else
+				table.clear(fields)
+				table.insert(keys, key)
+			end
+		end
 		cursor = unwrap((cursor :: any).expression)
 	end
 	if cursor.tag == "local" then
-		return (cursor :: syntax.CstExprLocal)["local"]
+		return { root = (cursor :: syntax.CstExprLocal)["local"], fields = fields, keys = keys }
 	elseif cursor.tag == "global" then
-		return (cursor :: syntax.CstExprGlobal).name.text
+		return { root = (cursor :: syntax.CstExprGlobal).name.text, fields = fields, keys = keys }
 	end
 	return nil
+end
+
+-- True when writing one path can change the other: same root, and one path's fields begin the other's.
+local function overlaps(a: Path, b: Path): boolean
+	if a.root ~= b.root then
+		return false
+	end
+	for i = 1, math.min(#a.fields, #b.fields) do
+		if a.fields[i] ~= b.fields[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- The targets of `=` and compound assignments in `block`, not counting those in a function it defines.
+local function localWrites(block: any): { syntax.CstExpr }
+	local found: { syntax.CstExpr } = {}
+	local scan = visit.skipFunctions(visitor.create())
+	scan.visitStatAssign = function(node: syntax.CstStatAssign)
+		for _, var in node.variables do
+			table.insert(found, var)
+		end
+		return true
+	end
+	scan.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
+		table.insert(found, node.variable)
+		return true
+	end
+	visitor.visit(block, scan)
+	return found
 end
 
 local function isConstant(expr: syntax.CstExpr): boolean
@@ -163,7 +226,29 @@ local function lint(
 		markReassigned(node.name)
 		return true
 	end
+	local localFunctions: { [syntax.CstLocal]: syntax.CstStatLocalFunction } = {}
+	collector.visitStatLocalFunction = function(node: syntax.CstStatLocalFunction)
+		localFunctions[node.name] = node
+		return true
+	end
 	visitor.visit(root, collector)
+
+	-- The `local function` a call statement runs, when the name is never reassigned and the loop does not define it.
+	local function calledFunction(expression: syntax.CstExpr, changing: Marks): syntax.CstStatLocalFunction?
+		local call = unwrap(expression)
+		if call.tag ~= "call" then
+			return nil
+		end
+		local func = unwrap((call :: syntax.CstExprCall).func)
+		if func.tag ~= "local" then
+			return nil
+		end
+		local binding = (func :: syntax.CstExprLocal)["local"]
+		if changing[binding] or reassigned[binding] then
+			return nil
+		end
+		return localFunctions[binding]
+	end
 
 	-- The names a file writes to, apart from `x += 1`, which also reads `x`.
 	local written = writes.targets(root)
@@ -413,6 +498,12 @@ local function lint(
 			end
 			return not found
 		end
+		scan.visitExprVarargs = function()
+			if changing[VARARGS] then
+				found = true
+			end
+			return false
+		end
 		for _, arg in args do
 			local direct = unwrap(arg)
 			if direct.tag == "local" and reassigned[(direct :: syntax.CstExprLocal)["local"]] then
@@ -452,6 +543,10 @@ local function lint(
 			end
 			return not varies
 		end
+		scan.visitExprVarargs = function()
+			varies = varies or changing[VARARGS] == true
+			return false
+		end
 		visitor.visit(condition :: any, scan)
 		return varies
 	end
@@ -459,15 +554,52 @@ local function lint(
 	-- Returns a test for blocks of this `if` that set what its own conditions read: `if not on then on = true ... end`.
 	-- A block that does so is a one-shot guard, whatever else the condition reads. A branch that does not set it is not
 	-- one-shot: it can run on every pass after the guard is set.
-	local function guardSetter(node: syntax.CstStatIf): (block: any) -> boolean
-		local read: Marks = {}
+	--
+	-- A write matches a read when one path is a prefix of the other (`state = {}` sets `state.on`, `conns.x = c` changes
+	-- `next(conns)`); `item.used` does not set `item.ready`. A value the loop makes new (`item` in `for _, item in items`)
+	-- is a fresh guard each pass, so it guards nothing, and a write in a function the block defines may never run.
+	local function guardSetter(node: syntax.CstStatIf, changing: Marks): (block: any) -> boolean
+		-- A path the loop makes new: its root, or a key it is indexed by (`seen[p]` for a loop's `p`).
+		local function isNew(found: Path): boolean
+			if changing[found.root] then
+				return true
+			end
+			for _, key in found.keys do
+				if usesChanging({ key }, changing) then
+					return true
+				end
+			end
+			return false
+		end
+		local read: { Path } = {}
+		local function record(expr: syntax.CstExpr): boolean
+			local found = pathOf(expr)
+			if not found then
+				return false
+			end
+			if not isNew(found) then
+				table.insert(read, found)
+			end
+			return true
+		end
 		local scan = visitor.create()
 		scan.visitExprLocal = function(local_: syntax.CstExprLocal)
-			read[local_["local"]] = true
+			record(local_)
 			return true
 		end
 		scan.visitExprGlobal = function(global: syntax.CstExprGlobal)
-			read[global.name.text] = true
+			record(global)
+			return true
+		end
+		-- The whole chain is one read; its links are not reads of their own. A `[k]` key is still read on its own.
+		scan.visitExprIndexName = function(indexed: syntax.CstExprIndexName)
+			return not record(indexed)
+		end
+		scan.visitExprIndexExpr = function(indexed: syntax.CstExprIndexExpr)
+			if record(indexed) then
+				visitor.visit(indexed.index :: any, scan)
+				return false
+			end
 			return true
 		end
 		visitor.visit(node.condition :: any, scan)
@@ -478,10 +610,14 @@ local function lint(
 			if not block then
 				return false
 			end
-			for target in writes.targets(block) do
-				local root = writtenRoot(target)
-				if root ~= nil and read[root] then
-					return true
+			for _, target in localWrites(block) do
+				local wrote = pathOf(target)
+				if wrote and not isNew(wrote) then
+					for _, candidate in read do
+						if overlaps(wrote, candidate) then
+							return true
+						end
+					end
 				end
 			end
 			return false
@@ -509,13 +645,23 @@ local function lint(
 		return found
 	end
 
+	-- Checks `body` as the body of a loop. With `caller`, `body` is a function the loop calls once per pass (one call
+	-- deep, never further): its parameters and locals are new on each call, a `return` ends only the call, and a
+	-- connection it assigns may be read by the caller, so only a dropped connect is reported.
 	local function checkLoop(
 		body: syntax.CstStatBlock,
 		variables: { syntax.CstLocal },
 		condition: syntax.CstExpr?,
-		numericFor: boolean?
+		numericFor: boolean?,
+		caller: Caller?
 	)
 		local changing = changingNames(body, variables)
+		if caller then
+			for mark in caller.changing do
+				changing[mark] = true
+			end
+			changing[VARARGS] = true
+		end
 
 		-- Connects that run once however often the loop would, so they are not reported: followed by a `break` or
 		-- `return` in their own block, in a branch that sets the flag its `if` reads (`if not on then on = true ...`), or
@@ -557,9 +703,12 @@ local function lint(
 			end
 			visitor.visit(loopBody :: any, marker)
 		end
+		-- The numeric `for` loops nested in this one, by counter.
+		local nestedCounters: { [syntax.CstLocal]: syntax.CstStatFor } = {}
 		local finder = visitor.create()
 		finder.visitStatFor = function(node: syntax.CstStatFor)
 			markNested(node.body)
+			nestedCounters[node.variable] = node
 			return true
 		end
 		finder.visitStatForIn = function(node: syntax.CstStatForIn)
@@ -604,7 +753,7 @@ local function lint(
 			local exitAt = 0
 			for i = #statements, 1, -1 do
 				local tag = statements[i].tag
-				if tag == "return" or (tag == "break" and not nested[block]) then
+				if (tag == "return" and not caller) or (tag == "break" and not nested[block]) then
 					exitAt = i
 					break
 				end
@@ -614,8 +763,56 @@ local function lint(
 			for i = 1, exitAt - 1 do
 				markOnce(statements[i])
 			end
+			-- `if done then return end done = true ...`: what follows an `if` whose only branch exits runs only when its
+			-- condition is false, so it is that `if`'s `else`, and is judged the same way. Which loop or call the exit leaves
+			-- does not matter; it skips the rest of the block either way.
+			for i, statement in statements do
+				if statement.tag == "conditional" then
+					local node = statement :: syntax.CstStatIf
+					local last: syntax.CstStat? = nil
+					for _, inner in node.thenBlock.statements do
+						last = inner
+					end
+					local endsInExit = last ~= nil and (last.tag == "return" or last.tag == "break" or last.tag == "continue")
+					if endsInExit and #node.elseifs == 0 and not node.elseBlock and conditionVaries(node.condition, changing) then
+						local sets = guardSetter(node, changing)
+						local guarded = false
+						for j = i + 1, #statements do
+							guarded = guarded or sets(statements[j])
+						end
+						for j = i + 1, #statements do
+							markOnce(statements[j], if guarded then exits else unjudged)
+						end
+					end
+				end
+			end
 			return true
 		end
+		-- `i == 1` on the counter of a `for i = 1, n` nested in this loop: its block runs on the first pass of each entry to
+		-- that loop, so once per pass of this one. Only the start value is certain to come up.
+		local function isNestedFirstPass(test: syntax.CstExpr): boolean
+			local binary = unwrap(test)
+			if binary.tag ~= "binary" or (binary :: syntax.CstExprBinary).operator.text ~= "==" then
+				return false
+			end
+			local function matches(counter: syntax.CstExpr, value: syntax.CstExpr): boolean
+				local inner = unwrap(counter)
+				if inner.tag ~= "local" then
+					return false
+				end
+				local binding = (inner :: syntax.CstExprLocal)["local"]
+				local loop = nestedCounters[binding]
+				if not loop or loop.step or reassigned[binding] then
+					return false
+				end
+				local start = datatypeCall.numberValue(loop.from)
+				local stop = datatypeCall.numberValue(loop.to)
+				return start ~= nil and start == datatypeCall.numberValue(value) and (stop == nil or stop >= start)
+			end
+			local b = binary :: syntax.CstExprBinary
+			return matches(b.lhsOperand, b.rhsOperand) or matches(b.rhsOperand, b.lhsOperand)
+		end
+
 		v.visitStatIf = function(node: syntax.CstStatIf)
 			local varies = conditionVaries(node.condition, changing)
 			for _, branch in node.elseifs do
@@ -623,10 +820,14 @@ local function lint(
 			end
 			if varies then
 				-- A branch that sets a flag its condition reads is one-shot; any other is only unknown.
-				local sets = guardSetter(node)
+				local sets = guardSetter(node, changing)
 				-- `if i == 1 then` runs its block on one pass, but the branches after it run on all the others.
 				local first = isFirstPassTest(node.condition)
-				markOnce(node.thenBlock, if first or sets(node.thenBlock) then exits else unjudged)
+				if first or sets(node.thenBlock) then
+					markOnce(node.thenBlock, exits)
+				elseif not isNestedFirstPass(node.condition) then
+					markOnce(node.thenBlock, unjudged)
+				end
 				for _, branch in node.elseifs do
 					markOnce(branch.thenBlock, if sets(branch.thenBlock) then exits else unjudged)
 				end
@@ -669,13 +870,14 @@ local function lint(
 				return
 			end
 
-			local severity = if unjudged[statement] then "info" else "warning"
+			local severity = if unjudged[statement] or (caller and caller.unjudged) then "info" else "warning"
 			if reported[connect] and (severity == "info" or not reportedInfo[connect]) then
 				return
 			end
+			local loop = if caller then `a loop that calls \`{caller.name}()\`` else "this loop"
 			local when = if severity == "info"
-				then "may run on every pass of this loop (it is under a condition that could not be judged to run once)"
-				else "runs on every pass of this loop"
+				then `may run on every pass of {loop} (it is under a condition that could not be judged to run once)`
+				else `runs on every pass of {loop}`
 			-- The implicit `self` of `function C:method()` is a local with no name token.
 			local keptName = if kept then (if kept.name then kept.name.text else "self") else nil
 			local effect = if keptName
@@ -703,6 +905,20 @@ local function lint(
 		end
 		v.visitStatExpr = function(node: syntax.CstStatExpr)
 			checkConnect(node, node.expression, nil)
+			if not caller and not exits[node] then
+				local called = calledFunction(node.expression, changing)
+				if called then
+					local parameters: { syntax.CstLocal } = {}
+					for _, parameter in called.func.parameters do
+						table.insert(parameters, parameter)
+					end
+					checkLoop(called.func.body, parameters, nil, false, {
+						name = called.name.name.text,
+						changing = changing,
+						unjudged = unjudged[node] == true,
+					})
+				end
+			end
 			return true
 		end
 		-- `conn = ev:Connect(f)`: a plain local the loop does not declare, which nothing reads, so nothing between one
@@ -710,6 +926,9 @@ local function lint(
 		-- `cleanup(conn)`), any read outside the writing function, a global, a table field or a multiple assignment
 		-- is left alone.
 		v.visitStatAssign = function(node: syntax.CstStatAssign)
+			if caller then
+				return true
+			end
 			local target, value
 			for _, var in node.variables do
 				if target then
