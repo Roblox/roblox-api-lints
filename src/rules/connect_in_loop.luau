@@ -37,8 +37,8 @@
 --     or a loop variable): `if not connected then connected = true ev:Connect(f) end` runs once. So does `if i == 1`
 --     on a numeric `for` counter the body does not reassign, though only for that loop: an outer loop enters it every
 --     pass, so to the outer loop the block repeats when `1` is the inner loop's start. The flag must be the same path
---     the block writes (`item.used = true` does not set `item.ready`), not a value the loop makes new, and not written
---     only in a function the block defines. A branch that does not set the flag (an `else` after it), and a changing
+--     the block writes (`item.used = true` does not set `item.ready`), not a value the loop makes new or keyed by one
+--     (`seen[p]` guards once per `p`), and not written only in a function the block defines. A branch that does not set the flag (an `else` after it), and a changing
 --     condition that sets nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`), cannot be judged and is
 --     reported as `info`. What follows an `if` whose only branch ends in `return`, `break` or `continue` is that
 --     `if`'s `else`: `if done then return end done = true ev:Connect(f)` runs once.
@@ -92,8 +92,11 @@ local CONSTANT_TAGS: { [string]: true } = { string = true, number = true, boolea
 -- Globals the engine defines and no script reassigns; any other global may be set from another file.
 local ENGINE_GLOBALS: { [string]: true } = { game = true, workspace = true, script = true, plugin = true }
 
--- What a loop makes new on each pass or a file assigns: a local's `CstLocal`, or a global's name.
+-- What a loop makes new on each pass or a file assigns: a local's `CstLocal`, a global's name, or `VARARGS`.
 type Marks = { [any]: true }
+
+-- Marks the `...` of a function the loop calls, which is new on each call. No global can have this name.
+local VARARGS = "..."
 
 -- The loop a function body is checked for: the function's name, what that loop makes new, and whether the call is under
 -- a condition the loop could not judge.
@@ -116,25 +119,33 @@ local function rootOf(expr: syntax.CstExpr): any
 	return nil
 end
 
--- A name and the fields read off it: `state.on` is `state` and `{ "on" }`. A `[k]` index cuts the path there, so
--- `state[k].on` is `state` and `{}`, which matches anything under `state`.
-type Path = { root: any, fields: { string } }
+-- A name and the fields read off it: `state.on` and `state["on"]` are `state` and `{ "on" }`. Any other `[k]` index
+-- cuts the path there, so `state[k].on` is `state` and `{}`, which matches anything under `state`; `keys` holds the
+-- `k`s, since a key the loop makes new (`seen[p]`) makes the whole path new each pass.
+type Path = { root: any, fields: { string }, keys: { syntax.CstExpr } }
 
 local function pathOf(expr: syntax.CstExpr): Path?
 	local fields: { string } = {}
+	local keys: { syntax.CstExpr } = {}
 	local cursor = unwrap(expr)
 	while cursor.tag == "indexname" or cursor.tag == "index" do
 		if cursor.tag == "indexname" then
 			table.insert(fields, 1, (cursor :: syntax.CstExprIndexName).index.text)
 		else
-			table.clear(fields)
+			local key = unwrap((cursor :: syntax.CstExprIndexExpr).index)
+			if key.tag == "string" then
+				table.insert(fields, 1, (key :: syntax.CstExprConstantString).value.text)
+			else
+				table.clear(fields)
+				table.insert(keys, key)
+			end
 		end
 		cursor = unwrap((cursor :: any).expression)
 	end
 	if cursor.tag == "local" then
-		return { root = (cursor :: syntax.CstExprLocal)["local"], fields = fields }
+		return { root = (cursor :: syntax.CstExprLocal)["local"], fields = fields, keys = keys }
 	elseif cursor.tag == "global" then
-		return { root = (cursor :: syntax.CstExprGlobal).name.text, fields = fields }
+		return { root = (cursor :: syntax.CstExprGlobal).name.text, fields = fields, keys = keys }
 	end
 	return nil
 end
@@ -487,6 +498,12 @@ local function lint(
 			end
 			return not found
 		end
+		scan.visitExprVarargs = function()
+			if changing[VARARGS] then
+				found = true
+			end
+			return false
+		end
 		for _, arg in args do
 			local direct = unwrap(arg)
 			if direct.tag == "local" and reassigned[(direct :: syntax.CstExprLocal)["local"]] then
@@ -526,6 +543,10 @@ local function lint(
 			end
 			return not varies
 		end
+		scan.visitExprVarargs = function()
+			varies = varies or changing[VARARGS] == true
+			return false
+		end
 		visitor.visit(condition :: any, scan)
 		return varies
 	end
@@ -538,13 +559,25 @@ local function lint(
 	-- `next(conns)`); `item.used` does not set `item.ready`. A value the loop makes new (`item` in `for _, item in items`)
 	-- is a fresh guard each pass, so it guards nothing, and a write in a function the block defines may never run.
 	local function guardSetter(node: syntax.CstStatIf, changing: Marks): (block: any) -> boolean
+		-- A path the loop makes new: its root, or a key it is indexed by (`seen[p]` for a loop's `p`).
+		local function isNew(found: Path): boolean
+			if changing[found.root] then
+				return true
+			end
+			for _, key in found.keys do
+				if usesChanging({ key }, changing) then
+					return true
+				end
+			end
+			return false
+		end
 		local read: { Path } = {}
 		local function record(expr: syntax.CstExpr): boolean
 			local found = pathOf(expr)
 			if not found then
 				return false
 			end
-			if not changing[found.root] then
+			if not isNew(found) then
 				table.insert(read, found)
 			end
 			return true
@@ -558,9 +591,16 @@ local function lint(
 			record(global)
 			return true
 		end
-		-- The whole chain is one read; its links are not reads of their own.
+		-- The whole chain is one read; its links are not reads of their own. A `[k]` key is still read on its own.
 		scan.visitExprIndexName = function(indexed: syntax.CstExprIndexName)
 			return not record(indexed)
+		end
+		scan.visitExprIndexExpr = function(indexed: syntax.CstExprIndexExpr)
+			if record(indexed) then
+				visitor.visit(indexed.index :: any, scan)
+				return false
+			end
+			return true
 		end
 		visitor.visit(node.condition :: any, scan)
 		for _, branch in node.elseifs do
@@ -572,7 +612,7 @@ local function lint(
 			end
 			for _, target in localWrites(block) do
 				local wrote = pathOf(target)
-				if wrote then
+				if wrote and not isNew(wrote) then
 					for _, candidate in read do
 						if overlaps(wrote, candidate) then
 							return true
@@ -620,6 +660,7 @@ local function lint(
 			for mark in caller.changing do
 				changing[mark] = true
 			end
+			changing[VARARGS] = true
 		end
 
 		-- Connects that run once however often the loop would, so they are not reported: followed by a `break` or

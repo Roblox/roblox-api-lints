@@ -332,6 +332,9 @@ test.suite("connect_in_loop", function(suite)
 		-- A receiver or handler from a parameter, or a local the function makes, is new on each call.
 		assert.eq(#check("local function setup(p) p.Touched:Connect(f) end\nwhile true do setup(part) end"), 0)
 		assert.eq(#check("local function setup(g) part.Touched:Connect(g) end\nwhile true do setup(f) end"), 0)
+		assert.eq(#check("local function setup(...) part.Touched:Connect(...) end\nfor _, h in handlers do setup(h) end"), 0)
+		-- Inside the loop itself, `...` is the enclosing function's, the same on every pass.
+		assert.eq(#check("local function run(...) while true do part.Touched:Connect(...) end end"), 1)
 		assert.eq(#check("local function setup() local p = Instance.new('Part') p.Touched:Connect(f) end\nwhile true do setup() end"), 0)
 		assert.eq(#check("local function setup() part.Touched:Connect(function() end) end\nwhile true do setup() end"), 1)
 		-- A kept connection may be read by the caller.
@@ -350,6 +353,19 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(
 			#check("local done = false\nlocal function init() if done then return end done = true part.Touched:Connect(f) end\nwhile true do init() end"),
 			0
+		)
+		-- A guard keyed by a value the loop or call makes new runs once per key.
+		assert.eq(
+			check("local seen = {}\nfor _, p in players do if seen[p] then continue end seen[p] = true part.Touched:Connect(f) end")[1].severity,
+			"info"
+		)
+		assert.eq(
+			check("local seen = {}\nlocal function track(p) if seen[p] then return end seen[p] = true part.Touched:Connect(f) end\nfor _, p in players do track(p) end")[1].severity,
+			"info"
+		)
+		assert.eq(
+			check("local state = {}\nwhile true do if state.ready then continue end state[\"used\"] = true part.Touched:Connect(f) end")[1].severity,
+			"info"
 		)
 		-- An exit under a condition that sets nothing is unjudged, and a constant one does not stop the repeat.
 		local unjudged = check("while true do if f() then continue end part.Touched:Connect(f) end")
@@ -384,6 +400,14 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local seen = {}\nwhile true do if not seen.a then seen[key] = true part.Touched:Connect(f) end end"), 0)
 		assert.eq(#check("local conns = {}\nwhile true do if next(conns) == nil then conns.touched = true part.Touched:Connect(f) end end"), 0)
 		assert.eq(#check("local state = {}\nwhile true do if not state.a.b then state.a.b = true part.Touched:Connect(f) end end"), 0)
+		-- A literal key is a field like any other.
+		assert.eq(check("local state = {}\nwhile true do if state.ready then state[\"used\"] = true part.Touched:Connect(f) end end")[1].severity, "info")
+		assert.eq(#check("local state = {}\nwhile true do if not state[\"on\"] then state.on = true part.Touched:Connect(f) end end"), 0)
+		-- A key the loop makes new is a new guard each pass: one handler per player.
+		local perKey = check("local seen = {}\nfor _, p in players do if not seen[p] then seen[p] = true part.Touched:Connect(f) end end")
+		assert.eq(#perKey, 1)
+		assert.eq(perKey[1].severity, "info")
+		assert.eq(#check("local seen = {}\nfor _, p in players do if not seen[k] then seen[k] = true part.Touched:Connect(f) end end"), 0)
 	end)
 
 	suite:case("does not trust a property read or child lookup to be the same instance", function(assert)
