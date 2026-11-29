@@ -82,6 +82,13 @@ test.suite("service_via_dot", function(suite)
 	suite:case("leaves a read in a parallel phase, where GetService is not safe", function(assert)
 		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal p = game.Players"), 0)
 		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal p = game.Players.LocalPlayer"), 0)
+		-- The same for a name written as an index.
+		assert.eq(#violations(serviceViaDot, 'task.desynchronize()\nlocal p = game["Players"]'), 0)
+		assert.eq(
+			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game['Players']\nend)"),
+			0
+		)
+		assert.eq(#violations(serviceViaDot, 'local p = game["Players"]\ntask.desynchronize()'), 1)
 		assert.eq(
 			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game.Players\nend)"),
 			0
@@ -149,6 +156,15 @@ test.suite("service_via_dot", function(suite)
 		assert.eq(#violations(serviceViaDot, "local g = (game)\nlocal _ = g.Players"), 1)
 	end)
 
+	suite:case("reports a read with a comment inside it, with no fix", function(assert)
+		assert.eq(helpers.fixes(serviceViaDot, 'local _ = game[--[[why]] "Players"]'), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game -- note\n:: any).CoreGui"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = game. --[[x]] Players"), { "<none>" })
+		-- A comment before or after the read is outside what the fix replaces.
+		assert.eq(helpers.fixes(serviceViaDot, 'local _ = game["Players"] -- after'), { 'game:GetService("Players")' })
+		assert.eq(helpers.fixes(serviceViaDot, "local _ = --[[before]] game.Players"), { 'game:GetService("Players")' })
+	end)
+
 	suite:case("reports a service read off a parenthesized game", function(assert)
 		assert.eq(#violations(serviceViaDot, "local _ = (game).Players"), 1)
 		assert.eq(fixed("local _ = (game).Players"), 'local _ = game:GetService("Players")')
@@ -160,6 +176,12 @@ test.suite("service_via_dot", function(suite)
 		assert.eq(fixed("local _ = ((game) :: any).CoreGui"), 'local _ = (game:GetService("CoreGui") :: any)')
 		-- Any other cast is reported with no fix.
 		assert.eq(#violations(serviceViaDot, "local _ = (game :: DataModel).Players"), 1)
+		-- An alias whose own type has no `GetService` gets no fix, wherever the cast or annotation is.
+		assert.eq(helpers.fixes(serviceViaDot, "local dm = game :: Instance\nlocal _ = (dm :: any).Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local dm: Instance = game\nlocal _ = dm.Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local a: Instance = game\nlocal b = a\nlocal _ = b.Players"), { "<none>" })
+		assert.eq(helpers.fixes(serviceViaDot, "local dm = game :: any\nlocal _ = dm.Players"), { 'dm:GetService("Players")' })
+		assert.eq(helpers.fixes(serviceViaDot, "local dm: DataModel = game\nlocal _ = dm.Players"), { 'dm:GetService("Players")' })
 		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game :: DataModel).Players"), { "<none>" })
 		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game :: typeof(game)).Players"), { "<none>" })
 	end)

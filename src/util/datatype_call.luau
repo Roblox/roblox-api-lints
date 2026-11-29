@@ -100,22 +100,26 @@ local function leadingTriviaText(node: syntax.CstNode): string
 	return text or ""
 end
 
--- True when a comment sits anywhere from the start of `call` to its closing parenthesis. A fix that rewrites the
--- whole call would delete it. A comment before the call, or after the closing parenthesis, is outside
--- `call.location` and does not count.
-local function hasComment(call: syntax.CstExprCall): boolean
-	local text = printer.printNode(call)
-	local leading = leadingTriviaText(call)
+-- True when a comment sits anywhere from the start of `node` to `last`, its final token. A fix that rewrites the whole
+-- node would delete it. A comment before the node, or after `last`, is outside `node.location` and does not count.
+local function hasCommentIn(node: syntax.CstNode, last: syntax.CstToken<string>?): boolean
+	local text = printer.printNode(node)
+	local leading = leadingTriviaText(node)
 	if leading ~= "" and text:sub(1, #leading) == leading then
 		text = text:sub(#leading + 1)
 	end
-	if call.closeParens then
-		local suffix = triviaText(call.closeParens.trailingTrivia)
+	if last then
+		local suffix = triviaText(last.trailingTrivia)
 		if suffix ~= "" and text:sub(-#suffix) == suffix then
 			text = text:sub(1, -#suffix - 1)
 		end
 	end
 	return text:find("--", 1, true) ~= nil
+end
+
+-- `hasCommentIn` for a call, up to its closing parenthesis.
+local function hasComment(call: syntax.CstExprCall): boolean
+	return hasCommentIn(call, call.closeParens)
 end
 
 return table.freeze({
@@ -124,4 +128,5 @@ return table.freeze({
 	numberValue = numberValue,
 	sourceText = sourceText,
 	hasComment = hasComment,
+	hasCommentIn = hasCommentIn,
 })

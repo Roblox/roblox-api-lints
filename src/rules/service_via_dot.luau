@@ -11,7 +11,8 @@
 -- The DataModel is `game`, in parentheses or cast (`(game :: any).CoreGui`), or a local that holds it and is never
 -- reassigned (`local DataModel = game`, fixed to `DataModel:GetService(...)`). The name may be written as an index with a
 -- string (`game["Players"]`). A cast to `any` stays on the fixed call, so strict code that reads children the API does
--- not list still type-checks; any other cast is reported with no fix. Only a name that is a service class in the API
+-- not list still type-checks. There is no fix under any other cast, through a local typed as something with no `GetService`
+-- (`local dm: Instance = game`), or when a comment sits inside the read, which the fix would delete. Only a name that is a service class in the API
 -- data is checked, so `game.Foo` and a child that happens to share a service's name in a place with no such service
 -- are not reported. Left alone:
 --
@@ -27,6 +28,7 @@
 -- `ruleconfigs = { service_via_dot = { severity = "warning" } }`, or silence it with `{ off = true }`.
 
 local api = require("@api")
+local datatypeCall = require("@util/datatype_call")
 local lintTypes = require("@std/commands/lint/types")
 local literal = require("@util/literal")
 local parallel = require("@util/parallel")
@@ -99,6 +101,46 @@ local function lint(
 		return "game"
 	end
 
+	local function isAny(annotation: syntax.CstType): boolean
+		return annotation.tag == "reference"
+			and not (annotation :: syntax.CstTypeReference).prefix
+			and (annotation :: syntax.CstTypeReference).name.text == "any"
+	end
+
+	local function hasGetService(annotation: syntax.CstType): boolean
+		return isAny(annotation)
+			or (
+				annotation.tag == "reference"
+				and not (annotation :: syntax.CstTypeReference).prefix
+				and (annotation :: syntax.CstTypeReference).name.text == "DataModel"
+			)
+	end
+
+	-- True when every local in the chain from `expr` to `game` keeps a type `GetService` can be called on: no annotation
+	-- or cast on the way but `any` or `DataModel` (`local dm: Instance = game` has no `GetService` in strict code).
+	local function aliasKeepsType(expr: syntax.CstExpr): boolean
+		local cursor = expr
+		while cursor.tag == "group" or cursor.tag == "cast" do
+			if cursor.tag == "cast" then
+				if not hasGetService((cursor :: syntax.CstExprTypeAssertion).annotation) then
+					return false
+				end
+				cursor = (cursor :: syntax.CstExprTypeAssertion).operand
+			else
+				cursor = (cursor :: syntax.CstExprGroup).expression
+			end
+		end
+		if cursor.tag ~= "local" then
+			return true
+		end
+		local annotation = (cursor :: syntax.CstExprLocal)["local"].annotation
+		if annotation and not hasGetService(annotation) then
+			return false
+		end
+		local held = resolver.initializerOf(cursor)
+		return held ~= nil and aliasKeepsType(held)
+	end
+
 	-- How the fix keeps the type `base` was cast to: `(game :: any).CoreGui.RobloxGui` must stay `any`, or a strict
 	-- script stops type-checking, so the fix casts the call instead. Returns false for a cast to any other type, whose
 	-- meaning on the service the rule cannot know, so it offers no fix there.
@@ -107,12 +149,7 @@ local function lint(
 		local cursor = base
 		while cursor.tag == "group" or cursor.tag == "cast" do
 			if cursor.tag == "cast" then
-				local annotation = (cursor :: syntax.CstExprTypeAssertion).annotation
-				if
-					annotation.tag ~= "reference"
-					or (annotation :: syntax.CstTypeReference).prefix
-					or (annotation :: syntax.CstTypeReference).name.text ~= "any"
-				then
+				if not isAny((cursor :: syntax.CstExprTypeAssertion).annotation) then
 					return false
 				end
 				toAny = true
@@ -129,7 +166,7 @@ local function lint(
 
 	-- Reports `node`, a read of `service` off `base`, when `base` is the DataModel and `service` a service class.
 	-- `shown` is how the read is written in the message: `.Players` or `["Players"]`.
-	local function check(node: syntax.CstExpr, base: syntax.CstExpr, service: string, shown: string)
+	local function check(node: syntax.CstExpr, last: syntax.CstToken<string>, base: syntax.CstExpr, service: string, shown: string)
 		if written[node] or parallelReads[node] then
 			return
 		end
@@ -149,6 +186,10 @@ local function lint(
 
 		local call = `{receiver}:GetService("{service}")`
 		local fix = keepCast(base, call)
+		-- The fix rebuilds the whole read, so a comment inside it would be lost.
+		if not aliasKeepsType(literal.unwrap(base)) or datatypeCall.hasCommentIn(node, last) then
+			fix = false
+		end
 		table.insert(
 			violations,
 			violation(
@@ -166,7 +207,7 @@ local function lint(
 	local v = visitor.create()
 	v.visitExprIndexName = function(indexed: syntax.CstExprIndexName)
 		if indexed.accessor.text == "." then
-			check(indexed, indexed.expression, indexed.index.text, `.{indexed.index.text}`)
+			check(indexed, indexed.index, indexed.expression, indexed.index.text, `.{indexed.index.text}`)
 		end
 		return true
 	end
@@ -174,7 +215,7 @@ local function lint(
 		local key = literal.unwrap(indexed.index)
 		if key.tag == "string" then
 			local service = (key :: syntax.CstExprConstantString).value.text
-			check(indexed, indexed.expression, service, `["{service}"]`)
+			check(indexed, indexed.closeBrackets, indexed.expression, service, `["{service}"]`)
 		end
 		return true
 	end
