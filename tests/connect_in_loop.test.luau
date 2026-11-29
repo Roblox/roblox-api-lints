@@ -293,6 +293,44 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(inner[1].severity, "warning")
 	end)
 
+	suite:case("warns for a connect an inner loop runs once, since the outer loop enters it every pass", function(assert)
+		local firstPass = check("while true do for i = 1, 3 do if i == 1 then Players.PlayerAdded:Connect(f) end end end")
+		assert.eq(#firstPass, 1)
+		assert.eq(firstPass[1].severity, "warning")
+		assert.eq(check("for _, x in {1, 2} do for i = 1, n do if 1 == i then part.Touched:Connect(f) end end end")[1].severity, "warning")
+		-- A value other than the start may never come up, and a step can skip it.
+		assert.eq(check("while true do for i = 1, 3 do if i == 2 then part.Touched:Connect(f) end end end")[1].severity, "info")
+		assert.eq(check("while true do for i = 1, 3, 2 do if i == 1 then part.Touched:Connect(f) end end end")[1].severity, "info")
+		assert.eq(#check("while true do for i = 3, 1 do if i == 3 then part.Touched:Connect(f) end end end"), 1)
+		assert.eq(check("while true do for i = 3, 1 do if i == 3 then part.Touched:Connect(f) end end end")[1].severity, "info")
+		-- The branches after it, and a counter the body reassigns, stay unjudged.
+		assert.eq(check("while true do for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end end")[1].severity, "info")
+		assert.eq(check("while true do for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end end")[1].severity, "info")
+	end)
+
+	suite:case("counts a guard only when the block sets what the condition reads", function(assert)
+		-- A different field of the same table.
+		local field = check("local item = {}\nwhile true do if item.ready then item.used = true part.Touched:Connect(f) end end")
+		assert.eq(#field, 1)
+		assert.eq(field[1].severity, "info")
+		assert.eq(check("while true do if self.enabled then self.lastTick = os.clock() part.Touched:Connect(f) end end")[1].severity, "info")
+		-- A value the loop makes new is a new guard each pass.
+		local fresh = check("for _, item in items do if not item.ready then item.ready = true part.Touched:Connect(f) end end")
+		assert.eq(#fresh, 1)
+		assert.eq(fresh[1].severity, "info")
+		assert.eq(check("while true do local done = false if not done then done = true part.Touched:Connect(f) end end")[1].severity, "info")
+		-- A write in a handler the block defines may never run.
+		assert.eq(
+			check("local on = false\nwhile true do if not on then task.defer(function() on = true end) part.Touched:Connect(f) end end")[1].severity,
+			"info"
+		)
+		-- Replacing the table, writing a dynamic key, or adding to what the condition inspects all set it.
+		assert.eq(#check("local state = {}\nwhile true do if not state.on then state = { on = true } part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("local seen = {}\nwhile true do if not seen.a then seen[key] = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("local conns = {}\nwhile true do if next(conns) == nil then conns.touched = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(#check("local state = {}\nwhile true do if not state.a.b then state.a.b = true part.Touched:Connect(f) end end"), 0)
+	end)
+
 	suite:case("does not trust a property read or child lookup to be the same instance", function(assert)
 		local player = "local player = Players.LocalPlayer\n"
 		assert.eq(#check(player .. "while true do player.CharacterAdded:Wait() player.Character.PrimaryPart.Touched:Connect(f) end"), 0)

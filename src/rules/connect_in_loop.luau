@@ -35,9 +35,12 @@
 --     counts only for the loop it leaves, so an inner loop's `break` does not hide a connect an outer loop repeats.
 --   * The connect is not in a branch that sets what its `if` condition reads (a call, a property, an assigned variable
 --     or a loop variable): `if not connected then connected = true ev:Connect(f) end` runs once. So does `if i == 1`
---     on a numeric `for` counter the body does not reassign. A branch that does not set the flag (an `else` after
---     it), and a changing condition that sets nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`),
---     cannot be judged and is reported as `info`.
+--     on a numeric `for` counter the body does not reassign, though only for that loop: an outer loop enters it every
+--     pass, so to the outer loop the block repeats when `1` is the inner loop's start. The flag must be the same path
+--     the block writes (`item.used = true` does not set `item.ready`), not a value the loop makes new, and not written
+--     only in a function the block defines. A branch that does not set the flag (an `else` after it), and a changing
+--     condition that sets nothing (`if f() then`, `if part.Anchored then`, `if i > 0 then`), cannot be judged and is
+--     reported as `info`.
 --   * The loop can run more than once: `repeat ... until true`, `while false` and `for i = 1, 1` are not checked.
 --
 -- A function written inside the loop is not searched (it may run later, or never), and a `Connect` in an event
@@ -104,18 +107,58 @@ local function rootOf(expr: syntax.CstExpr): any
 	return nil
 end
 
--- The local or global a write lands on: `flag` for `flag = true`, `state` for `state.on = true` and `state[k] = true`.
-local function writtenRoot(target: syntax.CstExpr): any
-	local cursor = unwrap(target)
+-- A name and the fields read off it: `state.on` is `state` and `{ "on" }`. A `[k]` index cuts the path there, so
+-- `state[k].on` is `state` and `{}`, which matches anything under `state`.
+type Path = { root: any, fields: { string } }
+
+local function pathOf(expr: syntax.CstExpr): Path?
+	local fields: { string } = {}
+	local cursor = unwrap(expr)
 	while cursor.tag == "indexname" or cursor.tag == "index" do
+		if cursor.tag == "indexname" then
+			table.insert(fields, 1, (cursor :: syntax.CstExprIndexName).index.text)
+		else
+			table.clear(fields)
+		end
 		cursor = unwrap((cursor :: any).expression)
 	end
 	if cursor.tag == "local" then
-		return (cursor :: syntax.CstExprLocal)["local"]
+		return { root = (cursor :: syntax.CstExprLocal)["local"], fields = fields }
 	elseif cursor.tag == "global" then
-		return (cursor :: syntax.CstExprGlobal).name.text
+		return { root = (cursor :: syntax.CstExprGlobal).name.text, fields = fields }
 	end
 	return nil
+end
+
+-- True when writing one path can change the other: same root, and one path's fields begin the other's.
+local function overlaps(a: Path, b: Path): boolean
+	if a.root ~= b.root then
+		return false
+	end
+	for i = 1, math.min(#a.fields, #b.fields) do
+		if a.fields[i] ~= b.fields[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- The targets of `=` and compound assignments in `block`, not counting those in a function it defines.
+local function localWrites(block: any): { syntax.CstExpr }
+	local found: { syntax.CstExpr } = {}
+	local scan = visit.skipFunctions(visitor.create())
+	scan.visitStatAssign = function(node: syntax.CstStatAssign)
+		for _, var in node.variables do
+			table.insert(found, var)
+		end
+		return true
+	end
+	scan.visitStatCompoundAssign = function(node: syntax.CstStatCompoundAssign)
+		table.insert(found, node.variable)
+		return true
+	end
+	visitor.visit(block, scan)
+	return found
 end
 
 local function isConstant(expr: syntax.CstExpr): boolean
@@ -459,16 +502,34 @@ local function lint(
 	-- Returns a test for blocks of this `if` that set what its own conditions read: `if not on then on = true ... end`.
 	-- A block that does so is a one-shot guard, whatever else the condition reads. A branch that does not set it is not
 	-- one-shot: it can run on every pass after the guard is set.
-	local function guardSetter(node: syntax.CstStatIf): (block: any) -> boolean
-		local read: Marks = {}
+	--
+	-- A write matches a read when one path is a prefix of the other (`state = {}` sets `state.on`, `conns.x = c` changes
+	-- `next(conns)`); `item.used` does not set `item.ready`. A value the loop makes new (`item` in `for _, item in items`)
+	-- is a fresh guard each pass, so it guards nothing, and a write in a function the block defines may never run.
+	local function guardSetter(node: syntax.CstStatIf, changing: Marks): (block: any) -> boolean
+		local read: { Path } = {}
+		local function record(expr: syntax.CstExpr): boolean
+			local found = pathOf(expr)
+			if not found then
+				return false
+			end
+			if not changing[found.root] then
+				table.insert(read, found)
+			end
+			return true
+		end
 		local scan = visitor.create()
 		scan.visitExprLocal = function(local_: syntax.CstExprLocal)
-			read[local_["local"]] = true
+			record(local_)
 			return true
 		end
 		scan.visitExprGlobal = function(global: syntax.CstExprGlobal)
-			read[global.name.text] = true
+			record(global)
 			return true
+		end
+		-- The whole chain is one read; its links are not reads of their own.
+		scan.visitExprIndexName = function(indexed: syntax.CstExprIndexName)
+			return not record(indexed)
 		end
 		visitor.visit(node.condition :: any, scan)
 		for _, branch in node.elseifs do
@@ -478,10 +539,14 @@ local function lint(
 			if not block then
 				return false
 			end
-			for target in writes.targets(block) do
-				local root = writtenRoot(target)
-				if root ~= nil and read[root] then
-					return true
+			for _, target in localWrites(block) do
+				local wrote = pathOf(target)
+				if wrote then
+					for _, candidate in read do
+						if overlaps(wrote, candidate) then
+							return true
+						end
+					end
 				end
 			end
 			return false
@@ -557,9 +622,12 @@ local function lint(
 			end
 			visitor.visit(loopBody :: any, marker)
 		end
+		-- The numeric `for` loops nested in this one, by counter.
+		local nestedCounters: { [syntax.CstLocal]: syntax.CstStatFor } = {}
 		local finder = visitor.create()
 		finder.visitStatFor = function(node: syntax.CstStatFor)
 			markNested(node.body)
+			nestedCounters[node.variable] = node
 			return true
 		end
 		finder.visitStatForIn = function(node: syntax.CstStatForIn)
@@ -616,6 +684,31 @@ local function lint(
 			end
 			return true
 		end
+		-- `i == 1` on the counter of a `for i = 1, n` nested in this loop: its block runs on the first pass of each entry to
+		-- that loop, so once per pass of this one. Only the start value is certain to come up.
+		local function isNestedFirstPass(test: syntax.CstExpr): boolean
+			local binary = unwrap(test)
+			if binary.tag ~= "binary" or (binary :: syntax.CstExprBinary).operator.text ~= "==" then
+				return false
+			end
+			local function matches(counter: syntax.CstExpr, value: syntax.CstExpr): boolean
+				local inner = unwrap(counter)
+				if inner.tag ~= "local" then
+					return false
+				end
+				local binding = (inner :: syntax.CstExprLocal)["local"]
+				local loop = nestedCounters[binding]
+				if not loop or loop.step or reassigned[binding] then
+					return false
+				end
+				local start = datatypeCall.numberValue(loop.from)
+				local stop = datatypeCall.numberValue(loop.to)
+				return start ~= nil and start == datatypeCall.numberValue(value) and (stop == nil or stop >= start)
+			end
+			local b = binary :: syntax.CstExprBinary
+			return matches(b.lhsOperand, b.rhsOperand) or matches(b.rhsOperand, b.lhsOperand)
+		end
+
 		v.visitStatIf = function(node: syntax.CstStatIf)
 			local varies = conditionVaries(node.condition, changing)
 			for _, branch in node.elseifs do
@@ -623,10 +716,14 @@ local function lint(
 			end
 			if varies then
 				-- A branch that sets a flag its condition reads is one-shot; any other is only unknown.
-				local sets = guardSetter(node)
+				local sets = guardSetter(node, changing)
 				-- `if i == 1 then` runs its block on one pass, but the branches after it run on all the others.
 				local first = isFirstPassTest(node.condition)
-				markOnce(node.thenBlock, if first or sets(node.thenBlock) then exits else unjudged)
+				if first or sets(node.thenBlock) then
+					markOnce(node.thenBlock, exits)
+				elseif not isNestedFirstPass(node.condition) then
+					markOnce(node.thenBlock, unjudged)
+				end
 				for _, branch in node.elseifs do
 					markOnce(branch.thenBlock, if sets(branch.thenBlock) then exits else unjudged)
 				end

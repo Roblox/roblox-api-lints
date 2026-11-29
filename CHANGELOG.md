@@ -14,6 +14,11 @@ User-facing changes in each release. Feature PRs add their entry under **Unrelea
   - Replace `options = { enabled = false }` with `off = true`.
   - Replace `options = { enabled = true }` on `wait_for_child_no_timeout` or `services_at_top` with a `rulepaths` entry for `optional_rules/<rule>.luau`.
 
+### Fixes
+
+- `connect_in_loop` warns, instead of reporting info, for a connect behind `if i == 1` in an inner `for i = 1, n`, since the outer loop runs it on every pass ([#57](https://github.com/Roblox/roblox-api-lints/issues/57)).
+- `connect_in_loop` accepts a one-shot guard only when the block writes the same path its condition reads, outside any closure, on a value the loop does not make new. `if item.ready then item.used = true ... end` and a guard on a per-iteration `item` are reported as info instead of left alone ([#57](https://github.com/Roblox/roblox-api-lints/issues/57)).
+
 ## 0.5.1 (2026-11-24)
 
 - `connect_in_loop` reports a `Connect` under a condition it can't judge as info, and its one-pass and one-shot exemptions are tighter.
