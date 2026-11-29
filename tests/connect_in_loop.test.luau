@@ -308,6 +308,61 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(check("while true do for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end end")[1].severity, "info")
 	end)
 
+	suite:case("follows a local function the loop calls, one call deep", function(assert)
+		local setup = "local function setup() part.Touched:Connect(f) end\n"
+		local found = check(setup .. "while true do setup() end")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "warning")
+		assert.neq(string.find(found[1].message, "runs on every pass of a loop that calls `setup()`", 1, true), nil)
+		-- Once however many loops call it, and info under a condition the loop cannot judge.
+		assert.eq(#check(setup .. "while true do setup() end\nfor i = 1, 3 do setup() setup() end"), 1)
+		assert.eq(check(setup .. "while true do if f() then setup() end end")[1].severity, "info")
+		-- A `return` ends only the call.
+		assert.eq(#check("local function setup() part.Touched:Connect(f) return end\nwhile true do setup() end"), 1)
+		-- The function's own guard still counts, and so does the loop's guard or exit around the call.
+		assert.eq(
+			#check("local on = false\nlocal function setup() if not on then on = true part.Touched:Connect(f) end end\nwhile true do setup() end"),
+			0
+		)
+		assert.eq(#check(setup .. "local on = false\nwhile true do if not on then on = true setup() end end"), 0)
+		assert.eq(#check(setup .. "while true do setup() break end"), 0)
+	end)
+
+	suite:case("leaves a called function whose connect depends on the call", function(assert)
+		-- A receiver or handler from a parameter, or a local the function makes, is new on each call.
+		assert.eq(#check("local function setup(p) p.Touched:Connect(f) end\nwhile true do setup(part) end"), 0)
+		assert.eq(#check("local function setup(g) part.Touched:Connect(g) end\nwhile true do setup(f) end"), 0)
+		assert.eq(#check("local function setup() local p = Instance.new('Part') p.Touched:Connect(f) end\nwhile true do setup() end"), 0)
+		assert.eq(#check("local function setup() part.Touched:Connect(function() end) end\nwhile true do setup() end"), 1)
+		-- A kept connection may be read by the caller.
+		assert.eq(#check("local conn\nlocal function setup() conn = part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
+		-- Only a never-reassigned local function, not one the loop defines, and never two calls deep.
+		assert.eq(#check("local function setup() part.Touched:Connect(f) end\nsetup = nil\nwhile true do setup() end"), 0)
+		assert.eq(#check("while true do local function setup() part.Touched:Connect(f) end setup() end"), 0)
+		assert.eq(#check("local function inner() part.Touched:Connect(f) end\nlocal function setup() inner() end\nwhile true do setup() end"), 0)
+		assert.eq(#check("local setup = function() part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
+	end)
+
+	suite:case("judges what follows an early exit as the else of its if", function(assert)
+		-- A guard that exits once it is set runs the rest once.
+		assert.eq(#check("local done = false\nwhile true do if done then break end done = true part.Touched:Connect(f) end"), 0)
+		assert.eq(#check("local done = false\nwhile true do task.wait() if done then continue end done = true part.Touched:Connect(f) end"), 0)
+		assert.eq(
+			#check("local done = false\nlocal function init() if done then return end done = true part.Touched:Connect(f) end\nwhile true do init() end"),
+			0
+		)
+		-- An exit under a condition that sets nothing is unjudged, and a constant one does not stop the repeat.
+		local unjudged = check("while true do if f() then continue end part.Touched:Connect(f) end")
+		assert.eq(#unjudged, 1)
+		assert.eq(unjudged[1].severity, "info")
+		assert.eq(check("local on = true\nwhile true do if on then continue end part.Touched:Connect(f) end")[1].severity, "warning")
+		-- Only an `if` whose only branch exits; an `else` runs the rest too.
+		assert.eq(
+			check("local done = false\nwhile true do if done then continue else print() end done = true part.Touched:Connect(f) end")[1].severity,
+			"warning"
+		)
+	end)
+
 	suite:case("counts a guard only when the block sets what the condition reads", function(assert)
 		-- A different field of the same table.
 		local field = check("local item = {}\nwhile true do if item.ready then item.used = true part.Touched:Connect(f) end end")
@@ -394,10 +449,6 @@ test.suite("connect_in_loop known gaps", function(suite)
 	suite:case("misses a connect in an event handler that fires repeatedly", function(assert)
 		assert.eq(#check('game:GetService("RunService").Heartbeat:Connect(function() part.Touched:Connect(f) end)'), 0)
 		assert.eq(#check("Players.PlayerAdded:Connect(function(p) Players.PlayerRemoving:Connect(f) end)"), 0)
-	end)
-
-	suite:case("misses a connect in a function the loop calls", function(assert)
-		assert.eq(#check("local function setup() part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
 	end)
 
 	suite:case("misses an event read through a property chain or child lookup that does not change", function(assert)
