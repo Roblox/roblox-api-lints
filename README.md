@@ -67,8 +67,6 @@ The rules use lute's own switches; no rule has an option for this.
   }
   ```
 
-Upgrading from 0.5: the `enabled` option is gone. Replace `options = { enabled = false }` with `off = true`, and `options = { enabled = true }` on `wait_for_child_no_timeout` or `services_at_top` with a `rulepaths` entry for its file in `optional_rules/`.
-
 Most violations carry a `suggestedfix` (`lute lint --auto-fix`)
 and a `target` link to the API's creator-docs page.
 

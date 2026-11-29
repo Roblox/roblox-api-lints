@@ -1,0 +1,62 @@
+# Changelog
+
+User-facing changes in each release. Feature PRs add their entry under **Unreleased**; the release PR turns that heading into the version.
+
+## Unreleased
+
+### Breaking
+
+- Rules are turned on and off with lute's own switches, and the `enabled` option every rule accepted is gone.
+  - Default rules stay in `rules/`, and pointing `rulepaths` at that folder turns all of them on.
+  - The off-by-default rules, `wait_for_child_no_timeout` and `services_at_top`, move to `optional_rules/`. A project turns one on by adding its file to `rulepaths`.
+  - Any rule turns off with lute's `ruleconfigs.<rule>.off = true`.
+- To upgrade:
+  - Replace `options = { enabled = false }` with `off = true`.
+  - Replace `options = { enabled = true }` on `wait_for_child_no_timeout` or `services_at_top` with a `rulepaths` entry for `optional_rules/<rule>.luau`.
+
+## 0.5.1 (2026-11-24)
+
+- `connect_in_loop` reports a `Connect` under a condition it can't judge as info, and its one-pass and one-shot exemptions are tighter.
+- `services_at_top` drops `--!strict` from its published source.
+
+## 0.5.0 (2026-11-24)
+
+- Added `services_at_top`, off by default: services at the top of the file, in alphabetical order, with an autofix.
+- `connect_in_loop` finds a signal held in a local that's never reassigned, and a connection overwritten on every pass.
+- `restricted_security` skips members guarded by `pcall` or `xpcall`.
+- `prefer_canonical_case` leaves the names in a `require` path alone.
+
+## 0.4.1 (2026-11-23)
+
+- Added `connect_in_loop`, `service_via_dot`, `color3_new_out_of_range`, `prefer_udim2_from_scale_or_offset`, `suspicious_udim2_new` and `wait_for_child_no_timeout`. `wait_for_child_no_timeout` is off by default.
+- Every rule accepts an `enabled` option.
+- The per-rule `ignoreFiles` option is gone in favor of lute's per-rule `ignores`.
+- `deprecated_api` skips documentation samples only when asked.
+- Published sources drop `--!strict`.
+
+## 0.4.0 (2026-11-20)
+
+- `deprecated_api` doesn't report in a documentation sample attached to a deprecated API.
+- Multipack publishes the package to Rotriever and LPM.
+
+## 0.3.1 (2026-11-20)
+
+- Fixed a crash on method definitions in `prefer_enum_item` and `comparison_type_mismatch`.
+- `prefer_enum_item` parenthesizes its fix for a call written without parentheses.
+
+## 0.3.0 (2026-11-20)
+
+- Added `property_type_mismatch`, `literal_argument_type`, `yield_in_unyieldable`, `comparison_type_mismatch` and `prefer_enum_item`.
+- Value and parameter types are merged, so a rule reports only what no source accepts.
+- Publishing goes through approved-commits.
+
+## 0.2.0 (2026-11-20)
+
+- Added `wrong_argument_count`, `dot_method_call`, `unsafe_in_parallel`, `assign_to_readonly`, `not_scriptable_member` and `prefer_canonical_case`. `prefer_canonical_case` replaces `deprecated_api`'s `reportLegacyAliases` option.
+- Deprecated global functions are reported.
+- Projects can supply their own API data.
+- Lowercase-first member names and v2 enum items are accepted.
+
+## 0.1.0 (2026-11-19)
+
+- First release: Roblox engine API lint rules for lute, published to LPM.

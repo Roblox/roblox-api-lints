@@ -61,6 +61,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 
 ## Releases
 
-A maintainer bumps `version` in `pkg.luau` and `rotriever.toml` in a pull request. Publishing is done by Roblox from the merged commit, so contributors never need registry access.
+A pull request that changes what users see adds an entry under **Unreleased** in `CHANGELOG.md`, with upgrade steps for anything breaking.
+A maintainer bumps `version` in `pkg.luau` and `rotriever.toml` in a pull request, and turns **Unreleased** into that version's heading. Publishing is done by Roblox from the merged commit, so contributors never need registry access.
 
 No module under `src` may start with `--!strict`: it overrides the `nocheck` that projects that type-check dependencies by default set for their packages, and the type checker then checks the rules. `tests/published_sources.test.luau` fails if one does. Lute still checks the files strictly through the repo's `.luaurc`.
