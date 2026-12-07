@@ -54,7 +54,10 @@
       "constants": [ { "name": "Vector3.zero" } ],
       "properties": [ { "name": "Vector3.zero" }, { "name": "Vector3.X" } ],
       "methods": [ { "name": "Vector3:Dot" } ],
-      "functions": []
+      "functions": [
+        { "name": "Vector3.drop", "returns": [ { "type": "()", "summary": "" } ] },
+        { "name": "Vector3.clamp", "returns": [ { "type": "Vector3", "summary": "" } ] }
+      ]
     }
   },
   "libraries": {

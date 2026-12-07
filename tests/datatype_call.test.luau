@@ -47,6 +47,27 @@ test.suite("datatype_call.staticCall", function(suite)
 	end)
 end)
 
+test.suite("datatype_call.staticName", function(suite)
+	suite:case("returns the datatype, the name and the arguments of `Datatype.name(...)`", function(assert)
+		local datatype, method, args = datatypeCall.staticName(callOf("Color3.fromRGB(1, 2, 3)"))
+		assert.eq(datatype, "Color3")
+		assert.eq(method, "fromRGB")
+		assert.eq(#(args :: { syntax.CstExpr }), 3)
+	end)
+
+	suite:case("returns nil for a method call, a nested receiver and a plain call", function(assert)
+		assert.eq(datatypeCall.staticName(callOf("Color3:new(1, 2, 3)")), nil)
+		assert.eq(datatypeCall.staticName(callOf("other.Color3.new(1, 2, 3)")), nil)
+		assert.eq(datatypeCall.staticName(callOf("f(1, 2, 3)")), nil)
+	end)
+
+	suite:case("does not match a local that shares a datatype's name", function(assert)
+		local root = parser.parse("local Color3 = {}\nlocal _ = Color3.new(1, 2, 3)").root
+		local call = (root.statements[2] :: syntax.CstStatLocal).values[1] :: syntax.CstExprCall
+		assert.eq(datatypeCall.staticName(call), nil)
+	end)
+end)
+
 test.suite("datatype_call.mayExpand", function(suite)
 	suite:case("is true for a trailing vararg or unpack call", function(assert)
 		assert.eq(datatypeCall.mayExpand(argsOf("f(1, ...)")), true)

@@ -16053,9 +16053,12 @@ return table.freeze({
 	},
 	datatypes = {
 		["AdReward"] = { static = {
+		}, returns = {
 		}, instance = {
 		} },
 		["Axes"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Back"] = true,
@@ -16069,6 +16072,18 @@ return table.freeze({
 			["Z"] = true,
 		} },
 		["BrickColor"] = { static = {
+			["Black"] = true,
+			["Blue"] = true,
+			["DarkGray"] = true,
+			["Gray"] = true,
+			["Green"] = true,
+			["Red"] = true,
+			["White"] = true,
+			["Yellow"] = true,
+			["new"] = true,
+			["palette"] = true,
+			["random"] = true,
+		}, returns = {
 			["Black"] = true,
 			["Blue"] = true,
 			["DarkGray"] = true,
@@ -16098,6 +16113,18 @@ return table.freeze({
 			["fromOrientation"] = true,
 			["fromRotationBetweenVectors"] = true,
 			["identity"] = true,
+			["lookAlong"] = true,
+			["lookAt"] = true,
+			["new"] = true,
+		}, returns = {
+			["Angles"] = true,
+			["fromAxisAngle"] = true,
+			["fromEulerAngles"] = true,
+			["fromEulerAnglesXYZ"] = true,
+			["fromEulerAnglesYXZ"] = true,
+			["fromMatrix"] = true,
+			["fromOrientation"] = true,
+			["fromRotationBetweenVectors"] = true,
 			["lookAlong"] = true,
 			["lookAt"] = true,
 			["new"] = true,
@@ -16133,6 +16160,7 @@ return table.freeze({
 			["components"] = true,
 		} },
 		["CatalogSearchParams"] = { static = {
+		}, returns = {
 		}, instance = {
 			["AssetTypes"] = true,
 			["BundleTypes"] = true,
@@ -16150,6 +16178,7 @@ return table.freeze({
 			["SortType"] = true,
 		} },
 		["Collection"] = { static = {
+		}, returns = {
 		}, instance = {
 			["Destroy"] = true,
 			["Enabled"] = true,
@@ -16159,6 +16188,12 @@ return table.freeze({
 			["Root"] = true,
 		} },
 		["Color3"] = { static = {
+			["fromHSV"] = true,
+			["fromHex"] = true,
+			["fromRGB"] = true,
+			["new"] = true,
+			["toHSV"] = true,
+		}, returns = {
 			["fromHSV"] = true,
 			["fromHex"] = true,
 			["fromRGB"] = true,
@@ -16177,10 +16212,14 @@ return table.freeze({
 		} },
 		["ColorSequence"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Keypoints"] = true,
 		} },
 		["ColorSequenceKeypoint"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Time"] = true,
@@ -16191,12 +16230,23 @@ return table.freeze({
 			["fromObject"] = true,
 			["fromUri"] = true,
 			["none"] = true,
+		}, returns = {
+			["fromAssetId"] = true,
+			["fromObject"] = true,
+			["fromUri"] = true,
 		}, instance = {
 			["Object"] = true,
 			["SourceType"] = true,
 			["Uri"] = true,
 		} },
 		["DateTime"] = { static = {
+			["fromIsoDate"] = true,
+			["fromLocalTime"] = true,
+			["fromUniversalTime"] = true,
+			["fromUnixTimestamp"] = true,
+			["fromUnixTimestampMillis"] = true,
+			["now"] = true,
+		}, returns = {
 			["fromIsoDate"] = true,
 			["fromLocalTime"] = true,
 			["fromUniversalTime"] = true,
@@ -16214,6 +16264,8 @@ return table.freeze({
 		} },
 		["DockWidgetPluginGuiInfo"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["FloatingXSize"] = true,
 			["FloatingYSize"] = true,
@@ -16223,22 +16275,27 @@ return table.freeze({
 			["MinWidth"] = true,
 		} },
 		["Enum"] = { static = {
+		}, returns = {
 		}, instance = {
 			["FromName"] = true,
 			["FromValue"] = true,
 			["GetEnumItems"] = true,
 		} },
 		["EnumItem"] = { static = {
+		}, returns = {
 		}, instance = {
 			["EnumType"] = true,
 			["Name"] = true,
 			["Value"] = true,
 		} },
 		["Enums"] = { static = {
+		}, returns = {
 		}, instance = {
 			["GetEnums"] = true,
 		} },
 		["Faces"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Back"] = true,
@@ -16249,6 +16306,8 @@ return table.freeze({
 			["Top"] = true,
 		} },
 		["FloatCurveKey"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Interpolation"] = true,
@@ -16262,6 +16321,11 @@ return table.freeze({
 			["fromId"] = true,
 			["fromName"] = true,
 			["new"] = true,
+		}, returns = {
+			["fromEnum"] = true,
+			["fromId"] = true,
+			["fromName"] = true,
+			["new"] = true,
 		}, instance = {
 			["Bold"] = true,
 			["Family"] = true,
@@ -16271,9 +16335,14 @@ return table.freeze({
 		["Instance"] = { static = {
 			["fromExisting"] = true,
 			["new"] = true,
+		}, returns = {
+			["fromExisting"] = true,
+			["new"] = true,
 		}, instance = {
 		} },
 		["InstanceHandle"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Get"] = true,
@@ -16281,16 +16350,22 @@ return table.freeze({
 		} },
 		["NumberRange"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Max"] = true,
 			["Min"] = true,
 		} },
 		["NumberSequence"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Keypoints"] = true,
 		} },
 		["NumberSequenceKeypoint"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Envelope"] = true,
@@ -16298,6 +16373,8 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["OverlapParams"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["AddToFilter"] = true,
@@ -16313,6 +16390,8 @@ return table.freeze({
 		} },
 		["Path2DControlPoint"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["LeftTangent"] = true,
 			["Position"] = true,
@@ -16320,12 +16399,16 @@ return table.freeze({
 		} },
 		["PathWaypoint"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Action"] = true,
 			["Label"] = true,
 			["Position"] = true,
 		} },
 		["PhysicalProperties"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["AcousticAbsorption"] = true,
@@ -16336,11 +16419,13 @@ return table.freeze({
 			["FrictionWeight"] = true,
 		} },
 		["RBXScriptConnection"] = { static = {
+		}, returns = {
 		}, instance = {
 			["Connected"] = true,
 			["Disconnect"] = true,
 		} },
 		["RBXScriptSignal"] = { static = {
+		}, returns = {
 		}, instance = {
 			["Connect"] = true,
 			["ConnectParallel"] = true,
@@ -16348,6 +16433,8 @@ return table.freeze({
 			["Wait"] = true,
 		} },
 		["Random"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Clone"] = true,
@@ -16358,6 +16445,8 @@ return table.freeze({
 		} },
 		["Ray"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["ClosestPoint"] = true,
 			["Direction"] = true,
@@ -16366,6 +16455,8 @@ return table.freeze({
 			["Unit"] = true,
 		} },
 		["RaycastParams"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["AddToFilter"] = true,
@@ -16381,6 +16472,7 @@ return table.freeze({
 			["SizeGradient"] = true,
 		} },
 		["RaycastResult"] = { static = {
+		}, returns = {
 		}, instance = {
 			["Distance"] = true,
 			["Instance"] = true,
@@ -16390,6 +16482,8 @@ return table.freeze({
 		} },
 		["Rect"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Height"] = true,
 			["Max"] = true,
@@ -16398,6 +16492,8 @@ return table.freeze({
 		} },
 		["Region3"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["CFrame"] = true,
 			["ExpandToGrid"] = true,
@@ -16405,11 +16501,15 @@ return table.freeze({
 		} },
 		["Region3int16"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Max"] = true,
 			["Min"] = true,
 		} },
 		["RotationCurveKey"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Interpolation"] = true,
@@ -16419,11 +16519,15 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["Secret"] = { static = {
+		}, returns = {
 		}, instance = {
 			["AddPrefix"] = true,
 			["AddSuffix"] = true,
 		} },
 		["SecurityCapabilities"] = { static = {
+			["fromCurrent"] = true,
+			["new"] = true,
+		}, returns = {
 			["fromCurrent"] = true,
 			["new"] = true,
 		}, instance = {
@@ -16440,9 +16544,18 @@ return table.freeze({
 			["new"] = true,
 			["size"] = true,
 			["update"] = true,
+		}, returns = {
+			["clone"] = true,
+			["cloneAndFreeze"] = true,
+			["increment"] = true,
+			["isFrozen"] = true,
+			["new"] = true,
+			["size"] = true,
 		}, instance = {
 		} },
 		["TweenInfo"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["DelayTime"] = true,
@@ -16454,11 +16567,17 @@ return table.freeze({
 		} },
 		["UDim"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Offset"] = true,
 			["Scale"] = true,
 		} },
 		["UDim2"] = { static = {
+			["fromOffset"] = true,
+			["fromScale"] = true,
+			["new"] = true,
+		}, returns = {
 			["fromOffset"] = true,
 			["fromScale"] = true,
 			["new"] = true,
@@ -16472,6 +16591,9 @@ return table.freeze({
 		["User"] = { static = {
 			["fromId"] = true,
 			["fromString"] = true,
+		}, returns = {
+			["fromId"] = true,
+			["fromString"] = true,
 		}, instance = {
 			["DomainId"] = true,
 			["DomainType"] = true,
@@ -16479,6 +16601,8 @@ return table.freeze({
 			["ToString"] = true,
 		} },
 		["ValueCurveKey"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Interpolation"] = true,
@@ -16493,6 +16617,8 @@ return table.freeze({
 			["xAxis"] = true,
 			["yAxis"] = true,
 			["zero"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["Abs"] = true,
 			["Angle"] = true,
@@ -16512,6 +16638,8 @@ return table.freeze({
 		} },
 		["Vector2int16"] = { static = {
 			["new"] = true,
+		}, returns = {
+			["new"] = true,
 		}, instance = {
 			["X"] = true,
 			["Y"] = true,
@@ -16525,6 +16653,10 @@ return table.freeze({
 			["yAxis"] = true,
 			["zAxis"] = true,
 			["zero"] = true,
+		}, returns = {
+			["FromAxis"] = true,
+			["FromNormalId"] = true,
+			["new"] = true,
 		}, instance = {
 			["Abs"] = true,
 			["Angle"] = true,
@@ -16544,6 +16676,8 @@ return table.freeze({
 			["Z"] = true,
 		} },
 		["Vector3int16"] = { static = {
+			["new"] = true,
+		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["X"] = true,

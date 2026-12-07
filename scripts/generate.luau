@@ -172,6 +172,8 @@ emit("\tdatatypes = {")
 for _, name in sortedKeys(data.datatypes) do
 	emit(`\t\t[{q(name)}] = \{ static = \{`)
 	emitNameSet("\t\t\t", data.datatypes[name].static)
+	emit("\t\t}, returns = {")
+	emitNameSet("\t\t\t", data.datatypes[name].returns)
 	emit("\t\t}, instance = {")
 	emitNameSet("\t\t\t", data.datatypes[name].instance)
 	emit("\t\t} },")

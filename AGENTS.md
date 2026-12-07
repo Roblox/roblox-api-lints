@@ -2,7 +2,7 @@
 
 ## What this repo is
 
-`RobloxApiLints` is a package of [`lute lint`](https://github.com/luau-lang/lute) rules that check Luau against the Roblox engine API. Rules live in `src/rules`, shared helpers in `src/util`, the bundled API snapshot in `src/api`, tests in `tests`. Projects install the published package and configure it in their own `.config.luau`. See `README.md` for the rule table and `CONTRIBUTING.md` for the contributor rules.
+`RobloxApiLints` is a package of [`lute lint`](https://github.com/luau-lang/lute) rules that check Luau against the Roblox engine API. Rules live in `src/rules`, shared helpers in `src/util`, the bundled API snapshot in `src/api`, tests in `tests`. Projects install the published package and configure it in their own `.config.luau`. Follow `CONTRIBUTING.md`. It has the contributor rules, and this file does not repeat them. `README.md` has the rule table.
 
 ## Run the tests
 
@@ -20,17 +20,17 @@ Run it from the repo root. The version matters: `foreman.toml` pins it (`lute --
 - `tests/<rule>.test.luau` per rule, `tests/helpers.luau` for shared setup, `tests/fixtures/` for API dumps.
 - `examples/` sample consumer configs. `pkg.luau` and `rotriever.toml` carry the package version.
 
-## Rules of the road
+## What agents get wrong
 
-- Look in `src/util` before writing a helper, and add a new generic helper there with a row in CONTRIBUTING's table. Copies of a check drift and one misses a case.
-- Do not add a rule option for something lute already provides: per-rule `ignores` (globs), `off = true`, `severity`, `--rules`, `--auto-fix`, `-c`. There is no repo-wide on/off option: a rule that should be off by default goes in `src/optional_rules/`, which consumers opt into through `rulepaths`. Per-rule `ignoreFiles` and repo-wide `enabled` options were added once and removed.
+`CONTRIBUTING.md` already covers helpers, rule options, what a rule may report, fixes, tests, the snapshot, and releases. Do those. The rest of this list is what agents add on their own.
+
 - Generic lint code belongs in this repo or in lute, never in a project that uses the rules.
-- Report only what you are sure is wrong. A missed case is cheap; a false positive teaches people to ignore the rule.
-- An autofix is a drop-in or does not exist. Never rewrite a name inside a `require(...)` path. Never delete a comment with a fix.
-- No module under `src` may start with `--!strict` or `--!nonstrict` (`tests/published_sources.test.luau` enforces it).
-- A rule change updates, in the same PR: the rule's header comment, its README table row, the CONTRIBUTING table if it adds a helper or a case, and its tests. Every rule, in `src/rules/` or `src/optional_rules/`, needs an entry in the `CASES` table in `tests/every_rule.test.luau` (a snippet it reports; `lute test tests` fails for a rule without one).
-- Do not bump the version in a feature PR. Releases are their own PR.
+- Do not add a rule option lute already has. Per-rule `ignoreFiles` and a repo-wide `enabled` option were added once and removed.
 - Show a new test fails without the change (revert the fix, run, restore).
+- A comment says something the code cannot: a quirk of the engine or the docs, a case left alone on purpose, or a constraint a later edit would break. Write it in full sentences and reread it. Do not restate a name, a field, or the next line.
+- Code in `src/api` and `src/util` does not name a rule. A rule describes itself in its own header comment.
+- Do not explain a bug that is already fixed, or say a review, an issue, or a PR is why the code is there.
+- Before the PR, reread the diff and delete comments added along the way.
 - Keep this guidance and the skills durable: describe how things behave, not the state of an open PR or a fix in flight ("until X merges", "currently still does Y"). Fix the code, then write the rule down once it is true.
 
 ## Skills

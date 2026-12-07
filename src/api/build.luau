@@ -56,7 +56,11 @@ export type Class = {
 
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string? }
 
-export type Datatype = { static: Map<boolean>, instance: Map<boolean> }
+export type Datatype = {
+	static: Map<boolean>,
+	instance: Map<boolean>,
+	returns: Map<boolean>,
+}
 
 export type ApiData = {
 	version: string,
@@ -430,6 +434,17 @@ end
 -- Reference pages by documentation.json global group.
 local GLOBAL_PAGES: Map<string> = { ["Luau globals"] = "LuaGlobals", ["Roblox globals"] = "RobloxGlobals" }
 
+-- True when a documented function produces a value. `()` is the docs' way of saying there is no return
+-- (`SharedTable.clear`); an empty list says the same.
+local function returnsValue(m: any): boolean
+	for _, ret in list(m.returns) do
+		if ret.type ~= "()" then
+			return true
+		end
+	end
+	return false
+end
+
 local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string?)
 	if type(m.deprecation_message) == "string" and m.deprecation_message ~= "" then
 		into[m.name] = { message = firstSentence(m.deprecation_message) or "Deprecated.", page = page }
@@ -449,9 +464,21 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 		-- `properties` mixes static constants (Vector3.zero) with instance
 		-- properties (Vector3.X); the docs repeat constants under `constants`.
 		local static: Map<boolean> = {}
-		for _, section in { "constructors", "constants", "functions" } do
-			for _, m in list(dt[section]) do
-				static[shortName(m.name)] = true
+		local returns: Map<boolean> = {}
+		for _, m in list(dt.constructors) do
+			local staticName = shortName(m.name)
+			static[staticName] = true
+			-- A constructor's result is the value it builds. The docs schema gives it no `returns` field.
+			returns[staticName] = true
+		end
+		for _, m in list(dt.constants) do
+			static[shortName(m.name)] = true
+		end
+		for _, m in list(dt.functions) do
+			local staticName = shortName(m.name)
+			static[staticName] = true
+			if returnsValue(m) then
+				returns[staticName] = true
 			end
 		end
 		local instance: Map<boolean> = {}
@@ -462,7 +489,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 				end
 			end
 		end
-		datatypes[name] = { static = static, instance = instance }
+		datatypes[name] = { static = static, instance = instance, returns = returns }
 	end
 
 	for name, lib in entries(docs.libraries) do
@@ -678,10 +705,15 @@ local function merge(sources: { ApiData }): ApiData
 		for name, datatype in source.datatypes do
 			local into = merged.datatypes[name]
 			if not into then
-				merged.datatypes[name] = { static = table.clone(datatype.static), instance = table.clone(datatype.instance) }
+				merged.datatypes[name] = {
+					static = table.clone(datatype.static),
+					instance = table.clone(datatype.instance),
+					returns = table.clone(datatype.returns or {}),
+				}
 			else
 				addMissing(into.static, datatype.static)
 				addMissing(into.instance, datatype.instance)
+				addMissing(into.returns, datatype.returns or {})
 			end
 		end
 
