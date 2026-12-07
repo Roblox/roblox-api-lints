@@ -59,7 +59,6 @@ export type EnumItem = { deprecated: boolean?, deprecationMessage: string? }
 export type Datatype = {
 	static: Map<boolean>,
 	instance: Map<boolean>,
-	-- Constructors, and functions whose documented return is a value. Empty `returns` or `()` means there is none.
 	returns: Map<boolean>,
 }
 
