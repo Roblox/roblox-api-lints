@@ -6,6 +6,7 @@ User-facing changes in each release. Feature PRs add their entry under **Unrelea
 
 ### Changes
 
+- New rule `unused_return_value` (warning) reports a statement that calls a datatype static the API data says produces a value and throws that value away (`Vector3.new(1, 2, 3)`, `CFrame.lookAt(a, b)`, `Instance.new("Part")`). Constructors count, and so does a function whose documented return is a value; a function documented as returning `()` does not (`SharedTable.clear`). `Instance.new("Part", parent)` is left alone. It is a default rule, so it is on wherever `rulepaths` points at `rules/`; turn it off with `ruleconfigs = { unused_return_value = { off = true } }` ([#72](https://github.com/Roblox/roblox-api-lints/issues/72)).
 - Datatype statics come only from the docs. `Vector3.max`, `Vector2.min`, `Vector3.fromAxis` and `Vector3.fromNormalId` are no longer treated as known names. `unknown_datatype_member` reports them; a case-only match such as `fromAxis` still offers `FromAxis` when the docs list that spelling.
 
 ## 0.6.0 (2026-11-29)

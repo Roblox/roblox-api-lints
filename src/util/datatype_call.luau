@@ -6,21 +6,28 @@ local printer = require("@std/syntax/printer")
 local syntax = require("@std/syntax")
 local visitor = require("@std/syntax/visitor")
 
--- The arguments of `Datatype.method(...)` when `call` is exactly that (the global `Datatype`, a `.` call), else nil.
-local function staticCall(call: syntax.CstExprCall, datatype: string, method: string): { syntax.CstExpr }?
+-- The datatype, the static's name and the arguments of `Datatype.method(...)` when `call` is exactly that (a global
+-- `Datatype`, a `.` call), else nil. A local named like a datatype is a different value and does not match.
+local function staticName(call: syntax.CstExprCall): (string?, string?, { syntax.CstExpr }?)
 	if call.func.tag ~= "indexname" then
-		return nil
+		return nil, nil, nil
 	end
 	local func = call.func :: syntax.CstExprIndexName
-	if func.accessor.text ~= "." or func.index.text ~= method then
-		return nil
-	end
-	if func.expression.tag ~= "global" or (func.expression :: syntax.CstExprGlobal).name.text ~= datatype then
-		return nil
+	if func.accessor.text ~= "." or func.expression.tag ~= "global" then
+		return nil, nil, nil
 	end
 	local args: { syntax.CstExpr } = {}
 	for _, arg in call.arguments do
 		table.insert(args, arg)
+	end
+	return (func.expression :: syntax.CstExprGlobal).name.text, func.index.text, args
+end
+
+-- The arguments of `Datatype.method(...)` when `call` is exactly that (the global `Datatype`, a `.` call), else nil.
+local function staticCall(call: syntax.CstExprCall, datatype: string, method: string): { syntax.CstExpr }?
+	local foundDatatype, foundMethod, args = staticName(call)
+	if foundDatatype ~= datatype or foundMethod ~= method then
+		return nil
 	end
 	return args
 end
@@ -123,6 +130,7 @@ local function hasComment(call: syntax.CstExprCall): boolean
 end
 
 return table.freeze({
+	staticName = staticName,
 	staticCall = staticCall,
 	mayExpand = mayExpand,
 	numberValue = numberValue,
