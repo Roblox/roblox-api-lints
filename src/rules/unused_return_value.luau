@@ -16,6 +16,8 @@
 -- Left alone on purpose: `game:GetService("X")`, which is not a datatype static (a bare call is sometimes how a
 -- script makes sure a service has loaded). `Instance.new` is reported only when its one argument is the class name;
 -- a second argument, a trailing `...` or a trailing call may supply the parent, and that parent is the effect.
+-- `SharedTable.increment` adds to the table and also returns the old number. Dropping that number is normal, and
+-- the docs have no field that says the update is the effect, so the call is left alone.
 --
 -- It is a `warning`: the call has no effect on its own, which nearly always means a missing assignment or `return`,
 -- but an argument of the call can itself be a call that runs.
@@ -51,6 +53,10 @@ local function lint(
 		end
 		local datatype, method, args = datatypeCall.staticName(call :: syntax.CstExprCall)
 		if not datatype or not method or not args or not returnsValue(datatype, method) then
+			return true
+		end
+		-- The update is the effect. The returned number is the old value, and dropping it is normal.
+		if datatype == "SharedTable" and method == "increment" then
 			return true
 		end
 		if datatype == "Instance" and method == "new" then
