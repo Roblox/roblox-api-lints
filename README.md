@@ -129,11 +129,11 @@ The engine accepts a lowercase first letter when a member of an instance, servic
 - enum items, enum names, class names or service names (`Enum.Material.plastic` and `Instance.new("part")` fail),
 - other casings (`part.ANCHORED`) or typos,
 - strings the engine looks up itself (`part:GetPropertyChangedSignal("anchored")` throws),
-- datatype statics. Only `Vector3.fromAxis`, `Vector3.fromNormalId`, `BrickColor.random` and the `min` and `max` of `Vector2` and `Vector3` work in lowercase. `CFrame.angles` and `BrickColor.red` do not. Those are an explicit list.
+- datatype statics. Those use the spelling in the docs. `Vector3.fromAxis` is an unknown member; `unknown_datatype_member` can fix it to `FromAxis` because that spelling is documented. `Vector3.max` is an unknown member too, and the docs have no static by that name to fix it to.
 
-This was checked by running each name against the engine, not inferred from the data: the dumps and docs do not list these aliases.
+This was checked by running each name against the engine, not inferred from the data: the dumps and docs do not list the lowercase instance aliases.
 
-`prefer_canonical_case` reports the lowercase member names and `Vector3.fromAxis` / `fromNormalId` as `info`, with the capitalized name as the fix. A lowercase name that is *assigned* is an `error`, because it throws. `Vector3.min`, `max` and `BrickColor.random` have no canonical twin and are not reported. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
+`prefer_canonical_case` reports the lowercase member names as `info`, with the capitalized name as the fix. A lowercase name that is *assigned* is an `error`, because it throws. Raise it with `ruleconfigs = { prefer_canonical_case = { severity = "warning" } }`, or silence it with `{ off = true }`. Names the dump lists as deprecated aliases (`archivable`) stay with `deprecated_api`.
 
 To apply the fixes, run `lute lint --auto-fix <paths>`. It rewrites each lowercase name in place, from both `prefer_canonical_case` and `deprecated_api`. lute assumes fixes do not overlap, so review the diff after running it.
 

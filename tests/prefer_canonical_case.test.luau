@@ -43,11 +43,12 @@ test.suite("prefer_canonical_case", function(suite)
 		assert.eq(#violations(preferCanonicalCase, "local a = workspace:findPartOnRay(r)"), 0)
 	end)
 
-	suite:case("offers a static fix only when the configured data lists the new name", function(assert)
-		local src = "local a = Vector3.fromAxis(x)"
-		assert.eq(#violations(preferCanonicalCase, src), 1)
-		-- The mini docs list no `FromAxis`, so the fix would be an unknown member.
-		assert.eq(#violations(preferCanonicalCase, src, nil, docsOnly()), 0)
+	suite:case("does not keep a private list of datatype static spellings", function(assert)
+		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)"), 0)
+		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)", nil, docsOnly()), 0)
+		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)\nlocal b = Vector3.fromNormalId(y)"), 0)
+		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.max(x, y)\nlocal b = Vector2.min(x, y)\nlocal c = BrickColor.random()"), 0)
+		assert.eq(#violations(preferCanonicalCase, "local Vector3 = {}\nlocal a = Vector3.fromAxis(x)"), 0)
 	end)
 
 	suite:case("leaves names the dump lists as deprecated aliases to deprecated_api", function(assert)
@@ -59,22 +60,6 @@ test.suite("prefer_canonical_case", function(suite)
 	suite:case("does not report names the engine does not tolerate", function(assert)
 		assert.eq(#violations(preferCanonicalCase, part .. "local a = p.ANCHORED"), 0)
 		assert.eq(#violations(preferCanonicalCase, part .. "local a = p.anchord"), 0)
-	end)
-
-	suite:case("covers the datatype statics that have an older lowercase name", function(assert)
-		local found = violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)\nlocal b = Vector3.fromNormalId(y)")
-		assert.eq(#found, 2)
-		assert.eq(found[1].suggestedfix.fix, "FromAxis")
-		assert.eq(found[2].suggestedfix.fix, "FromNormalId")
-	end)
-
-	suite:case("does not report lowercase statics that have no canonical twin", function(assert)
-		-- `Vector2.Max(a, b)` fails in the engine, so `max` is the only name there is.
-		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.max(x, y)\nlocal b = Vector2.min(x, y)\nlocal c = BrickColor.random()"), 0)
-	end)
-
-	suite:case("ignores a local that shadows a datatype", function(assert)
-		assert.eq(#violations(preferCanonicalCase, "local Vector3 = {}\nlocal a = Vector3.fromAxis(x)"), 0)
 	end)
 
 	suite:case("leaves the names in a require path alone, they are modules, not members", function(assert)

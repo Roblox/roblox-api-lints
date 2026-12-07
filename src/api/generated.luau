@@ -16488,8 +16488,6 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["Vector2"] = { static = {
-			["max"] = true,
-			["min"] = true,
 			["new"] = true,
 			["one"] = true,
 			["xAxis"] = true,
@@ -16521,10 +16519,6 @@ return table.freeze({
 		["Vector3"] = { static = {
 			["FromAxis"] = true,
 			["FromNormalId"] = true,
-			["fromAxis"] = true,
-			["fromNormalId"] = true,
-			["max"] = true,
-			["min"] = true,
 			["new"] = true,
 			["one"] = true,
 			["xAxis"] = true,
