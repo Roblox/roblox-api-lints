@@ -59,8 +59,7 @@ export type EnumItem = { deprecated: boolean?, deprecationMessage: string? }
 export type Datatype = {
 	static: Map<boolean>,
 	instance: Map<boolean>,
-	-- Statics that produce a value: every constructor, and a function whose documented `returns` is not
-	-- empty or `()`. A discarded call of one of these is what `unused_return_value` reports.
+	-- Constructors, and functions whose documented return is a value. Empty `returns` or `()` means there is none.
 	returns: Map<boolean>,
 }
 
