@@ -18,6 +18,7 @@ test.suite("every rule", function(suite)
 		connect_in_loop = { src = PART .. "while true do p.Touched:Connect(print) end" },
 		deprecated_api = { src = "wait(1)" },
 		dot_method_call = { src = PART .. "p.Destroy()" },
+		instance_new_parent_argument = { src = 'Instance.new("Part", workspace)' },
 		invalid_class_name = { src = 'local _ = Instance.new("Prat")' },
 		literal_argument_type = { src = PART .. 'p:IsDescendantOf("x")', globals = TYPES },
 		not_scriptable_member = { src = 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState' },
