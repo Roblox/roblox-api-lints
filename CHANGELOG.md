@@ -2,6 +2,12 @@
 
 User-facing changes in each release. Feature PRs add their entry under **Unreleased**; the release PR turns that heading into the version.
 
+## Unreleased
+
+### Changes
+
+- Datatype statics come only from the docs. `Vector3.max`, `Vector2.min`, `Vector3.fromAxis` and `Vector3.fromNormalId` are no longer treated as known names. `unknown_datatype_member` reports them; a case-only match such as `fromAxis` still offers `FromAxis` when the docs list that spelling.
+
 ## 0.6.0 (2026-11-29)
 
 ### Breaking

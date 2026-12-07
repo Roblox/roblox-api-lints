@@ -254,15 +254,6 @@ function api.memberNames(className: string): { string }
 	return names
 end
 
---- The name a lowercase datatype static is an older alias of: `Vector3.fromAxis` -> `FromAxis`.
---- Only when the current data lists the canonical name, or the fix would trade one unknown-member error for another.
-function api.legacyStaticAlias(typeName: string, name: string): string?
-	local aliases = build.LEGACY_STATIC_ALIASES[typeName]
-	local canonical = aliases and aliases[name]
-	local datatype = canonical and datatypes[typeName]
-	return if datatype and datatype.static[canonical :: string] then canonical else nil
-end
-
 --- The docs' deprecation for a global (`wait`) or library function (`table.getn`), or nil.
 function api.deprecatedGlobal(name: string): build.DeprecatedGlobal?
 	return current.deprecatedGlobals[name]

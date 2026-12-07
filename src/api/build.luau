@@ -426,22 +426,6 @@ local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any, docs: any?
 	end
 end
 
--- Static functions the engine has but neither the dumps nor the docs list. Each was checked by
--- calling it in the engine. This is a list and not a rule: of the 11 statics whose name starts with
--- an uppercase letter, only `Vector3.FromAxis` and `Vector3.FromNormalId` have a lowercase twin, and
--- `CFrame.angles`, `Vector3.dot` and `BrickColor.red` fail. (`BrickColor.random` also works, but the
--- docs already list it.)
-local UNLISTED_STATICS: Map<{ string }> = {
-	Vector2 = { "max", "min" },
-	Vector3 = { "fromAxis", "fromNormalId", "max", "min" },
-}
-
--- Lowercase statics that are another static under an older name. `Vector3.min` and `max` are not here:
--- there is no `Min` to prefer (`Vector2.Max(a, b)` fails).
-local LEGACY_STATIC_ALIASES: Map<Map<string>> = {
-	Vector3 = { fromAxis = "FromAxis", fromNormalId = "FromNormalId" },
-}
-
 -- Names in documentation.json are already qualified for library functions (`table.getn`).
 -- Reference pages by documentation.json global group.
 local GLOBAL_PAGES: Map<string> = { ["Luau globals"] = "LuaGlobals", ["Roblox globals"] = "RobloxGlobals" }
@@ -479,15 +463,6 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 			end
 		end
 		datatypes[name] = { static = static, instance = instance }
-	end
-
-	for name, statics in UNLISTED_STATICS do
-		local datatype = datatypes[name]
-		if datatype then
-			for _, staticName in statics do
-				datatype.static[staticName] = true
-			end
-		end
 	end
 
 	for name, lib in entries(docs.libraries) do
@@ -729,4 +704,4 @@ local function merge(sources: { ApiData }): ApiData
 	return merged
 end
 
-return { build = build, merge = merge, LEGACY_STATIC_ALIASES = LEGACY_STATIC_ALIASES }
+return { build = build, merge = merge }

@@ -1,6 +1,6 @@
 -- The engine accepts a lowercase first letter when a member is read, called or connected (`part.anchored`,
--- `game:getService`, `renderStepped:Connect`) and on a few datatype statics (`Vector3.fromAxis`), but the
--- docs, the dumps and the style guide use the capitalized name. That code works, so it is `info`; raise
+-- `game:getService`, `renderStepped:Connect`), but the docs, the dumps and the style guide use the
+-- capitalized name. That code works, so it is `info`; raise
 -- or silence it per project with `severity` or `off` in the rule's config.
 --
 -- Assigning to a property is different: `part.anchored = true` and `part.size += v` throw "is not a valid
@@ -75,17 +75,6 @@ local function lint(
 			return true
 		end
 		local key = node.index.text
-
-		-- Vector3.fromAxis. A global that is not shadowed by a local has the engine's datatype.
-		if node.expression.tag == "global" and node.accessor.text == "." then
-			local datatype = (node.expression :: syntax.CstExprGlobal).name.text
-			local canonical = api.legacyStaticAlias(datatype, key)
-			if canonical then
-				report(node, canonical, api.datatypeUrl(datatype))
-				return true
-			end
-		end
-
 		local receiver = resolver.classOf(node.expression)
 		if not receiver then
 			return true
