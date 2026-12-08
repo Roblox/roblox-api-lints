@@ -91,9 +91,7 @@ local function lint(
 	-- that is not a property of the class, such as a typo or `"position"`, means the callback never acts, and the
 	-- suggested call would throw.
 	local function isProperty(receiver: resolve.Resolved, property: string): boolean
-		local member = if receiver.exact
-			then (api.findMember(receiver.className, property, true))
-			else api.findMemberInHierarchy(receiver.className, property, "Property", true)
+		local member = resolve.member(receiver, property, "Property", true)
 		return member ~= nil and member.kind == "Property"
 	end
 

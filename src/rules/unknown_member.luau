@@ -35,12 +35,6 @@ local function lint(
 	local resolver = resolve.create(root)
 	local assignTargets = writes.targets(root)
 
-	local function lookup(receiver: resolve.Resolved, key: string, kind: string?, exactName: boolean?): api.Member?
-		return if receiver.exact
-			then (api.findMember(receiver.className, key, exactName))
-			else api.findMemberInHierarchy(receiver.className, key, kind, exactName)
-	end
-
 	local function namesOfKind(className: string, kind: string?): { string }
 		local names = {}
 		for _, memberName in api.memberNames(className) do
@@ -83,7 +77,7 @@ local function lint(
 		end
 		local key = node.index.text
 		local className = receiver.className
-		local member = lookup(receiver, key, if node.accessor.text == ":" then "Function" else nil)
+		local member = resolve.member(receiver, key, if node.accessor.text == ":" then "Function" else nil)
 
 		if node.accessor.text == ":" then
 			if not member then
@@ -154,7 +148,7 @@ local function lint(
 		end
 		local str = arg :: syntax.CstExprConstantString
 		-- A property name is a string the engine looks up as is: it rejects `"anchored"`.
-		local member = lookup(receiver, str.value.text, "Property", true)
+		local member = resolve.member(receiver, str.value.text, "Property", true)
 		if not member or member.kind ~= "Property" then
 			report(
 				str.location,

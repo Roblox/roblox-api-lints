@@ -4,6 +4,7 @@ local test = require("@std/test")
 local notScriptableMember = require("@rules/not_scriptable_member")
 local preferCanonicalCase = require("@rules/prefer_canonical_case")
 
+local api = require("@api")
 local parser = require("@std/syntax/parser")
 local resolve = require("@util/resolve")
 
@@ -32,5 +33,40 @@ test.suite("receiver resolution", function(suite)
 		assert.neq(lastValueInitializer("local sig = part.Touched\nlocal x = sig"), nil)
 		assert.eq(lastValueInitializer("local sig = part.Touched\nfunction sig() end\nlocal x = sig"), nil)
 		assert.eq(lastValueInitializer("local sig = part.Touched\nsig = nil\nlocal x = sig"), nil)
+	end)
+end)
+
+test.suite("resolve.member", function(suite)
+	local function kindOf(className: string, exact: boolean, name: string, kind: string?, exactName: boolean?): string?
+		api.use({ globals = {} })
+		local member = resolve.member({ className = className, exact = exact }, name, kind, exactName)
+		return member and member.kind
+	end
+
+	suite:case("an exact receiver reads its class and ancestors", function(assert)
+		assert.eq(kindOf("Part", true, "Position"), "Property")
+		assert.eq(kindOf("Part", true, "Shape"), "Property")
+		assert.eq(kindOf("WedgePart", true, "Shape"), nil)
+		-- `Shape` is declared by a subclass, which an exact `BasePart` is not.
+		assert.eq(kindOf("BasePart", true, "Shape"), nil)
+	end)
+
+	suite:case("a lower-bound receiver also reads its subclasses", function(assert)
+		assert.eq(kindOf("BasePart", false, "Shape"), "Property")
+		assert.eq(kindOf("BasePart", false, "NotAThing"), nil)
+	end)
+
+	suite:case("exactName turns off the lowercase alias", function(assert)
+		assert.eq(kindOf("Part", true, "anchored"), "Property")
+		assert.eq(kindOf("Part", true, "anchored", nil, true), nil)
+		assert.eq(kindOf("BasePart", false, "anchored", "Property"), "Property")
+		assert.eq(kindOf("BasePart", false, "anchored", "Property", true), nil)
+	end)
+
+	suite:case("kind picks between members, and a lower bound falls back to the other kind", function(assert)
+		assert.eq(kindOf("BasePart", false, "Touched", "Property"), "Event")
+		assert.eq(kindOf("BasePart", false, "Touched", "Event"), "Event")
+		-- An exact receiver returns what it has and leaves the kind to the caller.
+		assert.eq(kindOf("Part", true, "Touched", "Property"), "Event")
 	end)
 end)
