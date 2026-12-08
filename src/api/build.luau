@@ -60,7 +60,6 @@ export type Datatype = {
 	static: Map<boolean>,
 	instance: Map<boolean>,
 	returns: Map<boolean>,
-	constants: Map<boolean>,
 }
 
 -- `members` is every name on the library; `properties` is the subset the docs list as properties (`math.pi`).
@@ -496,10 +495,9 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 
 	for name, dt in entries(docs.datatypes) do
 		-- `properties` mixes static constants (Vector3.zero) with instance
-		-- properties (Vector3.X); the docs repeat constants under `constants`.
+		-- properties (Vector3.X); the constants are in `static`, so they are not listed as instance members.
 		local static: Map<boolean> = {}
 		local returns: Map<boolean> = {}
-		local constants: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
 			static[staticName] = true
@@ -507,9 +505,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 			returns[staticName] = true
 		end
 		for _, m in list(dt.constants) do
-			local constantName = shortName(m.name)
-			static[constantName] = true
-			constants[constantName] = true
+			static[shortName(m.name)] = true
 		end
 		for _, m in list(dt.functions) do
 			local staticName = shortName(m.name)
@@ -526,7 +522,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 				end
 			end
 		end
-		datatypes[name] = { static = static, instance = instance, returns = returns, constants = constants }
+		datatypes[name] = { static = static, instance = instance, returns = returns }
 	end
 
 	for name, lib in entries(docs.libraries) do
@@ -761,13 +757,11 @@ local function merge(sources: { ApiData }): ApiData
 					static = table.clone(datatype.static),
 					instance = table.clone(datatype.instance),
 					returns = table.clone(datatype.returns or {}),
-					constants = table.clone(datatype.constants or {}),
 				}
 			else
 				addMissing(into.static, datatype.static)
 				addMissing(into.instance, datatype.instance)
 				addMissing(into.returns, datatype.returns or {})
-				addMissing(into.constants, datatype.constants or {})
 			end
 		end
 
