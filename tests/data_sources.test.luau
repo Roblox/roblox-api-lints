@@ -100,3 +100,33 @@ test.suite("a Full API dump as the source", function(suite)
 		assert.eq(fixes(unknownMember, src, config({ dump = DUMP, docs = FIXTURE })), { "<none>" })
 	end)
 end)
+
+test.suite("members declared on Object", function(suite)
+	-- `Instance` inherits from `Object`, which declares these, so a lookup that stopped at `Instance` would miss them.
+	local OBJECT_MEMBERS = { "ClassName", "IsA", "GetPropertyChangedSignal", "Changed" }
+
+	suite:case("the bundled snapshot reaches them through the superclass chain", function(assert)
+		api.use({ globals = {} })
+		assert.eq((api.class("Instance") :: api.Class).super, "Object")
+		for _, memberName in OBJECT_MEMBERS do
+			local member, owner = api.findMember("Part", memberName)
+			assert.neq(member, nil)
+			assert.eq(owner, "Object")
+		end
+	end)
+
+	suite:case("a value class declares its own Changed, which wins", function(assert)
+		api.use({ globals = {} })
+		for _, className in { "IntValue", "StringValue" } do
+			local _, owner = api.findMember(className, "Changed")
+			assert.eq(owner, className)
+		end
+	end)
+
+	suite:case("the documentation fixture has the same shape", function(assert)
+		api.use({ globals = docsOnly() })
+		local _, owner = api.findMember("Part", "Changed")
+		assert.eq(owner, "Object")
+		api.use({ globals = {} })
+	end)
+end)

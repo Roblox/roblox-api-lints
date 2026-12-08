@@ -1,7 +1,13 @@
 {
   "classes": {
+    "Object": {
+      "name": "Object", "inherits": [], "deprecation_message": "",
+      "properties": [], "methods": [],
+      "events": [ { "name": "Changed", "security": "None", "deprecation_message": "" } ],
+      "callbacks": []
+    },
     "Instance": {
-      "name": "Instance", "inherits": [], "deprecation_message": "",
+      "name": "Instance", "inherits": ["Object"], "deprecation_message": "",
       "properties": [
         { "name": "Name", "type": "string", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
         { "name": "Parent", "type": "Instance", "security": { "read": "None", "write": "None" }, "deprecation_message": "" },
@@ -12,7 +18,7 @@
         { "name": "FixtureOnlyMethod", "security": "None", "returns": [], "deprecation_message": "" },
         { "name": "PluginOnlyMethod", "security": "PluginSecurity", "returns": [], "deprecation_message": "" }
       ],
-      "events": [ { "name": "Changed", "security": "None", "deprecation_message": "" } ],
+      "events": [],
       "callbacks": []
     },
     "BasePart": {

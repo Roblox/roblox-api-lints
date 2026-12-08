@@ -15,6 +15,9 @@ test.suite("every rule", function(suite)
 		assign_to_datatype = { src = "Vector3.zero = Vector3.one" },
 		assign_to_library_property = { src = "math.pi = 3" },
 		assign_to_readonly = { src = PART .. 'p.ClassName = "Foo"' },
+		changed_event_single_property = {
+			src = PART .. 'p.Changed:Connect(function(prop) if prop == "Position" then end end)',
+		},
 		color3_new_out_of_range = { src = "local _ = Color3.new(255, 0, 0)" },
 		comparison_type_mismatch = { src = PART .. "local _ = p.Name == 5", globals = TYPES },
 		connect_in_loop = { src = PART .. "while true do p.Touched:Connect(print) end" },
