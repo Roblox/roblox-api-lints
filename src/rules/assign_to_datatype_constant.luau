@@ -1,9 +1,9 @@
--- Assigning a documented datatype constant throws `attempt to modify a readonly table`:
--- `Vector3.zero = v`, `Vector3.one += Vector3.one`, `function Vector3.zero()`.
+-- Assigning a documented datatype constant or function throws `attempt to modify a readonly table`:
+-- `Vector3.zero = v`, `Vector3.one += Vector3.one`, `function Vector3.new()`, `Vector3["zero"] = v`.
 --
--- The names are the docs' constants. A static function such as `Vector3.new` throws the same way
--- and is left alone, and so is a bracket write (`Vector3["zero"] = v`). A local with the datatype's
--- name is a different table. There is no fix.
+-- The names are the docs' statics: constants, constructors and functions. A bracket write counts when the key is a
+-- string literal. An unknown name (`Vector3.foo = 1`) is left to unknown_datatype_member, and so is an instance
+-- property such as `Vector3.X`. A local with the datatype's name is a different table. There is no fix.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -15,6 +15,26 @@ local visitor = require("@std/syntax/visitor")
 local writes = require("@util/writes")
 
 local name = "assign_to_datatype_constant"
+
+local function report(
+	violations: { lintTypes.LintViolation },
+	sourcepath: path.Path?,
+	owner: string,
+	shown: string,
+	location: syntax.Span
+)
+	table.insert(
+		violations,
+		violation(
+			name,
+			sourcepath,
+			location,
+			`{owner}.{shown} is read-only and can't be assigned.`,
+			"error",
+			api.datatypeUrl(owner)
+		)
+	)
+end
 
 local function lint(
 	root: syntax.CstStatBlock,
@@ -31,25 +51,22 @@ local function lint(
 			return true
 		end
 		local owner = literal.globalName(node.expression)
-		if not owner then
+		local datatype = owner and api.datatype(owner)
+		if owner and datatype and datatype.static[node.index.text] then
+			report(violations, sourcepath, owner, node.index.text, node.indexLocation)
+		end
+		return true
+	end
+	v.visitExprIndexExpr = function(node: syntax.CstExprIndexExpr)
+		if not assignTargets[node] then
 			return true
 		end
-		local datatype = api.datatype(owner)
-		if not datatype or not datatype.constants[node.index.text] then
-			return true
+		local key = literal.of(node.index)
+		local owner = literal.globalName(node.expression)
+		local datatype = owner and api.datatype(owner)
+		if key and key.kind == "string" and key.text and owner and datatype and datatype.static[key.text] then
+			report(violations, sourcepath, owner, key.text, node.index.location)
 		end
-		local shown = node.index.text
-		table.insert(
-			violations,
-			violation(
-				name,
-				sourcepath,
-				node.indexLocation,
-				`{owner}.{shown} is read-only and can't be assigned.`,
-				"error",
-				api.datatypeUrl(owner)
-			)
-		)
 		return true
 	end
 	visitor.visit(root, v)
