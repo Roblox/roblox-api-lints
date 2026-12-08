@@ -287,11 +287,6 @@ local function create(root: syntax.CstStatBlock): Resolver
 	}
 end
 
--- The member a receiver's class has under `name`. An exact receiver reads the class and its ancestors, so the member
--- found is the one the value has. A receiver known only as a lower bound (`p: BasePart`) may hold any subclass, so a
--- member declared on one of them counts, and a member of `kind` is preferred over one with the same name of another
--- kind. `exactName` turns off the lowercase-first-letter alias, for names the engine looks up as strings. An exact
--- receiver ignores `kind`: the caller compares the kind of what it gets.
 local function member(receiver: Resolved, name: string, kind: string?, exactName: boolean?): api.Member?
 	if receiver.exact then
 		return (api.findMember(receiver.className, name, exactName))

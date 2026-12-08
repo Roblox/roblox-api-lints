@@ -40,7 +40,6 @@ test.suite("changed_event_single_property", function(suite)
 		local body = 'if v == "x" then update() end'
 		assert.eq(#check(`local v = Instance.new("StringValue")\nv.Changed:Connect(function(v) {body} end)`), 0)
 		assert.eq(#check(`local v = Instance.new("IntValue")\nv.Changed:Connect(function(v) {body} end)`), 0)
-		-- A base class says nothing about which value class the variable holds.
 		assert.eq(#check(`local function f(x: ValueBase) x.Changed:Connect(function(v) {body} end) end`), 0)
 	end)
 
@@ -79,18 +78,13 @@ test.suite("changed_event_single_property", function(suite)
 			return #check(source)
 		end
 		assert.eq(changed("Position"), 1)
-		-- `Changed` passes the canonical name, so a misspelling or a lowercase name is a callback that never acts, and
-		-- `GetPropertyChangedSignal` would throw for it.
 		assert.eq(changed("Positon"), 0)
 		assert.eq(changed("position"), 0)
-		-- A method or an event is not a property either.
 		assert.eq(changed("Touched"), 0)
 		assert.eq(changed("Destroy"), 0)
 		assert.eq(changed("NotAThing"), 0)
-		-- `Shape` is declared on `Part` only.
 		assert.eq(changed("Shape"), 1)
 		assert.eq(changed("Shape", 'local p = Instance.new("WedgePart")\n'), 0)
-		-- A property from a subclass is accepted for a receiver typed as its base class.
 		assert.eq(changed("Shape", "local p: BasePart = nil\n"), 1)
 		assert.eq(changed("Positon", "local p: BasePart = nil\n"), 0)
 	end)

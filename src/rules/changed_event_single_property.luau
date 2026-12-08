@@ -1,16 +1,6 @@
--- `inst.Changed` fires for every property change and passes the property's name. A callback that only acts on one
--- property by name runs for all of them:
---
---   part.Changed:Connect(function(prop) if prop == "Position" then update() end end)
---
--- `part:GetPropertyChangedSignal("Position"):Connect(update)` does the same work only when that property changes.
---
--- Reported when the callback is a function expression whose body is one `if` with a single `==` condition between its
--- first parameter and a string literal, and no `elseif` or `else`. The event must be the `Changed` that `Object`
--- declares: a value class (`IntValue`, `StringValue`) declares its own `Changed`, which passes the new value, and
--- stays quiet. A receiver typed only as a base class (`v: ValueBase`) is skipped when any subclass redeclares the
--- event. The string must name a property of the receiver's class; a name that is not one is left alone. There is no
--- fix, since it would have to rewrite the callback body. Severity is `info`.
+-- Reports `inst.Changed:Connect(function(prop) if prop == "Name" then ... end end)`, which runs for every property change.
+-- Only a callback that is a single `if` comparing its parameter to a property name. Value classes are skipped, since
+-- their `Changed` passes the new value. No fix: it would have to rewrite the callback body.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -23,7 +13,6 @@ local visitor = require("@std/syntax/visitor")
 
 local name = "changed_event_single_property"
 
--- The property a callback acts on when it is a single `if` comparing its first parameter to one string.
 local function watchedProperty(callback: syntax.CstExprFunction): string?
 	local parameter: syntax.CstLocal? = nil
 	for _, candidate in callback.parameters do
@@ -71,7 +60,6 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 
-	-- Whether `.Changed` on a value of this class is the event `Object` declares, and so passes a property name.
 	local function passesPropertyName(receiver: resolve.Resolved): boolean
 		local member, owner = api.findMember(receiver.className, "Changed")
 		if not member or owner ~= "Object" then
@@ -87,9 +75,7 @@ local function lint(
 		return true
 	end
 
-	-- `Changed` only passes property names, and `GetPropertyChangedSignal` looks its argument up as written. A string
-	-- that is not a property of the class, such as a typo or `"position"`, means the callback never acts, and the
-	-- suggested call would throw.
+	-- `Changed` passes canonical names, so a misspelling never acts and the suggested call would throw.
 	local function isProperty(receiver: resolve.Resolved, property: string): boolean
 		local member = resolve.member(receiver, property, "Property", true)
 		return member ~= nil and member.kind == "Property"

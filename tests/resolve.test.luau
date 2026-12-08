@@ -47,7 +47,6 @@ test.suite("resolve.member", function(suite)
 		assert.eq(kindOf("Part", true, "Position"), "Property")
 		assert.eq(kindOf("Part", true, "Shape"), "Property")
 		assert.eq(kindOf("WedgePart", true, "Shape"), nil)
-		-- `Shape` is declared by a subclass, which an exact `BasePart` is not.
 		assert.eq(kindOf("BasePart", true, "Shape"), nil)
 	end)
 
@@ -66,7 +65,6 @@ test.suite("resolve.member", function(suite)
 	suite:case("kind picks between members, and a lower bound falls back to the other kind", function(assert)
 		assert.eq(kindOf("BasePart", false, "Touched", "Property"), "Event")
 		assert.eq(kindOf("BasePart", false, "Touched", "Event"), "Event")
-		-- An exact receiver returns what it has and leaves the kind to the caller.
 		assert.eq(kindOf("Part", true, "Touched", "Property"), "Event")
 	end)
 end)

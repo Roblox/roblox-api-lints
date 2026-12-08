@@ -102,7 +102,6 @@ test.suite("a Full API dump as the source", function(suite)
 end)
 
 test.suite("members declared on Object", function(suite)
-	-- `Instance` inherits from `Object`, which declares these, so a lookup that stopped at `Instance` would miss them.
 	local OBJECT_MEMBERS = { "ClassName", "IsA", "GetPropertyChangedSignal", "Changed" }
 
 	suite:case("the bundled snapshot reaches them through the superclass chain", function(assert)
