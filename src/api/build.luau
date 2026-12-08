@@ -64,10 +64,15 @@ export type Datatype = {
 }
 
 -- `members` is every name on the library; `properties` is the subset the docs list as properties (`math.pi`).
+-- `deprecations` maps the functions the docs deprecate (`getn`) to the docs' message.
 export type Library = {
 	members: Map<boolean>,
 	properties: Map<boolean>,
+	deprecations: Map<string>,
 }
+
+-- A Luau or Roblox global (`wait`, `game`). `page` is the reference page it is documented on (`RobloxGlobals`).
+export type Global = { page: string?, deprecationMessage: string? }
 
 export type ApiData = {
 	version: string,
@@ -75,13 +80,8 @@ export type ApiData = {
 	enums: Map<Map<EnumItem>>,
 	datatypes: Map<Datatype>,
 	libraries: Map<Library>,
-	globals: Map<boolean>,
-	-- Deprecated global and library functions (`wait`, `table.getn`) mapped to the docs' message. Docs only.
-	deprecatedGlobals: Map<DeprecatedGlobal>,
+	globals: Map<Global>,
 }
-
--- `page` is the reference page a global is documented on (`RobloxGlobals`); library functions have none.
-export type DeprecatedGlobal = { message: string, page: string? }
 
 -- `dumpV2` is the v2 API dump. It lists every enum item, including deprecated ones that the v1 dump
 -- leaves out, so it is only read for enums.
@@ -467,19 +467,31 @@ local function returnsValue(m: any): boolean
 	return false
 end
 
-local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string?)
+-- The first sentence of a documented function's deprecation message, or nil when it is not deprecated.
+local function deprecationMessage(m: any): string?
 	if type(m.deprecation_message) == "string" and m.deprecation_message ~= "" then
-		into[m.name] = { message = firstSentence(m.deprecation_message) or "Deprecated.", page = page }
+		return firstSentence(m.deprecation_message) or "Deprecated."
+	end
+	return nil
+end
+
+-- Fills what `into` lacks from `from`. A deprecation keeps the page it was documented on, so the two never come from
+-- different listings of the same global.
+local function fillGlobal(into: Global, from: Global)
+	if not into.deprecationMessage and from.deprecationMessage then
+		into.deprecationMessage = from.deprecationMessage
+		into.page = from.page or into.page
+	else
+		into.page = into.page or from.page
 	end
 end
 
-local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<boolean>, Map<DeprecatedGlobal>)
+local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Library> = {}
-	local globals: Map<boolean> = {}
-	local deprecatedGlobals: Map<DeprecatedGlobal> = {}
+	local globals: Map<Global> = {}
 	if not docs then
-		return datatypes, libraries, globals, deprecatedGlobals
+		return datatypes, libraries, globals
 	end
 
 	for name, dt in entries(docs.datatypes) do
@@ -520,31 +532,39 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<boolean>
 	for name, lib in entries(docs.libraries) do
 		local members: Map<boolean> = {}
 		local properties: Map<boolean> = {}
+		local deprecations: Map<string> = {}
 		for _, section in { "functions", "properties" } do
 			for _, m in list(lib[section]) do
 				members[shortName(m.name)] = true
 				if section == "functions" then
-					noteDeprecation(deprecatedGlobals, m)
+					-- An overloaded function is listed once per overload; any deprecated listing counts.
+					deprecations[shortName(m.name)] = deprecations[shortName(m.name)] or deprecationMessage(m)
 				else
 					properties[shortName(m.name)] = true
 				end
 			end
 		end
-		libraries[name] = { members = members, properties = properties }
+		libraries[name] = { members = members, properties = properties, deprecations = deprecations }
 	end
 
 	for groupName, g in entries(docs.globals) do
 		for _, section in { "functions", "properties" } do
 			for _, m in list(g[section]) do
-				globals[m.name] = true
-				if section == "functions" then
-					noteDeprecation(deprecatedGlobals, m, GLOBAL_PAGES[groupName])
+				local listed: Global = {
+					page = GLOBAL_PAGES[groupName],
+					deprecationMessage = if section == "functions" then deprecationMessage(m) else nil,
+				}
+				local existing = globals[m.name]
+				if existing then
+					fillGlobal(existing, listed)
+				else
+					globals[m.name] = listed
 				end
 			end
 		end
 	end
 
-	return datatypes, libraries, globals, deprecatedGlobals
+	return datatypes, libraries, globals
 end
 
 local function build(inputs: Inputs): ApiData
@@ -564,7 +584,7 @@ local function build(inputs: Inputs): ApiData
 	if dumpV2 then
 		addEnumsFromV2(enums, dumpV2, docs)
 	end
-	local datatypes, libraries, globals, deprecatedGlobals = docExtras(docs)
+	local datatypes, libraries, globals = docExtras(docs)
 
 	return {
 		version = inputs.version or "unknown",
@@ -573,7 +593,6 @@ local function build(inputs: Inputs): ApiData
 		datatypes = datatypes,
 		libraries = libraries,
 		globals = globals,
-		deprecatedGlobals = deprecatedGlobals,
 	}
 end
 
@@ -695,7 +714,6 @@ local function merge(sources: { ApiData }): ApiData
 		datatypes = {},
 		libraries = {},
 		globals = {},
-		deprecatedGlobals = {},
 	}
 	local versions = {}
 
@@ -756,17 +774,27 @@ local function merge(sources: { ApiData }): ApiData
 		for name, library in source.libraries do
 			local into = merged.libraries[name]
 			if not into then
-				merged.libraries[name] =
-					{ members = table.clone(library.members), properties = table.clone(library.properties) }
+				merged.libraries[name] = {
+					members = table.clone(library.members),
+					properties = table.clone(library.properties),
+					deprecations = table.clone(library.deprecations),
+				}
 			else
 				addMissing(into.members, library.members)
 				addMissing(into.properties, library.properties)
+				for member, message in library.deprecations do
+					into.deprecations[member] = into.deprecations[member] or message
+				end
 			end
 		end
 
-		addMissing(merged.globals, source.globals)
-		for name, entry in source.deprecatedGlobals do
-			merged.deprecatedGlobals[name] = merged.deprecatedGlobals[name] or entry
+		for name, global in source.globals do
+			local into = merged.globals[name]
+			if not into then
+				merged.globals[name] = table.clone(global)
+			else
+				fillGlobal(into, global)
+			end
 		end
 	end
 

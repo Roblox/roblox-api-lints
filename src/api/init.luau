@@ -18,6 +18,7 @@ export type Member = build.Member
 export type Class = build.Class
 export type EnumItem = build.EnumItem
 export type Datatype = build.Datatype
+export type Global = build.Global
 export type ApiData = build.ApiData
 
 local bundled: ApiData = generated
@@ -261,9 +262,15 @@ function api.memberNames(className: string): { string }
 	return names
 end
 
---- The docs' deprecation for a global (`wait`) or library function (`table.getn`), or nil.
-function api.deprecatedGlobal(name: string): build.DeprecatedGlobal?
-	return current.deprecatedGlobals[name]
+--- A Luau or Roblox global (`wait`, `game`), or nil.
+function api.global(name: string): Global?
+	return current.globals[name]
+end
+
+--- The docs' deprecation message for a library function (`table.getn`), or nil.
+function api.deprecatedLibraryFunction(library: string, name: string): string?
+	local entry = libraries[library]
+	return entry and entry.deprecations[name]
 end
 
 function api.classNames(): { string }

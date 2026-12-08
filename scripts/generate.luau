@@ -192,22 +192,30 @@ emit("\t},")
 
 emit("\tlibraries = {")
 for _, name in sortedKeys(data.libraries) do
+	local library = data.libraries[name]
 	emit(`\t\t[{q(name)}] = \{ members = \{`)
-	emitNameSet("\t\t\t", data.libraries[name].members)
+	emitNameSet("\t\t\t", library.members)
 	emit("\t\t}, properties = {")
-	emitNameSet("\t\t\t", data.libraries[name].properties)
+	emitNameSet("\t\t\t", library.properties)
+	emit("\t\t}, deprecations = {")
+	for _, member in sortedKeys(library.deprecations) do
+		emit(`\t\t\t[{q(member)}] = {q(library.deprecations[member])},`)
+	end
 	emit("\t\t} },")
 end
 emit("\t},")
 
 emit("\tglobals = {")
-emitNameSet("\t\t", data.globals)
-emit("\t},")
-
-emit("\tdeprecatedGlobals = {")
-for _, name in sortedKeys(data.deprecatedGlobals) do
-	local entry = data.deprecatedGlobals[name]
-	emit(`\t\t[{q(name)}] = \{ message = {q(entry.message)}{if entry.page then `, page = {q(entry.page)}` else ""} },`)
+for _, name in sortedKeys(data.globals) do
+	local global = data.globals[name]
+	local fields = {}
+	if global.page then
+		table.insert(fields, `page = {q(global.page)}`)
+	end
+	if global.deprecationMessage then
+		table.insert(fields, `deprecationMessage = {q(global.deprecationMessage)}`)
+	end
+	emit(`\t\t[{q(name)}] = \{ {table.concat(fields, ", ")} },`)
 end
 emit("\t},")
 
