@@ -222,3 +222,42 @@ test.suite("merging globals and library deprecations", function(suite)
 		assert.eq(plain.libraries.table.deprecations.getn, nil)
 	end)
 end)
+
+test.suite("a deprecation keeps the page it was documented on", function(suite)
+	local function listing(luau: any, roblox: any): any
+		return { globals = { ["Luau globals"] = { functions = luau }, ["Roblox globals"] = { functions = roblox } } }
+	end
+	local plain = { { name = "require" } }
+	local deprecated = { { name = "require", deprecation_message = "Gone." } }
+
+	suite:case("a global listed in both groups keeps a deprecation from either", function(assert)
+		local cases = {
+			{ docs = listing(plain, deprecated), page = "RobloxGlobals" },
+			{ docs = listing(deprecated, plain), page = "LuaGlobals" },
+		}
+		for _, case in cases do
+			local entry = build.build({ docs = case.docs }).globals.require
+			assert.eq(entry.deprecationMessage, "Gone.")
+			assert.eq(entry.page, case.page)
+		end
+	end)
+
+	suite:case("an overloaded library function keeps a deprecation from either listing", function(assert)
+		local function library(functions: any): any
+			return { libraries = { debug = { functions = functions } } }
+		end
+		local old = { name = "debug.info", deprecation_message = "Gone." }
+		local new = { name = "debug.info" }
+		assert.eq(build.build({ docs = library({ old, new }) }).libraries.debug.deprecations.info, "Gone.")
+		assert.eq(build.build({ docs = library({ new, old }) }).libraries.debug.deprecations.info, "Gone.")
+	end)
+
+	suite:case("merged sources keep the message with the page it came with", function(assert)
+		local first = build.build({ docs = listing(plain, {}) })
+		local second = build.build({ docs = listing({}, deprecated) })
+		for _, merged in { build.merge({ first, second }), build.merge({ second, first }) } do
+			assert.eq(merged.globals.require.deprecationMessage, "Gone.")
+			assert.eq(merged.globals.require.page, "RobloxGlobals")
+		end
+	end)
+end)

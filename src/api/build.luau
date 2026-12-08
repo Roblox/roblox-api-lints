@@ -475,6 +475,17 @@ local function deprecationMessage(m: any): string?
 	return nil
 end
 
+-- Fills what `into` lacks from `from`. A deprecation keeps the page it was documented on, so the two never come from
+-- different listings of the same global.
+local function fillGlobal(into: Global, from: Global)
+	if not into.deprecationMessage and from.deprecationMessage then
+		into.deprecationMessage = from.deprecationMessage
+		into.page = from.page or into.page
+	else
+		into.page = into.page or from.page
+	end
+end
+
 local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Library> = {}
@@ -526,7 +537,8 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 			for _, m in list(lib[section]) do
 				members[shortName(m.name)] = true
 				if section == "functions" then
-					deprecations[shortName(m.name)] = deprecationMessage(m)
+					-- An overloaded function is listed once per overload; any deprecated listing counts.
+					deprecations[shortName(m.name)] = deprecations[shortName(m.name)] or deprecationMessage(m)
 				else
 					properties[shortName(m.name)] = true
 				end
@@ -538,10 +550,16 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	for groupName, g in entries(docs.globals) do
 		for _, section in { "functions", "properties" } do
 			for _, m in list(g[section]) do
-				globals[m.name] = {
+				local listed: Global = {
 					page = GLOBAL_PAGES[groupName],
 					deprecationMessage = if section == "functions" then deprecationMessage(m) else nil,
 				}
+				local existing = globals[m.name]
+				if existing then
+					fillGlobal(existing, listed)
+				else
+					globals[m.name] = listed
+				end
 			end
 		end
 	end
@@ -775,8 +793,7 @@ local function merge(sources: { ApiData }): ApiData
 			if not into then
 				merged.globals[name] = table.clone(global)
 			else
-				into.page = into.page or global.page
-				into.deprecationMessage = into.deprecationMessage or global.deprecationMessage
+				fillGlobal(into, global)
 			end
 		end
 	end
