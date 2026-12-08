@@ -76,7 +76,7 @@ end
 -- The name a field is written with, for `.name`, `["name"]` and `name =`; nil for any other key.
 local function fieldName(key: syntax.CstExpr | syntax.Token | nil): string?
 	if key and (key :: any).tag == "string" then
-		return ((key :: any).value.text :: string)
+		return (key :: any).value.text :: string
 	end
 	return nil
 end

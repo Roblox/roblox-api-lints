@@ -16,6 +16,15 @@ You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary f
 lute test tests
 ```
 
+CI also checks formatting and lint. `stylua` is pinned in `foreman.toml`. `src/api/generated.luau` is left to the generator.
+
+```sh
+stylua --check .
+lute lint -c lint.config.luau .
+```
+
+That lint runs Lute's default rules and the rules in `src/rules` and `src/optional_rules`. The config is not named `.config.luau`, because this repo already has a `.luaurc` and Luau refuses to load aliases when both sit in the same directory. `tests/fixtures/smoke.luau` is a sample of code those rules should flag, so lint skips it.
+
 Each rule has its own `tests/<rule>.test.luau`, and `tests/helpers.luau` holds the shared setup. A new rule needs its tests, a row in the README's rules table, and a check that each behavior it reports is real: the rules only report what the engine rejects, so verify a new rule's claims by running the code in the engine, not by reading the API data.
 
 ## Updating the API snapshot

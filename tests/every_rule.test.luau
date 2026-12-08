@@ -38,7 +38,8 @@ test.suite("every rule", function(suite)
 		unknown_enum = { src = "local _ = Enum.Matrial.Plastic" },
 		unknown_member = { src = PART .. "p:Destory()" },
 		unsafe_in_parallel = {
-			src = PART .. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\nend)",
+			src = PART
+				.. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\nend)",
 		},
 		unused_return_value = { src = "Vector3.new(1, 2, 3)" },
 		wait_for_child_no_timeout = { src = PART .. 'p:WaitForChild("Mesh")' },
@@ -67,7 +68,11 @@ test.suite("every rule", function(suite)
 			local case = CASES[name]
 			if case then
 				local rule = require(`@{alias}/{name}`)
-				local found = rule.lint(parser.parse(case.src).root, path.resolve("src/a.lua"), { globals = case.globals or {}, options = case.options or {} })
+				local found = rule.lint(
+					parser.parse(case.src).root,
+					path.resolve("src/a.lua"),
+					{ globals = case.globals or {}, options = case.options or {} }
+				)
 				assert.eq(#found > 0, true, `{name}: should report its case`)
 			end
 		end

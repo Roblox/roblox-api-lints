@@ -21,6 +21,12 @@ jobs:
       - name: Test
         run: lute test tests
 
+      - name: Check formatting
+        run: stylua --check .
+
+      - name: Lint
+        run: lute lint -c lint.config.luau .
+
       - name: Check generated snapshot is current
         run: |
           lute run scripts/fetch.luau

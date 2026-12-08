@@ -24,12 +24,20 @@ local function lint(
 	local violations = {}
 	local resolver = resolve.create(root)
 
-	local function report(location: syntax.Span, what: string, message: string?, target: string, fix: { location: syntax.Span, fix: string }?)
+	local function report(
+		location: syntax.Span,
+		what: string,
+		message: string?,
+		target: string,
+		fix: { location: syntax.Span, fix: string }?
+	)
 		local v = violation(
 			name,
 			sourcepath,
 			location,
-			`{what} is deprecated.{if message then " " .. message else ""}{if fix then ` Use '{fix.fix}' instead.` else ""}`,
+			`{what} is deprecated.{if message then " " .. message else ""}{if fix
+				then ` Use '{fix.fix}' instead.`
+				else ""}`,
 			"warning",
 			target,
 			fix
@@ -55,11 +63,19 @@ local function lint(
 		-- Enum.X.Y
 		if node.expression.tag == "indexname" and node.accessor.text == "." then
 			local parent = node.expression :: syntax.CstExprIndexName
-			if parent.expression.tag == "global" and (parent.expression :: syntax.CstExprGlobal).name.text == "Enum" then
+			if
+				parent.expression.tag == "global"
+				and (parent.expression :: syntax.CstExprGlobal).name.text == "Enum"
+			then
 				local items = api.enum(parent.index.text)
 				local item = items and items[key]
 				if item and item.deprecated then
-					report(node.indexLocation, `Enum.{parent.index.text}.{key}`, item.deprecationMessage, api.enumUrl(parent.index.text))
+					report(
+						node.indexLocation,
+						`Enum.{parent.index.text}.{key}`,
+						item.deprecationMessage,
+						api.enumUrl(parent.index.text)
+					)
 				end
 				return true
 			end
@@ -114,7 +130,12 @@ local function lint(
 		local cls = resolved and resolved.exact and api.class(resolved.className)
 		if resolved and cls and cls.deprecated then
 			for _, arg in call.arguments do
-				report(arg.location, `Class {resolved.className}`, cls.deprecationMessage, api.classUrl(resolved.className))
+				report(
+					arg.location,
+					`Class {resolved.className}`,
+					cls.deprecationMessage,
+					api.classUrl(resolved.className)
+				)
 				break
 			end
 		end

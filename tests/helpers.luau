@@ -38,7 +38,12 @@ local function fixes(rule: Rule, src: string, globals: { [string]: unknown }?): 
 	return out
 end
 
-local function violations(rule: Rule, src: string, options: { [string]: unknown }?, globals: { [string]: unknown }?): { any }
+local function violations(
+	rule: Rule,
+	src: string,
+	options: { [string]: unknown }?,
+	globals: { [string]: unknown }?
+): { any }
 	return rule.lint(parser.parse(src).root, SOURCE, { globals = globals or {}, options = options or {} })
 end
 

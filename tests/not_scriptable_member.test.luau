@@ -9,10 +9,14 @@ local violations = helpers.violations
 
 test.suite("not_scriptable_member", function(suite)
 	suite:case("reports a member the dump marks NotScriptable", function(assert)
-		local found = violations(notScriptableMember, 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState')
+		local found =
+			violations(notScriptableMember, 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState')
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "error")
-		assert.neq(string.find(found[1].message, "Accoutrement.BackendAccoutrementState is not scriptable", 1, true), nil)
+		assert.neq(
+			string.find(found[1].message, "Accoutrement.BackendAccoutrementState is not scriptable", 1, true),
+			nil
+		)
 	end)
 
 	suite:case("allows scriptable members", function(assert)

@@ -93,11 +93,13 @@ test.suite("enum items from the v2 dump", function(suite)
 				Enums = { { Name = "Material", Items = { { Name = "Plastic", Value = 256 }, { Name = "Foil" } } } },
 			},
 			dumpV2 = {
-				enums = { {
-					name = "Material",
-					items = { Plastic = 999, Foil = 1072, Aluminum = 1072 },
-					deprecatedItems = { "Aluminum" },
-				} },
+				enums = {
+					{
+						name = "Material",
+						items = { Plastic = 999, Foil = 1072, Aluminum = 1072 },
+						deprecatedItems = { "Aluminum" },
+					},
+				},
 			},
 		})
 		assert.eq(data.enums.Material.Plastic.value, 256)

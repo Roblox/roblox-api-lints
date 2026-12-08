@@ -25,7 +25,11 @@ local writes = require("@util/writes")
 local name = "property_type_mismatch"
 
 local function valueTypeOf(member: api.Member): string?
-	return if member.kind == "Property" and not member.readOnly and not member.notScriptable then member.valueType else nil
+	return if member.kind == "Property"
+			and not member.readOnly
+			and not member.notScriptable
+		then member.valueType
+		else nil
 end
 
 local function lint(

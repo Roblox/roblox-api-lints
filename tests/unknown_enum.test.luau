@@ -35,7 +35,10 @@ test.suite("enum suggestions and v2 items: the cases a review found", function(s
 	end)
 
 	suite:case("v2 deprecated items carry the documentation's message", function(assert)
-		local docs = { classes = {}, enums = { Material = { items = { { name = "Old", deprecation_message = "Old is gone. Use Plastic." } } } } }
+		local docs = {
+			classes = {},
+			enums = { Material = { items = { { name = "Old", deprecation_message = "Old is gone. Use Plastic." } } } },
+		}
 		local data = build.build({
 			dump = json.deserialize(fs.readFileToString(DUMP)),
 			docs = docs,

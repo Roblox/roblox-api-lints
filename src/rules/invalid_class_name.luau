@@ -93,7 +93,9 @@ local function lint(
 				if api.kindsKnown(arg.value.text) and (cls.service or cls.notCreatable) then
 					report(
 						arg,
-						`'{arg.value.text}' cannot be created with Instance.new{if cls.service then "; it is a service, use game:GetService()" else ""}.`
+						`'{arg.value.text}' cannot be created with Instance.new{if cls.service
+							then "; it is a service, use game:GetService()"
+							else ""}.`
 					)
 				end
 			end
@@ -110,7 +112,11 @@ local function lint(
 			-- FindService on a non-service is a legitimate way to get nil.
 			checkExists(arg)
 		elseif method == "GetService" and api.isA(receiver.className, "ServiceProvider") then
-			if checkExists(arg) and api.kindsKnown(arg.value.text) and not (api.class(arg.value.text) :: api.Class).service then
+			if
+				checkExists(arg)
+				and api.kindsKnown(arg.value.text)
+				and not (api.class(arg.value.text) :: api.Class).service
+			then
 				local services = {}
 				for _, className in api.classNames() do
 					if (api.class(className) :: api.Class).service then

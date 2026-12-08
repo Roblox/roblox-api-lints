@@ -19,7 +19,10 @@ test.suite("literal_argument_type", function(suite)
 		local found = check("p:FindFirstChild('a', 'x')")
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "error")
-		assert.neq(string.find(found[1].message, "Instance:FindFirstChild argument #2: bool expected, got a string", 1, true), nil)
+		assert.neq(
+			string.find(found[1].message, "Instance:FindFirstChild argument #2: bool expected, got a string", 1, true),
+			nil
+		)
 		assert.eq(#check("p:FindFirstChild('a', {})"), 1)
 		assert.eq(#check("p:FindFirstChild('a', 1)"), 0)
 		assert.eq(#check("p:FindFirstChild('a', nil)"), 0)
@@ -97,7 +100,9 @@ test.suite("literal_argument_type", function(suite)
 	end)
 
 	suite:case("has nothing to report without a dump", function(assert)
-		assert.eq(#violations(literalArgumentType, 'local p = Instance.new("Part")\np:IsDescendantOf("x")', nil, docsOnly()), 0)
+		assert.eq(
+			#violations(literalArgumentType, 'local p = Instance.new("Part")\np:IsDescendantOf("x")', nil, docsOnly()),
+			0
+		)
 	end)
 end)
-

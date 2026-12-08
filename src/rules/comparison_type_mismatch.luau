@@ -31,7 +31,8 @@ local function valueTypeOf(member: api.Member): string?
 end
 
 -- What a literal of this kind is called in a message, and the token kinds that can equal it.
-local KIND_NAMES: { [string]: string } = { string = "a string", number = "a number", boolean = "a boolean", table = "a table" }
+local KIND_NAMES: { [string]: string } =
+	{ string = "a string", number = "a number", boolean = "a boolean", table = "a table" }
 
 -- Whether a value of the property type `token` can ever equal a literal of `kind`.
 local function canEqual(token: string, kind: string): boolean

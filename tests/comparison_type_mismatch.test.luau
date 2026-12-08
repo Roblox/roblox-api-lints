@@ -20,7 +20,15 @@ test.suite("comparison_type_mismatch", function(suite)
 		local found = check("local _ = p.Material == 'Plastic'")
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "error")
-		assert.neq(string.find(found[1].message, "BasePart.Material is an Enum.Material, so comparing it with a string is always false", 1, true), nil)
+		assert.neq(
+			string.find(
+				found[1].message,
+				"BasePart.Material is an Enum.Material, so comparing it with a string is always false",
+				1,
+				true
+			),
+			nil
+		)
 		assert.eq(found[1].suggestedfix.fix, "Enum.Material.Plastic")
 	end)
 
@@ -64,7 +72,10 @@ test.suite("comparison_type_mismatch", function(suite)
 	end)
 
 	suite:case("leaves other operators and non-literal sides alone", function(assert)
-		assert.eq(#check("local x = 'a'\nlocal _ = p.Material == x\nlocal _ = p.Transparency < 'a'\nlocal _ = p.Name == f()"), 0)
+		assert.eq(
+			#check("local x = 'a'\nlocal _ = p.Material == x\nlocal _ = p.Transparency < 'a'\nlocal _ = p.Name == f()"),
+			0
+		)
 	end)
 
 	suite:case("sees through parentheses and casts on either side", function(assert)
@@ -88,7 +99,10 @@ test.suite("comparison_type_mismatch", function(suite)
 	end)
 
 	suite:case("applies the fix", function(assert)
-		assert.eq(fixes(comparisonTypeMismatch, 'local p = Instance.new("Part")\nlocal _ = p.Material == "Brick"'), { "Enum.Material.Brick" })
+		assert.eq(
+			fixes(comparisonTypeMismatch, 'local p = Instance.new("Part")\nlocal _ = p.Material == "Brick"'),
+			{ "Enum.Material.Brick" }
+		)
 	end)
 
 	suite:case("does not crash on a method definition, whose implicit self has no name", function(assert)
@@ -102,6 +116,14 @@ test.suite("comparison_type_mismatch", function(suite)
 	end)
 
 	suite:case("has nothing to report without a dump", function(assert)
-		assert.eq(#violations(comparisonTypeMismatch, 'local p = Instance.new("Part")\nlocal _ = p.Name == 5', nil, docsOnly()), 0)
+		assert.eq(
+			#violations(
+				comparisonTypeMismatch,
+				'local p = Instance.new("Part")\nlocal _ = p.Name == 5',
+				nil,
+				docsOnly()
+			),
+			0
+		)
 	end)
 end)

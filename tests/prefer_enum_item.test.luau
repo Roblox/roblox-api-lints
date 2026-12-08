@@ -20,7 +20,15 @@ test.suite("prefer_enum_item", function(suite)
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "info")
 		assert.eq(found[1].suggestedfix.fix, "Enum.Material.Plastic")
-		assert.neq(string.find(found[1].message, 'BasePart.Material accepts the item name "Plastic" as a string, but the standard form is Enum.Material.Plastic', 1, true), nil)
+		assert.neq(
+			string.find(
+				found[1].message,
+				'BasePart.Material accepts the item name "Plastic" as a string, but the standard form is Enum.Material.Plastic',
+				1,
+				true
+			),
+			nil
+		)
 	end)
 
 	suite:case("reports an item name passed to an enum parameter", function(assert)
@@ -44,7 +52,10 @@ test.suite("prefer_enum_item", function(suite)
 	end)
 
 	suite:case("leaves numbers, booleans, nil and non-literals alone", function(assert)
-		assert.eq(#check("local m = 'Plastic'\np.Material = 256\np.Material = m\np.Material = nil\np.Material = true"), 0)
+		assert.eq(
+			#check("local m = 'Plastic'\np.Material = 256\np.Material = m\np.Material = nil\np.Material = true"),
+			0
+		)
 	end)
 
 	suite:case("leaves a string that is not an item to the other rules", function(assert)
@@ -84,6 +95,9 @@ test.suite("prefer_enum_item", function(suite)
 	end)
 
 	suite:case("has nothing to report without a dump", function(assert)
-		assert.eq(#violations(preferEnumItem, 'local p = Instance.new("Part")\np.Material = "Plastic"', nil, docsOnly()), 0)
+		assert.eq(
+			#violations(preferEnumItem, 'local p = Instance.new("Part")\np.Material = "Plastic"', nil, docsOnly()),
+			0
+		)
 	end)
 end)

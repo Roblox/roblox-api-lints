@@ -32,7 +32,8 @@ Players.PlayerAdded:Connect(function(player: Player)
 	player:Kick()
 	player:LoadCharacterr()
 	player.CharacterAdded:Connect(function() end)
-	if player.Character and player.Character:IsA("Modle") then end
+	if player.Character and player.Character:IsA("Modle") then
+	end
 end)
 
 part:GetPropertyChangedSignal("Colr"):Connect(print)

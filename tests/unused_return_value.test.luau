@@ -92,22 +92,28 @@ test.suite("unused_return_value", function(suite)
 		assert.eq(#check("Instance.new()"), 0)
 	end)
 
-	suite:case("leaves a function the docs say returns nothing, and calls that are not datatype statics", function(assert)
-		assert.eq(#check("SharedTable.clear(t)"), 0)
-		assert.eq(#check("SharedTable.update(t, 'k', f)"), 0)
-		assert.eq(#check("SharedTable.increment(t, 'k', 1)"), 0)
-		assert.eq(#check("game:GetService('Players')"), 0)
-		assert.eq(#check("table.insert(t, 1)"), 0)
-		assert.eq(#check("print(1)"), 0)
-	end)
+	suite:case(
+		"leaves a function the docs say returns nothing, and calls that are not datatype statics",
+		function(assert)
+			assert.eq(#check("SharedTable.clear(t)"), 0)
+			assert.eq(#check("SharedTable.update(t, 'k', f)"), 0)
+			assert.eq(#check("SharedTable.increment(t, 'k', 1)"), 0)
+			assert.eq(#check("game:GetService('Players')"), 0)
+			assert.eq(#check("table.insert(t, 1)"), 0)
+			assert.eq(#check("print(1)"), 0)
+		end
+	)
 
-	suite:case("follows the docs: a constructor and a returning function, not a void function or a constant", function(assert)
-		local globals = helpers.docsOnly()
-		assert.eq(#violations(unusedReturnValue, "Vector3.new()", nil, globals), 1)
-		assert.eq(#violations(unusedReturnValue, "Vector3.clamp(a, b)", nil, globals), 1)
-		assert.eq(#violations(unusedReturnValue, "Vector3.drop(a)", nil, globals), 0)
-		assert.eq(#violations(unusedReturnValue, "Vector3.zero()", nil, globals), 0)
-	end)
+	suite:case(
+		"follows the docs: a constructor and a returning function, not a void function or a constant",
+		function(assert)
+			local globals = helpers.docsOnly()
+			assert.eq(#violations(unusedReturnValue, "Vector3.new()", nil, globals), 1)
+			assert.eq(#violations(unusedReturnValue, "Vector3.clamp(a, b)", nil, globals), 1)
+			assert.eq(#violations(unusedReturnValue, "Vector3.drop(a)", nil, globals), 0)
+			assert.eq(#violations(unusedReturnValue, "Vector3.zero()", nil, globals), 0)
+		end
+	)
 
 	suite:case("leaves a name the datatype does not have, which unknown_datatype_member reports", function(assert)
 		assert.eq(#check("Vector3.nwe(1, 2, 3)"), 0)

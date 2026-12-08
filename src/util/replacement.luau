@@ -15,7 +15,13 @@ local api = require("@api")
 local function sameProperty(old: api.Member, new: api.Member): boolean
 	-- A property whose type the dump reduces to "no check needed" (BrickColor, Content, NumberSequence) has no `valueType`
 	-- either, so two different types look alike: only a type that is named can show the two agree.
-	if old.typesUnknown or new.typesUnknown or old.valueType == nil or old.valueType ~= new.valueType or old.valueClass ~= new.valueClass then
+	if
+		old.typesUnknown
+		or new.typesUnknown
+		or old.valueType == nil
+		or old.valueType ~= new.valueType
+		or old.valueClass ~= new.valueClass
+	then
 		return false
 	end
 	-- A writable property cannot move to a read-only one, and a script cannot reach a not-scriptable one.
@@ -23,7 +29,14 @@ local function sameProperty(old: api.Member, new: api.Member): boolean
 end
 
 local function sameFunction(old: api.Member, new: api.Member): boolean
-	if old.argsUnchecked or new.argsUnchecked or old.typesUnknown or new.typesUnknown or old.minArgs == nil or new.minArgs == nil then
+	if
+		old.argsUnchecked
+		or new.argsUnchecked
+		or old.typesUnknown
+		or new.typesUnknown
+		or old.minArgs == nil
+		or new.minArgs == nil
+	then
 		return false
 	end
 	return old.minArgs == new.minArgs

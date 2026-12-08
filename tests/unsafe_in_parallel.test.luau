@@ -11,34 +11,42 @@ local PART = 'local p = Instance.new("Part")\n'
 
 test.suite("unsafe_in_parallel", function(suite)
 	suite:case("reports an Unsafe method and a property write in a ConnectParallel callback", function(assert)
-		local src = PART .. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\n\tp.Anchored = true\nend)"
+		local src = PART
+			.. "game:GetService('RunService').Heartbeat:ConnectParallel(function()\n\tp:ApplyImpulse(Vector3.one)\n\tp.Anchored = true\nend)"
 		local found = violations(unsafeInParallel, src)
 		assert.eq(#found, 2)
 		assert.eq(found[1].severity, "error")
-		assert.neq(string.find(found[1].message, "Part:ApplyImpulse is not safe to call in parallel code", 1, true), nil)
+		assert.neq(
+			string.find(found[1].message, "Part:ApplyImpulse is not safe to call in parallel code", 1, true),
+			nil
+		)
 		assert.neq(string.find(found[2].message, "cannot be written in parallel code", 1, true), nil)
 	end)
 
 	suite:case("allows Safe methods and reading a ReadSafe property in parallel", function(assert)
-		local src = PART .. "local e = game:GetService('RunService').Heartbeat\ne:ConnectParallel(function()\n\tlocal c = p:GetChildren()\n\tlocal a = p.Anchored\n\tp:FindFirstChild('x')\nend)"
+		local src = PART
+			.. "local e = game:GetService('RunService').Heartbeat\ne:ConnectParallel(function()\n\tlocal c = p:GetChildren()\n\tlocal a = p.Anchored\n\tp:FindFirstChild('x')\nend)"
 		assert.eq(#violations(unsafeInParallel, src), 0)
 	end)
 
 	suite:case("reports an Unsafe property on a read", function(assert)
-		local src = "local function f(g: Frame)\n\tg.Changed:ConnectParallel(function()\n\t\tlocal x = g.AbsolutePosition\n\tend)\nend"
+		local src =
+			"local function f(g: Frame)\n\tg.Changed:ConnectParallel(function()\n\t\tlocal x = g.AbsolutePosition\n\tend)\nend"
 		local found = violations(unsafeInParallel, src)
 		assert.eq(#found, 1)
 		assert.neq(string.find(found[1].message, "cannot be read in parallel code", 1, true), nil)
 	end)
 
 	suite:case("covers the statements between task.desynchronize and task.synchronize", function(assert)
-		local src = PART .. "p.Anchored = true\ntask.desynchronize()\np.Anchored = false\ntask.synchronize()\np.Anchored = true"
+		local src = PART
+			.. "p.Anchored = true\ntask.desynchronize()\np.Anchored = false\ntask.synchronize()\np.Anchored = true"
 		local found = violations(unsafeInParallel, src)
 		assert.eq(#found, 1)
 	end)
 
 	suite:case("covers BindToMessageParallel", function(assert)
-		local src = PART .. "local actor = script:GetActor()\nactor:BindToMessageParallel('m', function()\n\tp.Anchored = true\nend)"
+		local src = PART
+			.. "local actor = script:GetActor()\nactor:BindToMessageParallel('m', function()\n\tp.Anchored = true\nend)"
 		assert.eq(#violations(unsafeInParallel, src), 1)
 	end)
 
@@ -47,12 +55,14 @@ test.suite("unsafe_in_parallel", function(suite)
 	end)
 
 	suite:case("does not scan a nested function, which runs in an unknown phase", function(assert)
-		local src = PART .. "task.desynchronize()\nlocal later = function()\n\tp.Anchored = true\nend\nlocal function g()\n\tp:ApplyImpulse(Vector3.one)\nend"
+		local src = PART
+			.. "task.desynchronize()\nlocal later = function()\n\tp.Anchored = true\nend\nlocal function g()\n\tp:ApplyImpulse(Vector3.one)\nend"
 		assert.eq(#violations(unsafeInParallel, src), 0)
 	end)
 
 	suite:case("skips a statement that changes the phase inside it", function(assert)
-		local src = PART .. "task.desynchronize()\nif x then\n\ttask.synchronize()\n\tp.Anchored = true\nend\np.Anchored = false"
+		local src = PART
+			.. "task.desynchronize()\nif x then\n\ttask.synchronize()\n\tp.Anchored = true\nend\np.Anchored = false"
 		assert.eq(#violations(unsafeInParallel, src), 0)
 	end)
 

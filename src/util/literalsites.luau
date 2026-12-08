@@ -29,7 +29,11 @@ export type Site = {
 }
 
 local function valueTypeOf(member: api.Member): string?
-	return if member.kind == "Property" and not member.readOnly and not member.notScriptable then member.valueType else nil
+	return if member.kind == "Property"
+			and not member.readOnly
+			and not member.notScriptable
+		then member.valueType
+		else nil
 end
 
 local function paramTypesOf(member: api.Member): string?

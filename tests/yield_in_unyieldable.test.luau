@@ -19,7 +19,10 @@ test.suite("yield_in_unyieldable", function(suite)
 		local found = check("table.sort({}, function(a, b) task.wait() return a < b end)")
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "error")
-		assert.neq(string.find(found[1].message, "task.wait() yields, which throws in a table.sort comparator", 1, true), nil)
+		assert.neq(
+			string.find(found[1].message, "task.wait() yields, which throws in a table.sort comparator", 1, true),
+			nil
+		)
 	end)
 
 	suite:case("finds each library call that always yields", function(assert)
@@ -57,7 +60,12 @@ test.suite("yield_in_unyieldable", function(suite)
 
 	suite:case("checks metamethods in a table constructor, but not __call", function(assert)
 		assert.eq(#check("local t = setmetatable({}, { __index = function() task.wait() return 1 end })"), 1)
-		assert.eq(#check("local t = setmetatable({}, { __newindex = function() task.wait() end, __tostring = function() wait() return '' end })"), 2)
+		assert.eq(
+			#check(
+				"local t = setmetatable({}, { __newindex = function() task.wait() end, __tostring = function() wait() return '' end })"
+			),
+			2
+		)
 		assert.eq(#check("local t = setmetatable({}, { __call = function() task.wait() end })"), 0)
 		assert.eq(#check("local t = setmetatable({}, { __index = {} })"), 0)
 	end)
@@ -95,7 +103,8 @@ test.suite("yield_in_unyieldable", function(suite)
 	end)
 
 	suite:case("does not report yields where yielding is allowed", function(assert)
-		local src = "task.wait()\np.Changed:Connect(function() task.wait() end)\ntable.sort({}, function(a, b) return a < b end)\nlocal f = function() wait() end"
+		local src =
+			"task.wait()\np.Changed:Connect(function() task.wait() end)\ntable.sort({}, function(a, b) return a < b end)\nlocal f = function() wait() end"
 		assert.eq(#check(src), 0)
 	end)
 

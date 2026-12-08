@@ -52,7 +52,9 @@ local function lint(
 		local method = if scaleOnly then "fromScale" else "fromOffset"
 		local first, second = args[if scaleOnly then 1 else 2], args[if scaleOnly then 3 else 4]
 		local firstText, secondText = datatypeCall.sourceText(first), datatypeCall.sourceText(second)
-		local fix = if firstText and secondText and not datatypeCall.hasComment(call)
+		local fix = if firstText
+				and secondText
+				and not datatypeCall.hasComment(call)
 			then { location = call.location, fix = `UDim2.{method}({firstText}, {secondText})` }
 			else nil
 

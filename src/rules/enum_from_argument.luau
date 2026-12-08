@@ -149,11 +149,18 @@ local function lint(
 						name,
 						sourcepath,
 						arg.location,
-						`Enum.{enumName}:FromName("{text}") returns nil, because '{text}' is not an item.{if suggestion then ` Did you mean '{suggestion}'?` else ""}`,
+						`Enum.{enumName}:FromName("{text}") returns nil, because '{text}' is not an item.{if suggestion
+							then ` Did you mean '{suggestion}'?`
+							else ""}`,
 						"warning",
 						api.enumUrl(enumName),
-						if suggestion and certain and inner.tag == "string"
-							then { location = literal.contentSpan(inner :: syntax.CstExprConstantString), fix = suggestion }
+						if suggestion
+								and certain
+								and inner.tag == "string"
+							then {
+								location = literal.contentSpan(inner :: syntax.CstExprConstantString),
+								fix = suggestion,
+							}
 							else nil
 					)
 				)

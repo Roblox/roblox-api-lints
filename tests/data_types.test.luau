@@ -47,7 +47,10 @@ test.suite("build value and parameter types", function(suite)
 	suite:case("reduces property types to the ones a literal can be checked against", function(assert)
 		assert.eq(members.S.valueType, "string")
 		assert.eq(members.B.valueType, "bool")
-		assert.eq({ members.I.valueType, members.I64.valueType, members.F.valueType, members.D.valueType }, { "number", "number", "number", "number" })
+		assert.eq(
+			{ members.I.valueType, members.I64.valueType, members.F.valueType, members.D.valueType },
+			{ "number", "number", "number", "number" }
+		)
 		assert.eq(members.Inst.valueType, "Instance")
 		assert.eq(members.E.valueType, "Enum.Material")
 		assert.eq(members.V.valueType, "Vector3")
@@ -63,11 +66,14 @@ test.suite("build value and parameter types", function(suite)
 		assert.eq(members.Mixed.paramTypes, "string,-,Instance,string?")
 	end)
 
-	suite:case("keeps no types for a function with nothing to check, or one that parses its own arguments", function(assert)
-		assert.eq(members.Opaque.paramTypes, nil)
-		assert.eq(members.Hand.paramTypes, nil)
-		assert.eq(members.None.paramTypes, nil)
-	end)
+	suite:case(
+		"keeps no types for a function with nothing to check, or one that parses its own arguments",
+		function(assert)
+			assert.eq(members.Opaque.paramTypes, nil)
+			assert.eq(members.Hand.paramTypes, nil)
+			assert.eq(members.None.paramTypes, nil)
+		end
+	)
 
 	suite:case("takes types from a source that has them when the other cannot say", function(assert)
 		local docs = build.build({ docs = json.deserialize(fs.readFileToString(helpers.FIXTURE)) })
@@ -80,23 +86,26 @@ test.suite("build value and parameter types", function(suite)
 		assert.eq(other.classes.C.members.S.typesUnknown, nil)
 	end)
 
-	suite:case("does not check a member the sources type differently, or one that parses its own arguments", function(assert)
-		local project = build.build({
-			dump = dumpWith({
-				prop("S", "Group", "Variant"),
-				fn("Mixed", { typed("a", "Group", "Variant") }),
-				fn("Hand", { typed("a", "Primitive", "string") }, { "CustomLuaState" }),
-			}),
-		})
-		for _, merged in { build.merge({ project, data }), build.merge({ data, project }) } do
-			local m = merged.classes.C.members
-			assert.eq(m.S.valueType, nil)
-			assert.eq(m.Mixed.paramTypes, nil)
-			assert.eq(m.Hand.paramTypes, nil)
-			-- Members the project does not change keep their types.
-			assert.eq(m.B.valueType, "bool")
+	suite:case(
+		"does not check a member the sources type differently, or one that parses its own arguments",
+		function(assert)
+			local project = build.build({
+				dump = dumpWith({
+					prop("S", "Group", "Variant"),
+					fn("Mixed", { typed("a", "Group", "Variant") }),
+					fn("Hand", { typed("a", "Primitive", "string") }, { "CustomLuaState" }),
+				}),
+			})
+			for _, merged in { build.merge({ project, data }), build.merge({ data, project }) } do
+				local m = merged.classes.C.members
+				assert.eq(m.S.valueType, nil)
+				assert.eq(m.Mixed.paramTypes, nil)
+				assert.eq(m.Hand.paramTypes, nil)
+				-- Members the project does not change keep their types.
+				assert.eq(m.B.valueType, "bool")
+			end
 		end
-	end)
+	)
 
 	suite:case("keeps types both sources agree on", function(assert)
 		local merged = build.merge({ data, data })

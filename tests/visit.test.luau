@@ -29,10 +29,13 @@ test.suite("visit.skipFunctions", function(suite)
 		assert.eq(calledNames(src, false), { "a", "b", "c", "d", "e" })
 	end)
 
-	suite:case("with it a visitor stops at a function expression, a function statement and a local function", function(assert)
-		local src = "a()\nlocal f = function() b() end\nlocal function g() c() end\nfunction h() d() end\ne()"
-		assert.eq(calledNames(src, true), { "a", "e" })
-	end)
+	suite:case(
+		"with it a visitor stops at a function expression, a function statement and a local function",
+		function(assert)
+			local src = "a()\nlocal f = function() b() end\nlocal function g() c() end\nfunction h() d() end\ne()"
+			assert.eq(calledNames(src, true), { "a", "e" })
+		end
+	)
 
 	suite:case("still sees the arguments of a call and the code around a function", function(assert)
 		assert.eq(calledNames("a(b(), function() c() end, d())", true), { "a", "b", "d" })

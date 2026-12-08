@@ -13,7 +13,8 @@ local violations = helpers.violations
 test.suite("receiver resolution", function(suite)
 	suite:case("ignores an annotation that names a type the file declares", function(assert)
 		-- StyleRule is also an engine class, but here it is the file's own table type.
-		local src = "type StyleRule = { attributes: { number }? }\nlocal function f(rule: StyleRule)\n\tlocal a = rule.attributes\nend"
+		local src =
+			"type StyleRule = { attributes: { number }? }\nlocal function f(rule: StyleRule)\n\tlocal a = rule.attributes\nend"
 		assert.eq(#violations(notScriptableMember, src), 0)
 		assert.eq(#violations(preferCanonicalCase, src), 0)
 	end)

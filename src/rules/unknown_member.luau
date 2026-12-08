@@ -75,7 +75,6 @@ local function lint(
 		)
 	end
 
-
 	local v = visitor.create()
 	v.visitExprIndexName = function(node: syntax.CstExprIndexName)
 		local receiver = resolver.classOf(node.expression)
@@ -97,7 +96,13 @@ local function lint(
 					suggest(key, namesOfKind(className, "Function"))
 				)
 			elseif member.kind ~= "Function" then
-				report(node.indexLocation, node.index.location, `'{key}' is {if member.kind == "Event" then "an" else "a"} {member.kind:lower()} of {className}, not a method.`, "error", className)
+				report(
+					node.indexLocation,
+					node.index.location,
+					`'{key}' is {if member.kind == "Event" then "an" else "a"} {member.kind:lower()} of {className}, not a method.`,
+					"error",
+					className
+				)
 			end
 		elseif not member then
 			local cls = api.class(key)
@@ -106,7 +111,15 @@ local function lint(
 			end
 			local suggestion, certain = suggest(key, namesOfKind(className))
 			if assignTargets[node] then
-				report(node.indexLocation, node.index.location, `'{key}' is not a property of {className}.`, "error", className, suggestion, certain)
+				report(
+					node.indexLocation,
+					node.index.location,
+					`'{key}' is not a property of {className}.`,
+					"error",
+					className,
+					suggestion,
+					certain
+				)
 			elseif suggestion and (suggestion:lower() == key:lower() or #key >= MIN_TYPO_LENGTH) then
 				report(
 					node.indexLocation,

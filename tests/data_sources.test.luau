@@ -36,7 +36,8 @@ test.suite("api.use", function(suite)
 	end)
 
 	suite:case("reports an unreadable file by name", function(assert)
-		local ok, err = pcall(api.use, { globals = { robloxApiLints = { docs = "tests/fixtures/does-not-exist.json" } } })
+		local ok, err =
+			pcall(api.use, { globals = { robloxApiLints = { docs = "tests/fixtures/does-not-exist.json" } } })
 		assert.eq(ok, false)
 		assert.neq(string.find(tostring(err), "does-not-exist.json", 1, true), nil)
 		api.use({ globals = {} })
