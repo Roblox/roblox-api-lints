@@ -74,7 +74,9 @@ local function lint(
 		end
 
 		local func = call.func :: syntax.CstExprIndexName
-		local suggestion = if fixable then " It looks like 0 to 255 values, so use Color3.fromRGB." else " For 0 to 255 values use Color3.fromRGB."
+		local suggestion = if fixable
+			then " It looks like 0 to 255 values, so use Color3.fromRGB."
+			else " For 0 to 255 values use Color3.fromRGB."
 		table.insert(
 			violations,
 			violation(

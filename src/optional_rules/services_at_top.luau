@@ -601,7 +601,10 @@ local function lint(
 		local pieces: { Piece } = {}
 		for service, entry in need do
 			local moved = entry.moved
-			table.insert(pieces, if moved then pieceOf(moved, headerEnd(moved.leading)) else newPiece(service, entry.name))
+			table.insert(
+				pieces,
+				if moved then pieceOf(moved, headerEnd(moved.leading)) else newPiece(service, entry.name)
+			)
 		end
 		return pieces
 	end

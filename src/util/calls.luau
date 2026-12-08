@@ -1,6 +1,5 @@
 -- Reading the arguments of a call: the list, and whether the list can be trusted to be the whole story.
 
-local literal = require("@util/literal")
 local syntax = require("@std/syntax")
 
 -- The arguments of `call` in order. `call.arguments` is iterable but has no length or index.

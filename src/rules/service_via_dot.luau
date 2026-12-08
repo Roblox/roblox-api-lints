@@ -166,7 +166,13 @@ local function lint(
 
 	-- Reports `node`, a read of `service` off `base`, when `base` is the DataModel and `service` a service class.
 	-- `shown` is how the read is written in the message: `.Players` or `["Players"]`.
-	local function check(node: syntax.CstExpr, last: syntax.CstToken<string>, base: syntax.CstExpr, service: string, shown: string)
+	local function check(
+		node: syntax.CstExpr,
+		last: syntax.CstToken<string>,
+		base: syntax.CstExpr,
+		service: string,
+		shown: string
+	)
 		if written[node] or parallelReads[node] then
 			return
 		end

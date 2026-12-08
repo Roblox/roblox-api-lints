@@ -44,7 +44,10 @@ local function signaturesOf(receiver: resolve.Resolved, key: string): { Signatur
 			local members = (api.class(descendant) :: api.Class).members
 			local declared = members[key] or members[alias]
 			if declared then
-				table.insert(found, { member = declared, owner = descendant, shown = if members[key] then key else alias })
+				table.insert(
+					found,
+					{ member = declared, owner = descendant, shown = if members[key] then key else alias }
+				)
 			end
 		end
 	end
@@ -123,15 +126,24 @@ local function lint(
 		local m = first.member
 		local problem, severity
 		if verdict == "few" then
-			problem = `{first.owner}:{first.shown} needs at least {plural(m.minArgs :: number)}, but is called with {count}.`
+			problem =
+				`{first.owner}:{first.shown} needs at least {plural(m.minArgs :: number)}, but is called with {count}.`
 			severity = "error"
 		else
-			problem = `{first.owner}:{first.shown} takes {plural(m.maxArgs :: number)}, but is called with {count}; the extra are ignored.`
+			problem =
+				`{first.owner}:{first.shown} takes {plural(m.maxArgs :: number)}, but is called with {count}; the extra are ignored.`
 			severity = "warning"
 		end
 		table.insert(
 			violations,
-			violation(name, sourcepath, func.indexLocation, problem, severity :: lintTypes.severity, api.classUrl(first.owner, first.shown))
+			violation(
+				name,
+				sourcepath,
+				func.indexLocation,
+				problem,
+				severity :: lintTypes.severity,
+				api.classUrl(first.owner, first.shown)
+			)
 		)
 		return true
 	end

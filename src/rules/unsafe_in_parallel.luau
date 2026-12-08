@@ -37,7 +37,6 @@ local function lint(
 	local assignTargets = writes.targets(root)
 	local reported: { [syntax.CstExpr]: true } = {}
 
-
 	local function report(location: syntax.Span, node: syntax.CstExpr, message: string, owner: string, member: string)
 		if reported[node] then
 			return
@@ -93,18 +92,15 @@ local function lint(
 				report(
 					node.indexLocation,
 					node,
-					`{owner}.{shown} cannot be written in parallel code; it is {if member.threadSafety == "ReadSafe" then "read-only" else "unavailable"} there.`,
+					`{owner}.{shown} cannot be written in parallel code; it is {if member.threadSafety
+							== "ReadSafe"
+						then "read-only"
+						else "unavailable"} there.`,
 					owner,
 					shown
 				)
 			elseif member.threadSafety == "Unsafe" then
-				report(
-					node.indexLocation,
-					node,
-					`{owner}.{shown} cannot be read in parallel code.`,
-					owner,
-					shown
-				)
+				report(node.indexLocation, node, `{owner}.{shown} cannot be read in parallel code.`, owner, shown)
 			end
 			return true
 		end

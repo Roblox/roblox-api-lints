@@ -30,13 +30,20 @@ test.suite("prefer_canonical_case", function(suite)
 	end)
 
 	suite:case("is quiet about canonical names", function(assert)
-		local src = part .. "p:GetFullName()\nlocal a = p.Anchored\nlocal runService = game:GetService('RunService')\nrunService.RenderStepped:Connect(f)"
+		local src = part
+			.. "p:GetFullName()\nlocal a = p.Anchored\nlocal runService = game:GetService('RunService')\nrunService.RenderStepped:Connect(f)"
 		assert.eq(#violations(preferCanonicalCase, src), 0)
 		assert.eq(#violations(preferCanonicalCase, src:gsub("RenderStepped", "renderStepped")), 1)
 	end)
 
 	suite:case("covers members read off game, workspace and script", function(assert)
-		assert.eq(fixes(preferCanonicalCase, "local a = workspace.terrain\nlocal b = workspace.streamingEnabled\nlocal c = game.jobId"), { "Terrain", "StreamingEnabled", "JobId" })
+		assert.eq(
+			fixes(
+				preferCanonicalCase,
+				"local a = workspace.terrain\nlocal b = workspace.streamingEnabled\nlocal c = game.jobId"
+			),
+			{ "Terrain", "StreamingEnabled", "JobId" }
+		)
 	end)
 
 	suite:case("does not rewrite to a canonical name that is itself deprecated", function(assert)
@@ -46,8 +53,17 @@ test.suite("prefer_canonical_case", function(suite)
 	suite:case("does not keep a private list of datatype static spellings", function(assert)
 		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)"), 0)
 		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)", nil, docsOnly()), 0)
-		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)\nlocal b = Vector3.fromNormalId(y)"), 0)
-		assert.eq(#violations(preferCanonicalCase, "local a = Vector3.max(x, y)\nlocal b = Vector2.min(x, y)\nlocal c = BrickColor.random()"), 0)
+		assert.eq(
+			#violations(preferCanonicalCase, "local a = Vector3.fromAxis(x)\nlocal b = Vector3.fromNormalId(y)"),
+			0
+		)
+		assert.eq(
+			#violations(
+				preferCanonicalCase,
+				"local a = Vector3.max(x, y)\nlocal b = Vector2.min(x, y)\nlocal c = BrickColor.random()"
+			),
+			0
+		)
 		assert.eq(#violations(preferCanonicalCase, "local Vector3 = {}\nlocal a = Vector3.fromAxis(x)"), 0)
 	end)
 
@@ -63,21 +79,31 @@ test.suite("prefer_canonical_case", function(suite)
 	end)
 
 	suite:case("leaves the names in a require path alone, they are modules, not members", function(assert)
-		local src = "local a = require(script.capabilities)\nlocal b = require(script.Parent.getDescendants)\nlocal c = require(script.hasTag)"
+		local src =
+			"local a = require(script.capabilities)\nlocal b = require(script.Parent.getDescendants)\nlocal c = require(script.hasTag)"
 		assert.eq(#violations(preferCanonicalCase, src), 0)
 		-- Outside a require the same read is still reported.
 		assert.eq(#violations(preferCanonicalCase, "local a = script.capabilities"), 1)
 	end)
 
 	suite:case("sees through a cast, parentheses and a bracket step in a require path", function(assert)
-		local src = "local a = require(script.capabilities :: ModuleScript)\nlocal b = require((script.hasTag))\nlocal c = require(script.capabilities[\"child-module\"])\nlocal d = require((script.Parent :: Instance).getDescendants)"
+		local src =
+			'local a = require(script.capabilities :: ModuleScript)\nlocal b = require((script.hasTag))\nlocal c = require(script.capabilities["child-module"])\nlocal d = require((script.Parent :: Instance).getDescendants)'
 		assert.eq(#violations(preferCanonicalCase, src), 0)
 	end)
 
 	suite:case("works on configured data", function(assert)
 		local src = part .. "local a = p.anchored"
 		assert.eq(#violations(preferCanonicalCase, src, nil, config({ dump = DUMP })), 0)
-		assert.eq(#violations(preferCanonicalCase, 'local p = Instance.new("Part")\np:destroy()', nil, config({ dump = DUMP })), 1)
+		assert.eq(
+			#violations(
+				preferCanonicalCase,
+				'local p = Instance.new("Part")\np:destroy()',
+				nil,
+				config({ dump = DUMP })
+			),
+			1
+		)
 	end)
 end)
 

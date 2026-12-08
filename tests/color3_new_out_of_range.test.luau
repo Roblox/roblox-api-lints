@@ -23,7 +23,10 @@ test.suite("color3_new_out_of_range", function(suite)
 		local found = check("local _ = Color3.new(255, 0, 0)")
 		assert.eq(found[1].severity, "warning")
 		assert.eq(found[1].lintname, "color3_new_out_of_range")
-		assert.neq(string.find(found[1].message, "takes components from 0 to 1, but 255 is outside that range", 1, true), nil)
+		assert.neq(
+			string.find(found[1].message, "takes components from 0 to 1, but 255 is outside that range", 1, true),
+			nil
+		)
 		assert.neq(string.find(found[1].message, "Color3.fromRGB", 1, true), nil)
 		assert.neq(found[1].target, nil)
 		assert.neq(string.find(check("local _ = Color3.new(-1, 0, 0)")[1].message, "but -1 is outside", 1, true), nil)
@@ -64,7 +67,10 @@ test.suite("color3_new_out_of_range", function(suite)
 		local found = check(src)
 		assert.eq(found[1].suggestedfix.fix, "fromRGB")
 		assert.eq(helpers.applyFix(src, found[1]), "local c = Color3.fromRGB(255, 128, 0)")
-		assert.eq(helpers.applyFix("local c = Color3.new(26, 3, 4)", check("local c = Color3.new(26, 3, 4)")[1]), "local c = Color3.fromRGB(26, 3, 4)")
+		assert.eq(
+			helpers.applyFix("local c = Color3.new(26, 3, 4)", check("local c = Color3.new(26, 3, 4)")[1]),
+			"local c = Color3.fromRGB(26, 3, 4)"
+		)
 	end)
 
 	suite:case("offers no fix for small values above 1, which may be a deliberate overbright color", function(assert)

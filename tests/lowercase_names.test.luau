@@ -62,12 +62,15 @@ test.suite("lowercase names: the cases a review found", function(suite)
 		assert.eq(fixes(unknownMember, src), { "<none>" })
 	end)
 
-	suite:case("GetPropertyChangedSignal: the method name may be lowercase, the property string may not", function(assert)
-		local part = 'local p = Instance.new("Part")\n'
-		assert.eq(fixes(unknownMember, part .. 'p:getPropertyChangedSignal("Colr")'), { "<none>" })
-		assert.eq(#messages(unknownMember, part .. 'p:GetPropertyChangedSignal("anchored")'), 1)
-		assert.eq(#messages(unknownMember, part .. 'p:getPropertyChangedSignal("Anchored")'), 0)
-	end)
+	suite:case(
+		"GetPropertyChangedSignal: the method name may be lowercase, the property string may not",
+		function(assert)
+			local part = 'local p = Instance.new("Part")\n'
+			assert.eq(fixes(unknownMember, part .. 'p:getPropertyChangedSignal("Colr")'), { "<none>" })
+			assert.eq(#messages(unknownMember, part .. 'p:GetPropertyChangedSignal("anchored")'), 1)
+			assert.eq(#messages(unknownMember, part .. 'p:getPropertyChangedSignal("Anchored")'), 0)
+		end
+	)
 
 	suite:case("invalid_class_name sees through a lowercase method but keeps class names strict", function(assert)
 		assert.eq(#messages(invalidClassName, 'local a = game:getService("Part")'), 1)

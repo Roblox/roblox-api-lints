@@ -37,7 +37,8 @@ test.suite("merging with the bundled snapshot", function(suite)
 	end)
 
 	suite:case("rules flag only what no source knows", function(assert)
-		local src = "local p = Instance.new('Part')\np:FixtureOnlyMethod()\np:Destory()\nlocal e = Enum.KeyCode.E\nlocal n = Enum.FixtureOnlyEnum.A"
+		local src =
+			"local p = Instance.new('Part')\np:FixtureOnlyMethod()\np:Destory()\nlocal e = Enum.KeyCode.E\nlocal n = Enum.FixtureOnlyEnum.A"
 		assert.eq(fixes(unknownMember, src, both), { "<none>" })
 		assert.eq(#messages(unknownEnum, src, both), 0)
 		assert.eq(#messages(invalidClassName, 'local a = Instance.new("BasePart")', both), 1)
@@ -65,7 +66,10 @@ test.suite("merging keeps what any source reports", function(suite)
 	end
 
 	local plain = data({ kind = "Function" }, {})
-	local deprecated = data({ kind = "Function", deprecated = true, deprecationMessage = "Use n." }, { deprecated = true })
+	local deprecated = data(
+		{ kind = "Function", deprecated = true, deprecationMessage = "Use n." },
+		{ deprecated = true }
+	)
 
 	suite:case("a deprecation in a later source is kept", function(assert)
 		local merged = build.merge({ plain, deprecated })
@@ -95,14 +99,24 @@ end)
 
 test.suite("merging fills every field a source can leave out", function(suite)
 	local function data(cls: any, item: any): any
-		return { version = "v", classes = { X = cls }, enums = { E = { i = item } }, datatypes = {}, libraries = {}, globals = {}, deprecatedGlobals = {} }
+		return {
+			version = "v",
+			classes = { X = cls },
+			enums = { E = { i = item } },
+			datatypes = {},
+			libraries = {},
+			globals = {},
+			deprecatedGlobals = {},
+		}
 	end
 	local bare = data({ members = { m = { kind = "Property" } } }, {})
 	local rich = data({
 		super = "Base",
 		deprecated = true,
 		deprecationMessage = "Gone.",
-		members = { m = { kind = "Property", preferred = "N", valueClass = "Player", notScriptable = true, readOnly = true } },
+		members = {
+			m = { kind = "Property", preferred = "N", valueClass = "Player", notScriptable = true, readOnly = true },
+		},
 	}, { deprecated = true, deprecationMessage = "Item gone.", value = 0 })
 
 	suite:case("class, member and enum item fields come from a later source", function(assert)
@@ -156,7 +170,9 @@ test.suite("merging argument ranges", function(suite)
 	end)
 
 	suite:case("a hand-parsed function cannot be filled in by another source", function(assert)
-		local custom = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }, { "CustomLuaState" }) }) })
+		local custom = build.build({
+			dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }, { "CustomLuaState" }) }),
+		})
 		local plain = build.build({ dump = dumpWith({ fn("F", { param("a", "string"), param("b", "double") }) }) })
 		for _, merged in { build.merge({ custom, plain }), build.merge({ plain, custom }) } do
 			assert.eq(member(merged, "F").argsUnchecked, true)

@@ -6,7 +6,8 @@ local connectInLoop = require("@rules/connect_in_loop")
 local helpers = require("./helpers")
 local violations = helpers.violations
 
-local PRELUDE = 'local Players = game:GetService("Players")\nlocal part = Instance.new("Part")\nlocal function f() end\n'
+local PRELUDE =
+	'local Players = game:GetService("Players")\nlocal part = Instance.new("Part")\nlocal function f() end\n'
 
 local function check(src: string): { any }
 	return violations(connectInLoop, PRELUDE .. src)
@@ -106,7 +107,10 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local sig = getSignal()\nwhile true do sig:Connect(f) end"), 0)
 		-- A signal read off a per-pass instance differs each time, even through a local.
 		assert.eq(#check("for _, p: BasePart in {part} do local sig = p.Touched sig:Connect(f) end"), 0)
-		assert.eq(#check("for _, p: BasePart in {part} do local sig = p.Touched while true do sig:Connect(f) end end"), 1)
+		assert.eq(
+			#check("for _, p: BasePart in {part} do local sig = p.Touched while true do sig:Connect(f) end end"),
+			1
+		)
 	end)
 
 	suite:case("leaves a receiver it cannot prove is an event", function(assert)
@@ -132,16 +136,25 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local conn\nfor i = 1, 3 do conn = part.Touched:Connect(f) end"), 1)
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) :: RBXScriptConnection end"), 1)
 		-- Inside a function, with the signal in a local.
-		assert.eq(#check("local sig = part.Touched\nlocal conn\nlocal function run() while true do conn = sig:Connect(f) end end"), 1)
+		assert.eq(
+			#check(
+				"local sig = part.Touched\nlocal conn\nlocal function run() while true do conn = sig:Connect(f) end end"
+			),
+			1
+		)
 		-- The last connection is disconnected after the loop, but the earlier ones are not.
 		assert.eq(#check("local conn\nfor i = 1, 3 do conn = part.Touched:Connect(f) end\nconn:Disconnect()"), 1)
 		-- The same inside the function that holds the loop: its own reads do not silence it.
 		assert.eq(
-			#check("local function run()\n\tlocal conn\n\tfor i = 1, 3 do conn = part.Touched:Connect(f) end\n\tconn:Disconnect()\nend"),
+			#check(
+				"local function run()\n\tlocal conn\n\tfor i = 1, 3 do conn = part.Touched:Connect(f) end\n\tconn:Disconnect()\nend"
+			),
 			1
 		)
 		assert.eq(
-			#check("local function run()\n\tlocal conn\n\tif conn then end\n\twhile true do conn = part.Touched:Connect(f) end\nend"),
+			#check(
+				"local function run()\n\tlocal conn\n\tif conn then end\n\twhile true do conn = part.Touched:Connect(f) end\nend"
+			),
 			1
 		)
 		-- `typeof` is erased, so naming the local there is not a read.
@@ -150,35 +163,59 @@ test.suite("connect_in_loop", function(suite)
 		local method = check("function C:run()\n\twhile true do self = workspace.ChildAdded:Connect(f) end\nend")
 		assert.eq(#method, 1)
 		assert.neq(string.find(method[1].message, "`self`", 1, true), nil)
-		assert.eq(#check("local conn\nlocal function stop(c: typeof(conn)) end\nwhile true do conn = part.Touched:Connect(f) end"), 1)
+		assert.eq(
+			#check(
+				"local conn\nlocal function stop(c: typeof(conn)) end\nwhile true do conn = part.Touched:Connect(f) end"
+			),
+			1
+		)
 	end)
 
 	suite:case("leaves an overwritten connection that something may disconnect", function(assert)
 		-- Another function reads it, even when the loop is inside a function too.
 		assert.eq(
-			#check("local conn\nlocal function stop() conn:Disconnect() end\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend"),
+			#check(
+				"local conn\nlocal function stop() conn:Disconnect() end\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend"
+			),
 			0
 		)
 		-- The chunk is another scope, so a read there can disconnect a connection a function overwrites.
 		assert.eq(
-			#check("local conn\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend\nconn:Disconnect()"),
+			#check(
+				"local conn\nlocal function run()\n\twhile true do conn = part.Touched:Connect(f) end\nend\nconn:Disconnect()"
+			),
 			0
 		)
 		assert.eq(
-			#check("local function run()\n\tlocal conn\n\twhile true do conn = part.Touched:Connect(f) task.defer(function() conn:Disconnect() end) end\nend"),
+			#check(
+				"local function run()\n\tlocal conn\n\twhile true do conn = part.Touched:Connect(f) task.defer(function() conn:Disconnect() end) end\nend"
+			),
 			0
 		)
-		assert.eq(#check("local conn\nwhile true do if conn then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(
+			#check("local conn\nwhile true do if conn then conn:Disconnect() end conn = part.Touched:Connect(f) end"),
+			0
+		)
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) conn:Disconnect() end"), 0)
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) cleanup(conn) end"), 0)
-		assert.eq(#check("local conn\nwhile true do if f() then conn:Disconnect() end conn = part.Touched:Connect(f) end"), 0)
+		assert.eq(
+			#check("local conn\nwhile true do if f() then conn:Disconnect() end conn = part.Touched:Connect(f) end"),
+			0
+		)
 		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) conn = nil end"), 1)
 		-- A function that disconnects it, called from the loop or kept for later.
 		assert.eq(
-			#check("local conn\nlocal function stop() if conn then conn:Disconnect() end end\nwhile true do stop() conn = part.Touched:Connect(f) end"),
+			#check(
+				"local conn\nlocal function stop() if conn then conn:Disconnect() end end\nwhile true do stop() conn = part.Touched:Connect(f) end"
+			),
 			0
 		)
-		assert.eq(#check("local conn\nwhile true do conn = part.Touched:Connect(f) task.delay(1, function() conn:Disconnect() end) end"), 0)
+		assert.eq(
+			#check(
+				"local conn\nwhile true do conn = part.Touched:Connect(f) task.delay(1, function() conn:Disconnect() end) end"
+			),
+			0
+		)
 		-- The loop's own condition is a read too: this one runs once.
 		assert.eq(#check("local conn\nwhile not conn do conn = part.Touched:Connect(f) end"), 0)
 		assert.eq(#check("local conn\nrepeat conn = part.Touched:Connect(f) until conn.Connected"), 0)
@@ -227,12 +264,20 @@ test.suite("connect_in_loop", function(suite)
 			),
 			0
 		)
-		assert.eq(#check("local state = {}\nwhile true do if not state.on then state.on = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(
+			#check(
+				"local state = {}\nwhile true do if not state.on then state.on = true part.Touched:Connect(f) end end"
+			),
+			0
+		)
 		assert.eq(#check("while true do if not done and f() then done = true part.Touched:Connect(f) end end"), 0)
 		-- The flag may be set after the connect, or in a later branch.
 		assert.eq(#check("local on = false\nwhile true do if not on then part.Touched:Connect(f) on = true end end"), 0)
 		assert.eq(#check("local n = 0\nwhile true do if n < 3 then n += 1 part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("local on = false\nwhile true do if on then else on = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(
+			#check("local on = false\nwhile true do if on then else on = true part.Touched:Connect(f) end end"),
+			0
+		)
 		-- The counter or key against a constant is true on one pass.
 		assert.eq(#check("for i = 1, 3 do if i == 1 then part.Touched:Connect(f) end end"), 0)
 		assert.eq(#check("for i = 1, 3 do if 1 == i then part.Touched:Connect(f) end end"), 0)
@@ -268,13 +313,21 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("for _, k in items do if k == 1 then part.Touched:Connect(f) end end"), 1)
 		assert.eq(#check("for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end"), 1)
 		-- Only the branch that sets the flag is one-shot; the others run on every later pass.
-		assert.eq(#check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end"), 1)
-		assert.eq(#check("local n = 0\nwhile true do if n < 3 then n += 1 else part.Touched:Connect(f) end end"), 1)
 		assert.eq(
-			#check("local on = false\nwhile true do if not on then on = true elseif f() then part.Touched:Connect(f) end end"),
+			#check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end"),
 			1
 		)
-		assert.eq(check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end")[1].severity, "info")
+		assert.eq(#check("local n = 0\nwhile true do if n < 3 then n += 1 else part.Touched:Connect(f) end end"), 1)
+		assert.eq(
+			#check(
+				"local on = false\nwhile true do if not on then on = true elseif f() then part.Touched:Connect(f) end end"
+			),
+			1
+		)
+		assert.eq(
+			check("local on = false\nwhile true do if not on then on = true else part.Touched:Connect(f) end end")[1].severity,
+			"info"
+		)
 		-- Not a loop counter, or not a constant.
 		assert.eq(#check("for i = 1, 3 do local n = f() if n == 1 then part.Touched:Connect(f) end end"), 1)
 		assert.eq(#check("for i = 1, 3 do if i == f() then part.Touched:Connect(f) end end"), 1)
@@ -284,29 +337,59 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(kept[1].severity, "info")
 	end)
 
-	suite:case("stays silent under a one-shot guard or an exit, and keeps a warning an inner loop earns", function(assert)
-		assert.eq(#check("while true do if f() then part.Touched:Connect(f) break end end"), 0)
-		assert.eq(#check("local on = false\nwhile true do if not on then on = true if f() then part.Touched:Connect(f) end end end"), 0)
-		-- An inner loop repeats the connect whatever the outer guard says, so that stays a warning.
-		local inner = check("while true do if f() then while true do part.Touched:Connect(f) end end end")
-		assert.eq(#inner, 1)
-		assert.eq(inner[1].severity, "warning")
-	end)
+	suite:case(
+		"stays silent under a one-shot guard or an exit, and keeps a warning an inner loop earns",
+		function(assert)
+			assert.eq(#check("while true do if f() then part.Touched:Connect(f) break end end"), 0)
+			assert.eq(
+				#check(
+					"local on = false\nwhile true do if not on then on = true if f() then part.Touched:Connect(f) end end end"
+				),
+				0
+			)
+			-- An inner loop repeats the connect whatever the outer guard says, so that stays a warning.
+			local inner = check("while true do if f() then while true do part.Touched:Connect(f) end end end")
+			assert.eq(#inner, 1)
+			assert.eq(inner[1].severity, "warning")
+		end
+	)
 
-	suite:case("warns for a connect an inner loop runs once, since the outer loop enters it every pass", function(assert)
-		local firstPass = check("while true do for i = 1, 3 do if i == 1 then Players.PlayerAdded:Connect(f) end end end")
-		assert.eq(#firstPass, 1)
-		assert.eq(firstPass[1].severity, "warning")
-		assert.eq(check("for _, x in {1, 2} do for i = 1, n do if 1 == i then part.Touched:Connect(f) end end end")[1].severity, "warning")
-		-- A value other than the start may never come up, and a step can skip it.
-		assert.eq(check("while true do for i = 1, 3 do if i == 2 then part.Touched:Connect(f) end end end")[1].severity, "info")
-		assert.eq(check("while true do for i = 1, 3, 2 do if i == 1 then part.Touched:Connect(f) end end end")[1].severity, "info")
-		assert.eq(#check("while true do for i = 3, 1 do if i == 3 then part.Touched:Connect(f) end end end"), 1)
-		assert.eq(check("while true do for i = 3, 1 do if i == 3 then part.Touched:Connect(f) end end end")[1].severity, "info")
-		-- The branches after it, and a counter the body reassigns, stay unjudged.
-		assert.eq(check("while true do for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end end")[1].severity, "info")
-		assert.eq(check("while true do for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end end")[1].severity, "info")
-	end)
+	suite:case(
+		"warns for a connect an inner loop runs once, since the outer loop enters it every pass",
+		function(assert)
+			local firstPass =
+				check("while true do for i = 1, 3 do if i == 1 then Players.PlayerAdded:Connect(f) end end end")
+			assert.eq(#firstPass, 1)
+			assert.eq(firstPass[1].severity, "warning")
+			assert.eq(
+				check("for _, x in {1, 2} do for i = 1, n do if 1 == i then part.Touched:Connect(f) end end end")[1].severity,
+				"warning"
+			)
+			-- A value other than the start may never come up, and a step can skip it.
+			assert.eq(
+				check("while true do for i = 1, 3 do if i == 2 then part.Touched:Connect(f) end end end")[1].severity,
+				"info"
+			)
+			assert.eq(
+				check("while true do for i = 1, 3, 2 do if i == 1 then part.Touched:Connect(f) end end end")[1].severity,
+				"info"
+			)
+			assert.eq(#check("while true do for i = 3, 1 do if i == 3 then part.Touched:Connect(f) end end end"), 1)
+			assert.eq(
+				check("while true do for i = 3, 1 do if i == 3 then part.Touched:Connect(f) end end end")[1].severity,
+				"info"
+			)
+			-- The branches after it, and a counter the body reassigns, stay unjudged.
+			assert.eq(
+				check("while true do for i = 1, 3 do if i == 1 then else part.Touched:Connect(f) end end end")[1].severity,
+				"info"
+			)
+			assert.eq(
+				check("while true do for i = 1, 3 do i = 1 if i == 1 then part.Touched:Connect(f) end end end")[1].severity,
+				"info"
+			)
+		end
+	)
 
 	suite:case("follows a local function the loop calls, one call deep", function(assert)
 		local setup = "local function setup() part.Touched:Connect(f) end\n"
@@ -321,7 +404,9 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("local function setup() part.Touched:Connect(f) return end\nwhile true do setup() end"), 1)
 		-- The function's own guard still counts, and so does the loop's guard or exit around the call.
 		assert.eq(
-			#check("local on = false\nlocal function setup() if not on then on = true part.Touched:Connect(f) end end\nwhile true do setup() end"),
+			#check(
+				"local on = false\nlocal function setup() if not on then on = true part.Touched:Connect(f) end end\nwhile true do setup() end"
+			),
 			0
 		)
 		assert.eq(#check(setup .. "local on = false\nwhile true do if not on then on = true setup() end end"), 0)
@@ -332,88 +417,187 @@ test.suite("connect_in_loop", function(suite)
 		-- A receiver or handler from a parameter, or a local the function makes, is new on each call.
 		assert.eq(#check("local function setup(p) p.Touched:Connect(f) end\nwhile true do setup(part) end"), 0)
 		assert.eq(#check("local function setup(g) part.Touched:Connect(g) end\nwhile true do setup(f) end"), 0)
-		assert.eq(#check("local function setup(...) part.Touched:Connect(...) end\nfor _, h in handlers do setup(h) end"), 0)
+		assert.eq(
+			#check("local function setup(...) part.Touched:Connect(...) end\nfor _, h in handlers do setup(h) end"),
+			0
+		)
 		-- Inside the loop itself, `...` is the enclosing function's, the same on every pass.
 		assert.eq(#check("local function run(...) while true do part.Touched:Connect(...) end end"), 1)
-		assert.eq(#check("local function setup() local p = Instance.new('Part') p.Touched:Connect(f) end\nwhile true do setup() end"), 0)
-		assert.eq(#check("local function setup() part.Touched:Connect(function() end) end\nwhile true do setup() end"), 1)
+		assert.eq(
+			#check(
+				"local function setup() local p = Instance.new('Part') p.Touched:Connect(f) end\nwhile true do setup() end"
+			),
+			0
+		)
+		assert.eq(
+			#check("local function setup() part.Touched:Connect(function() end) end\nwhile true do setup() end"),
+			1
+		)
 		-- A kept connection may be read by the caller.
-		assert.eq(#check("local conn\nlocal function setup() conn = part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
+		assert.eq(
+			#check("local conn\nlocal function setup() conn = part.Touched:Connect(f) end\nwhile true do setup() end"),
+			0
+		)
 		-- Only a never-reassigned local function, not one the loop defines, and never two calls deep.
-		assert.eq(#check("local function setup() part.Touched:Connect(f) end\nsetup = nil\nwhile true do setup() end"), 0)
+		assert.eq(
+			#check("local function setup() part.Touched:Connect(f) end\nsetup = nil\nwhile true do setup() end"),
+			0
+		)
 		assert.eq(#check("while true do local function setup() part.Touched:Connect(f) end setup() end"), 0)
-		assert.eq(#check("local function inner() part.Touched:Connect(f) end\nlocal function setup() inner() end\nwhile true do setup() end"), 0)
+		assert.eq(
+			#check(
+				"local function inner() part.Touched:Connect(f) end\nlocal function setup() inner() end\nwhile true do setup() end"
+			),
+			0
+		)
 		assert.eq(#check("local setup = function() part.Touched:Connect(f) end\nwhile true do setup() end"), 0)
 	end)
 
 	suite:case("judges what follows an early exit as the else of its if", function(assert)
 		-- A guard that exits once it is set runs the rest once.
-		assert.eq(#check("local done = false\nwhile true do if done then break end done = true part.Touched:Connect(f) end"), 0)
-		assert.eq(#check("local done = false\nwhile true do task.wait() if done then continue end done = true part.Touched:Connect(f) end"), 0)
 		assert.eq(
-			#check("local done = false\nlocal function init() if done then return end done = true part.Touched:Connect(f) end\nwhile true do init() end"),
+			#check("local done = false\nwhile true do if done then break end done = true part.Touched:Connect(f) end"),
+			0
+		)
+		assert.eq(
+			#check(
+				"local done = false\nwhile true do task.wait() if done then continue end done = true part.Touched:Connect(f) end"
+			),
+			0
+		)
+		assert.eq(
+			#check(
+				"local done = false\nlocal function init() if done then return end done = true part.Touched:Connect(f) end\nwhile true do init() end"
+			),
 			0
 		)
 		-- A guard keyed by a value the loop or call makes new runs once per key.
 		assert.eq(
-			check("local seen = {}\nfor _, p in players do if seen[p] then continue end seen[p] = true part.Touched:Connect(f) end")[1].severity,
+			check(
+				"local seen = {}\nfor _, p in players do if seen[p] then continue end seen[p] = true part.Touched:Connect(f) end"
+			)[1].severity,
 			"info"
 		)
 		assert.eq(
-			check("local seen = {}\nlocal function track(p) if seen[p] then return end seen[p] = true part.Touched:Connect(f) end\nfor _, p in players do track(p) end")[1].severity,
+			check(
+				"local seen = {}\nlocal function track(p) if seen[p] then return end seen[p] = true part.Touched:Connect(f) end\nfor _, p in players do track(p) end"
+			)[1].severity,
 			"info"
 		)
 		assert.eq(
-			check("local state = {}\nwhile true do if state.ready then continue end state[\"used\"] = true part.Touched:Connect(f) end")[1].severity,
+			check(
+				'local state = {}\nwhile true do if state.ready then continue end state["used"] = true part.Touched:Connect(f) end'
+			)[1].severity,
 			"info"
 		)
 		-- An exit under a condition that sets nothing is unjudged, and a constant one does not stop the repeat.
 		local unjudged = check("while true do if f() then continue end part.Touched:Connect(f) end")
 		assert.eq(#unjudged, 1)
 		assert.eq(unjudged[1].severity, "info")
-		assert.eq(check("local on = true\nwhile true do if on then continue end part.Touched:Connect(f) end")[1].severity, "warning")
+		assert.eq(
+			check("local on = true\nwhile true do if on then continue end part.Touched:Connect(f) end")[1].severity,
+			"warning"
+		)
 		-- Only an `if` whose only branch exits; an `else` runs the rest too.
 		assert.eq(
-			check("local done = false\nwhile true do if done then continue else print() end done = true part.Touched:Connect(f) end")[1].severity,
+			check(
+				"local done = false\nwhile true do if done then continue else print() end done = true part.Touched:Connect(f) end"
+			)[1].severity,
 			"warning"
 		)
 	end)
 
 	suite:case("counts a guard only when the block sets what the condition reads", function(assert)
 		-- A different field of the same table.
-		local field = check("local item = {}\nwhile true do if item.ready then item.used = true part.Touched:Connect(f) end end")
+		local field =
+			check("local item = {}\nwhile true do if item.ready then item.used = true part.Touched:Connect(f) end end")
 		assert.eq(#field, 1)
 		assert.eq(field[1].severity, "info")
-		assert.eq(check("while true do if self.enabled then self.lastTick = os.clock() part.Touched:Connect(f) end end")[1].severity, "info")
+		assert.eq(
+			check("while true do if self.enabled then self.lastTick = os.clock() part.Touched:Connect(f) end end")[1].severity,
+			"info"
+		)
 		-- A value the loop makes new is a new guard each pass.
-		local fresh = check("for _, item in items do if not item.ready then item.ready = true part.Touched:Connect(f) end end")
+		local fresh =
+			check("for _, item in items do if not item.ready then item.ready = true part.Touched:Connect(f) end end")
 		assert.eq(#fresh, 1)
 		assert.eq(fresh[1].severity, "info")
-		assert.eq(check("while true do local done = false if not done then done = true part.Touched:Connect(f) end end")[1].severity, "info")
+		assert.eq(
+			check("while true do local done = false if not done then done = true part.Touched:Connect(f) end end")[1].severity,
+			"info"
+		)
 		-- A write in a handler the block defines may never run.
 		assert.eq(
-			check("local on = false\nwhile true do if not on then task.defer(function() on = true end) part.Touched:Connect(f) end end")[1].severity,
+			check(
+				"local on = false\nwhile true do if not on then task.defer(function() on = true end) part.Touched:Connect(f) end end"
+			)[1].severity,
 			"info"
 		)
 		-- Replacing the table, writing a dynamic key, or adding to what the condition inspects all set it.
-		assert.eq(#check("local state = {}\nwhile true do if not state.on then state = { on = true } part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("local seen = {}\nwhile true do if not seen.a then seen[key] = true part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("local conns = {}\nwhile true do if next(conns) == nil then conns.touched = true part.Touched:Connect(f) end end"), 0)
-		assert.eq(#check("local state = {}\nwhile true do if not state.a.b then state.a.b = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(
+			#check(
+				"local state = {}\nwhile true do if not state.on then state = { on = true } part.Touched:Connect(f) end end"
+			),
+			0
+		)
+		assert.eq(
+			#check("local seen = {}\nwhile true do if not seen.a then seen[key] = true part.Touched:Connect(f) end end"),
+			0
+		)
+		assert.eq(
+			#check(
+				"local conns = {}\nwhile true do if next(conns) == nil then conns.touched = true part.Touched:Connect(f) end end"
+			),
+			0
+		)
+		assert.eq(
+			#check(
+				"local state = {}\nwhile true do if not state.a.b then state.a.b = true part.Touched:Connect(f) end end"
+			),
+			0
+		)
 		-- A literal key is a field like any other.
-		assert.eq(check("local state = {}\nwhile true do if state.ready then state[\"used\"] = true part.Touched:Connect(f) end end")[1].severity, "info")
-		assert.eq(#check("local state = {}\nwhile true do if not state[\"on\"] then state.on = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(
+			check(
+				'local state = {}\nwhile true do if state.ready then state["used"] = true part.Touched:Connect(f) end end'
+			)[1].severity,
+			"info"
+		)
+		assert.eq(
+			#check(
+				'local state = {}\nwhile true do if not state["on"] then state.on = true part.Touched:Connect(f) end end'
+			),
+			0
+		)
 		-- A key the loop makes new is a new guard each pass: one handler per player.
-		local perKey = check("local seen = {}\nfor _, p in players do if not seen[p] then seen[p] = true part.Touched:Connect(f) end end")
+		local perKey = check(
+			"local seen = {}\nfor _, p in players do if not seen[p] then seen[p] = true part.Touched:Connect(f) end end"
+		)
 		assert.eq(#perKey, 1)
 		assert.eq(perKey[1].severity, "info")
-		assert.eq(#check("local seen = {}\nfor _, p in players do if not seen[k] then seen[k] = true part.Touched:Connect(f) end end"), 0)
+		assert.eq(
+			#check(
+				"local seen = {}\nfor _, p in players do if not seen[k] then seen[k] = true part.Touched:Connect(f) end end"
+			),
+			0
+		)
 	end)
 
 	suite:case("does not trust a property read or child lookup to be the same instance", function(assert)
 		local player = "local player = Players.LocalPlayer\n"
-		assert.eq(#check(player .. "while true do player.CharacterAdded:Wait() player.Character.PrimaryPart.Touched:Connect(f) end"), 0)
-		assert.eq(#check(player .. 'while true do (player.Character:WaitForChild("Humanoid") :: Humanoid).Died:Connect(f) end'), 0)
+		assert.eq(
+			#check(
+				player
+					.. "while true do player.CharacterAdded:Wait() player.Character.PrimaryPart.Touched:Connect(f) end"
+			),
+			0
+		)
+		assert.eq(
+			#check(
+				player .. 'while true do (player.Character:WaitForChild("Humanoid") :: Humanoid).Died:Connect(f) end'
+			),
+			0
+		)
 		assert.eq(#check('while true do workspace:FindFirstChildOfClass("Folder").ChildAdded:Connect(f) end'), 0)
 		assert.eq(#check("while true do workspace.CurrentCamera.Changed:Connect(f) end"), 0)
 		-- The player itself is a local that never changes.
@@ -424,10 +608,15 @@ test.suite("connect_in_loop", function(suite)
 
 	suite:case("does not trust a global the file assigns", function(assert)
 		assert.eq(
-			#check('for _, attr in {"A", "B"} do signalName = attr part:GetAttributeChangedSignal(signalName):Connect(f) end'),
+			#check(
+				'for _, attr in {"A", "B"} do signalName = attr part:GetAttributeChangedSignal(signalName):Connect(f) end'
+			),
 			0
 		)
-		assert.eq(#check("current = part\nwhile true do (current :: BasePart).Touched:Connect(f) current = part:Clone() end"), 0)
+		assert.eq(
+			#check("current = part\nwhile true do (current :: BasePart).Touched:Connect(f) current = part:Clone() end"),
+			0
+		)
 		assert.eq(#check("function current() end\nwhile true do (current :: BasePart).Touched:Connect(f) end"), 0)
 		assert.eq(#check("while true do (current :: BasePart).Touched:Connect(f) end"), 1)
 	end)
@@ -459,7 +648,12 @@ test.suite("connect_in_loop", function(suite)
 		assert.eq(#check("while true do local function onTouch() end part.Touched:Connect(onTouch) end"), 0)
 		assert.eq(#check("while true do function onTouch() end part.Touched:Connect(onTouch) end"), 0)
 		assert.eq(#check("local M = {}\nwhile true do function M.onTouch() end part.Touched:Connect(M.onTouch) end"), 0)
-		assert.eq(#check("local handler\nfor _, a in {1} do handler = function() print(a) end part.Touched:Connect(handler) end"), 0)
+		assert.eq(
+			#check(
+				"local handler\nfor _, a in {1} do handler = function() print(a) end part.Touched:Connect(handler) end"
+			),
+			0
+		)
 		-- A handler defined before the loop is the same one each pass.
 		assert.eq(#check("local function onTouch() end\nwhile true do part.Touched:Connect(onTouch) end"), 1)
 	end)
@@ -478,7 +672,10 @@ test.suite("connect_in_loop known gaps", function(suite)
 	suite:case("misses an event read through a property chain or child lookup that does not change", function(assert)
 		assert.eq(#check("while true do workspace.CurrentCamera.Changed:Connect(f) end"), 0)
 		assert.eq(#check('while true do workspace:FindFirstChild("Folder").ChildAdded:Connect(f) end'), 0)
-		assert.eq(#check("local player = Players.LocalPlayer\nwhile true do player.PlayerGui.ChildAdded:Connect(f) end"), 0)
+		assert.eq(
+			#check("local player = Players.LocalPlayer\nwhile true do player.PlayerGui.ChildAdded:Connect(f) end"),
+			0
+		)
 	end)
 
 	suite:case("misses an event on a service named by a variable", function(assert)

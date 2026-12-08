@@ -85,12 +85,18 @@ test.suite("service_via_dot", function(suite)
 		-- The same for a name written as an index.
 		assert.eq(#violations(serviceViaDot, 'task.desynchronize()\nlocal p = game["Players"]'), 0)
 		assert.eq(
-			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game['Players']\nend)"),
+			#violations(
+				serviceViaDot,
+				"game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game['Players']\nend)"
+			),
 			0
 		)
 		assert.eq(#violations(serviceViaDot, 'local p = game["Players"]\ntask.desynchronize()'), 1)
 		assert.eq(
-			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game.Players\nend)"),
+			#violations(
+				serviceViaDot,
+				"game:GetService('RunService').Heartbeat:ConnectParallel(function()\nlocal p = game.Players\nend)"
+			),
 			0
 		)
 		assert.eq(
@@ -105,7 +111,10 @@ test.suite("service_via_dot", function(suite)
 		-- A function written in the phase runs later, in an unknown phase.
 		assert.eq(#violations(serviceViaDot, "task.desynchronize()\nlocal f = function() return game.Players end"), 1)
 		assert.eq(
-			#violations(serviceViaDot, "game:GetService('RunService').Heartbeat:Connect(function()\nlocal p = game.Players\nend)"),
+			#violations(
+				serviceViaDot,
+				"game:GetService('RunService').Heartbeat:Connect(function()\nlocal p = game.Players\nend)"
+			),
 			1
 		)
 	end)
@@ -151,7 +160,10 @@ test.suite("service_via_dot", function(suite)
 		local found = violations(serviceViaDot, "local DataModel = game\nlocal _ = DataModel.Players")
 		assert.eq(#found, 1)
 		assert.neq(string.find(found[1].message, 'Use DataModel:GetService("Players")', 1, true), nil)
-		assert.eq(helpers.fixes(serviceViaDot, "local DataModel = game\nlocal _ = DataModel.Players"), { 'DataModel:GetService("Players")' })
+		assert.eq(
+			helpers.fixes(serviceViaDot, "local DataModel = game\nlocal _ = DataModel.Players"),
+			{ 'DataModel:GetService("Players")' }
+		)
 		assert.eq(#violations(serviceViaDot, "local a = game\nlocal b = a\nlocal _ = b.Players"), 1)
 		assert.eq(#violations(serviceViaDot, "local g = (game)\nlocal _ = g.Players"), 1)
 	end)
@@ -177,11 +189,23 @@ test.suite("service_via_dot", function(suite)
 		-- Any other cast is reported with no fix.
 		assert.eq(#violations(serviceViaDot, "local _ = (game :: DataModel).Players"), 1)
 		-- An alias whose own type has no `GetService` gets no fix, wherever the cast or annotation is.
-		assert.eq(helpers.fixes(serviceViaDot, "local dm = game :: Instance\nlocal _ = (dm :: any).Players"), { "<none>" })
+		assert.eq(
+			helpers.fixes(serviceViaDot, "local dm = game :: Instance\nlocal _ = (dm :: any).Players"),
+			{ "<none>" }
+		)
 		assert.eq(helpers.fixes(serviceViaDot, "local dm: Instance = game\nlocal _ = dm.Players"), { "<none>" })
-		assert.eq(helpers.fixes(serviceViaDot, "local a: Instance = game\nlocal b = a\nlocal _ = b.Players"), { "<none>" })
-		assert.eq(helpers.fixes(serviceViaDot, "local dm = game :: any\nlocal _ = dm.Players"), { 'dm:GetService("Players")' })
-		assert.eq(helpers.fixes(serviceViaDot, "local dm: DataModel = game\nlocal _ = dm.Players"), { 'dm:GetService("Players")' })
+		assert.eq(
+			helpers.fixes(serviceViaDot, "local a: Instance = game\nlocal b = a\nlocal _ = b.Players"),
+			{ "<none>" }
+		)
+		assert.eq(
+			helpers.fixes(serviceViaDot, "local dm = game :: any\nlocal _ = dm.Players"),
+			{ 'dm:GetService("Players")' }
+		)
+		assert.eq(
+			helpers.fixes(serviceViaDot, "local dm: DataModel = game\nlocal _ = dm.Players"),
+			{ 'dm:GetService("Players")' }
+		)
 		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game :: DataModel).Players"), { "<none>" })
 		assert.eq(helpers.fixes(serviceViaDot, "local _ = (game :: typeof(game)).Players"), { "<none>" })
 	end)

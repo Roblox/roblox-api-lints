@@ -45,7 +45,12 @@ local function lint(
 		local key = node.index.text
 		if isEnumGlobal(node.expression) then
 			if node.accessor.text == "." and not api.enum(key) then
-				report(node, `'{key}' is not an Enum.`, "https://create.roblox.com/docs/reference/engine/enums", api.enumNames())
+				report(
+					node,
+					`'{key}' is not an Enum.`,
+					"https://create.roblox.com/docs/reference/engine/enums",
+					api.enumNames()
+				)
 			end
 		elseif node.expression.tag == "indexname" then
 			local parent = node.expression :: syntax.CstExprIndexName
@@ -54,7 +59,12 @@ local function lint(
 			if items then
 				if node.accessor.text == ":" then
 					if not api.ENUM_METHODS[key] then
-						report(node, `'{key}' is not a method of Enum.{enumName}.`, api.enumUrl(enumName), api.keys(api.ENUM_METHODS))
+						report(
+							node,
+							`'{key}' is not a method of Enum.{enumName}.`,
+							api.enumUrl(enumName),
+							api.keys(api.ENUM_METHODS)
+						)
 					end
 				elseif not items[key] then
 					report(node, `'{key}' is not an item of Enum.{enumName}.`, api.enumUrl(enumName), api.keys(items))

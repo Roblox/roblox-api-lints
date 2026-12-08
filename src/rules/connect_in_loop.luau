@@ -773,8 +773,14 @@ local function lint(
 					for _, inner in node.thenBlock.statements do
 						last = inner
 					end
-					local endsInExit = last ~= nil and (last.tag == "return" or last.tag == "break" or last.tag == "continue")
-					if endsInExit and #node.elseifs == 0 and not node.elseBlock and conditionVaries(node.condition, changing) then
+					local endsInExit = last ~= nil
+						and (last.tag == "return" or last.tag == "break" or last.tag == "continue")
+					if
+						endsInExit
+						and #node.elseifs == 0
+						and not node.elseBlock
+						and conditionVaries(node.condition, changing)
+					then
 						local sets = guardSetter(node, changing)
 						local guarded = false
 						for j = i + 1, #statements do
@@ -883,14 +889,8 @@ local function lint(
 			local effect = if keptName
 				then `stores the connection in \`{keptName}\`, which loses the one from the pass before, so a handler is added each time and only the last can be disconnected. Disconnect \`{keptName}\` before connecting again, or connect once before the loop.`
 				else "drops the connection, so a handler is added each time and none can be disconnected. Connect once before the loop, or keep the connection and Disconnect it."
-			local found = violation(
-				name,
-				sourcepath,
-				func.indexLocation,
-				`{event}:{method}() {when} and {effect}`,
-				severity,
-				url
-			)
+			local found =
+				violation(name, sourcepath, func.indexLocation, `{event}:{method}() {when} and {effect}`, severity, url)
 			local at = reported[connect]
 			if at then
 				violations[at] = found

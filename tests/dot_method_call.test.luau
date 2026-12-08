@@ -17,7 +17,8 @@ test.suite("dot_method_call", function(suite)
 	end)
 
 	suite:case("reports a first argument that cannot be the instance", function(assert)
-		local src = part .. 'p.FindFirstChild("x")\np.IsA(5)\nworkspace.Raycast(Vector3.zero, Vector3.one)\np.FindFirstChild(nil)\np.GetPropertyChangedSignal({})'
+		local src = part
+			.. 'p.FindFirstChild("x")\np.IsA(5)\nworkspace.Raycast(Vector3.zero, Vector3.one)\np.FindFirstChild(nil)\np.GetPropertyChangedSignal({})'
 		assert.eq(#violations(dotMethodCall, src), 5)
 	end)
 
@@ -40,7 +41,8 @@ test.suite("dot_method_call review fixes", function(suite)
 	local part = 'local p = Instance.new("Part")\n'
 
 	suite:case("an Instance created in the argument could be the explicit self", function(assert)
-		local src = 'workspace.FindFirstChild(Instance.new("Folder"), "x")\ngame.Destroy(Instance.new("Part"))\nlocal a = workspace.FindFirstChild(Instance.new("Model").PrimaryPart, "x")'
+		local src =
+			'workspace.FindFirstChild(Instance.new("Folder"), "x")\ngame.Destroy(Instance.new("Part"))\nlocal a = workspace.FindFirstChild(Instance.new("Model").PrimaryPart, "x")'
 		assert.eq(#violations(dotMethodCall, src), 0)
 	end)
 
@@ -49,7 +51,13 @@ test.suite("dot_method_call review fixes", function(suite)
 	end)
 
 	suite:case("a Vector3 or Enum value is still never the instance", function(assert)
-		assert.eq(#violations(dotMethodCall, "workspace.Raycast(Vector3.new(0, 1, 0), Vector3.one)\nworkspace.Raycast(Enum.Material.Plastic)"), 2)
+		assert.eq(
+			#violations(
+				dotMethodCall,
+				"workspace.Raycast(Vector3.new(0, 1, 0), Vector3.one)\nworkspace.Raycast(Enum.Material.Plastic)"
+			),
+			2
+		)
 	end)
 
 	suite:case("parentheses and casts do not hide a literal first argument", function(assert)

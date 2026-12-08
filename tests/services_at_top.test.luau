@@ -6,7 +6,6 @@ local servicesAtTop = require("@optional_rules/services_at_top")
 
 local helpers = require("./helpers")
 
-
 local function check(src: string): { any }
 	return helpers.violations(servicesAtTop, src)
 end
@@ -76,11 +75,15 @@ test.suite("services_at_top", function(suite)
 
 	suite:case("sorts by the service, not by the local's name", function(assert)
 		local src = 'local W = game:GetService("Workspace")\nlocal P = game:GetService("Players")\nprint(W, P)\n'
-		assert.eq(fixed(src), 'local P = game:GetService("Players")\nlocal W = game:GetService("Workspace")\nprint(W, P)\n')
+		assert.eq(
+			fixed(src),
+			'local P = game:GetService("Players")\nlocal W = game:GetService("Workspace")\nprint(W, P)\n'
+		)
 	end)
 
 	suite:case("moves a comment above a line, and a trailing comment, with it", function(assert)
-		local src = 'local B = game:GetService("Workspace") -- last\n-- the players\nlocal A = game:GetService("Players")\nprint(A, B)\n'
+		local src =
+			'local B = game:GetService("Workspace") -- last\n-- the players\nlocal A = game:GetService("Players")\nprint(A, B)\n'
 		assert.eq(
 			fixed(src),
 			'-- the players\nlocal A = game:GetService("Players")\nlocal B = game:GetService("Workspace") -- last\nprint(A, B)\n'
@@ -88,23 +91,34 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("keeps the file header where it is", function(assert)
-		local src = '--!strict\n-- Header\n\nlocal B = game:GetService("Workspace")\nlocal A = game:GetService("Players")\nprint(A, B)\n'
+		local src =
+			'--!strict\n-- Header\n\nlocal B = game:GetService("Workspace")\nlocal A = game:GetService("Players")\nprint(A, B)\n'
 		assert.eq(
 			fixed(src),
 			'--!strict\n-- Header\n\nlocal A = game:GetService("Players")\nlocal B = game:GetService("Workspace")\nprint(A, B)\n'
 		)
 		-- A `--!` directive stays on top even with no blank line below it.
 		assert.eq(
-			fixed('--!strict\nlocal B = game:GetService("Workspace")\nlocal A = game:GetService("Players")\nprint(A, B)\n'),
+			fixed(
+				'--!strict\nlocal B = game:GetService("Workspace")\nlocal A = game:GetService("Players")\nprint(A, B)\n'
+			),
 			'--!strict\nlocal A = game:GetService("Players")\nlocal B = game:GetService("Workspace")\nprint(A, B)\n'
 		)
 	end)
 
 	suite:case("sorts blocks that a blank line separates on their own", function(assert)
-		local src = declaration("Workspace") .. declaration("Players") .. "\n" .. declaration("RunService") .. declaration("Lighting")
+		local src = declaration("Workspace")
+			.. declaration("Players")
+			.. "\n"
+			.. declaration("RunService")
+			.. declaration("Lighting")
 		assert.eq(
 			fixed(src),
-			declaration("Players") .. declaration("Workspace") .. "\n" .. declaration("Lighting") .. declaration("RunService")
+			declaration("Players")
+				.. declaration("Workspace")
+				.. "\n"
+				.. declaration("Lighting")
+				.. declaration("RunService")
 		)
 		-- Each block that is out of order is reported.
 		assert.eq(#check(src), 2)
@@ -115,11 +129,17 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("moves a late declaration to the top block", function(assert)
-		local src = declaration("Players") .. "local t = 1\nprint(t)\n" .. declaration("Workspace") .. "print(Workspace)\n"
+		local src = declaration("Players")
+			.. "local t = 1\nprint(t)\n"
+			.. declaration("Workspace")
+			.. "print(Workspace)\n"
 		local found = check(src)
 		assert.eq(#found, 2)
 		assert.neq(string.find(found[2].message, "declared after other code", 1, true), nil)
-		assert.eq(fixed(src), declaration("Players") .. declaration("Workspace") .. "local t = 1\nprint(t)\nprint(Workspace)\n")
+		assert.eq(
+			fixed(src),
+			declaration("Players") .. declaration("Workspace") .. "local t = 1\nprint(t)\nprint(Workspace)\n"
+		)
 	end)
 
 	suite:case("does not move a late declaration whose name is used before it", function(assert)
@@ -131,7 +151,8 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("replaces an inline use with the local at the top", function(assert)
-		local src = declaration("Players") .. "local function f()\n\treturn game:GetService('Players'):GetPlayers()\nend\n"
+		local src = declaration("Players")
+			.. "local function f()\n\treturn game:GetService('Players'):GetPlayers()\nend\n"
 		local found = check(src)
 		assert.eq(#found, 1)
 		assert.neq(string.find(found[1].message, "is used inline", 1, true), nil)
@@ -143,7 +164,9 @@ test.suite("services_at_top", function(suite)
 			.. "local p = game:GetService('Players'):GetPlayers()\nprint(game:GetService('Players').LocalPlayer)\n"
 		assert.eq(
 			fixed(src),
-			declaration("Players") .. declaration("Workspace") .. "local p = Players:GetPlayers()\nprint(Players.LocalPlayer)\n"
+			declaration("Players")
+				.. declaration("Workspace")
+				.. "local p = Players:GetPlayers()\nprint(Players.LocalPlayer)\n"
 		)
 		-- The block edit is on a violation of its own, and every use has an edit.
 		local found = check(src)
@@ -151,37 +174,48 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("starts a block above the first statement, after the header, when there is none", function(assert)
-		local src = '--!strict\n-- Header\n\nlocal Foo = require(script.Foo)\nlocal a, b = game:GetService("TweenService"), game:GetService("RunService")\n'
+		local src =
+			'--!strict\n-- Header\n\nlocal Foo = require(script.Foo)\nlocal a, b = game:GetService("TweenService"), game:GetService("RunService")\n'
 		assert.eq(
 			fixed(src),
-			'--!strict\n-- Header\n\n' .. declaration("RunService") .. declaration("TweenService") .. '\nlocal Foo = require(script.Foo)\nlocal a, b = TweenService, RunService\n'
+			"--!strict\n-- Header\n\n"
+				.. declaration("RunService")
+				.. declaration("TweenService")
+				.. "\nlocal Foo = require(script.Foo)\nlocal a, b = TweenService, RunService\n"
 		)
 	end)
 
-	suite:case("a use in a function takes the name an unconditional use adds, even when it comes first", function(assert)
-		local src = declaration("Workspace")
-			.. "local function f()\n\treturn game:GetService('Players').LocalPlayer\nend\nprint(game:GetService('Players'))\n"
-		assert.eq(
-			fixed(src),
-			declaration("Players") .. declaration("Workspace") .. "local function f()\n\treturn Players.LocalPlayer\nend\nprint(Players)\n"
-		)
-	end)
+	suite:case(
+		"a use in a function takes the name an unconditional use adds, even when it comes first",
+		function(assert)
+			local src = declaration("Workspace")
+				.. "local function f()\n\treturn game:GetService('Players').LocalPlayer\nend\nprint(game:GetService('Players'))\n"
+			assert.eq(
+				fixed(src),
+				declaration("Players")
+					.. declaration("Workspace")
+					.. "local function f()\n\treturn Players.LocalPlayer\nend\nprint(Players)\n"
+			)
+		end
+	)
 
 	suite:case("hoists only a call that runs on every load", function(assert)
 		-- Each of these would run on every load once hoisted, but only sometimes as written.
-		for _, body in {
-			"local function f()\n\treturn game:GetService('Players')\nend\n",
-			"if cond then\n\tprint(game:GetService('Players'))\nend\n",
-			"for _ = 1, 3 do\n\tprint(game:GetService('Players'))\nend\n",
-			"while cond do\n\tprint(game:GetService('Players'))\nend\n",
-			"local x = cond and game:GetService('Players')\n",
-			"local x = if cond then game:GetService('Players') else nil\n",
-			"local x = cond or game:GetService('Players')\n",
-			"if cond then\nelseif game:GetService('Players') then\nend\n",
-			"if cond and game:GetService('Players') then\nend\n",
-			"game.Loaded:Connect(function()\n\tprint(game:GetService('Players'))\nend)\n",
-			"function M.f()\n\treturn game:GetService('Players')\nend\n",
-		} do
+		for _, body in
+			{
+				"local function f()\n\treturn game:GetService('Players')\nend\n",
+				"if cond then\n\tprint(game:GetService('Players'))\nend\n",
+				"for _ = 1, 3 do\n\tprint(game:GetService('Players'))\nend\n",
+				"while cond do\n\tprint(game:GetService('Players'))\nend\n",
+				"local x = cond and game:GetService('Players')\n",
+				"local x = if cond then game:GetService('Players') else nil\n",
+				"local x = cond or game:GetService('Players')\n",
+				"if cond then\nelseif game:GetService('Players') then\nend\n",
+				"if cond and game:GetService('Players') then\nend\n",
+				"game.Loaded:Connect(function()\n\tprint(game:GetService('Players'))\nend)\n",
+				"function M.f()\n\treturn game:GetService('Players')\nend\n",
+			}
+		do
 			local src = declaration("Workspace") .. body
 			assert.eq(#check(src), 0, body)
 			assert.eq(fixed(src), src)
@@ -215,7 +249,9 @@ test.suite("services_at_top", function(suite)
 			},
 			{
 				"local x = if game:GetService('RunService'):IsStudio() then 1 else 0\n",
-				declaration("RunService") .. declaration("Workspace") .. "local x = if RunService:IsStudio() then 1 else 0\n",
+				declaration("RunService")
+					.. declaration("Workspace")
+					.. "local x = if RunService:IsStudio() then 1 else 0\n",
 			},
 			{
 				"repeat\n\tprint(game:GetService('Players'))\nuntil cond\n",
@@ -233,11 +269,13 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("does not hoist a GetService that only appears in a type", function(assert)
-		for _, src in {
-			"type Net = typeof(game:GetService('NetworkServer'))\n",
-			"local x: typeof(game:GetService('NetworkServer')) = nil\n",
-			"local function f(): typeof(game:GetService('Players'))\n\treturn nil\nend\n",
-		} do
+		for _, src in
+			{
+				"type Net = typeof(game:GetService('NetworkServer'))\n",
+				"local x: typeof(game:GetService('NetworkServer')) = nil\n",
+				"local function f(): typeof(game:GetService('Players'))\n\treturn nil\nend\n",
+			}
+		do
 			assert.eq(#check(src), 0, src)
 			assert.eq(fixed(src), src)
 		end
@@ -252,7 +290,9 @@ test.suite("services_at_top", function(suite)
 		assert.eq(#check(src), 0)
 		assert.eq(fixed(src), src)
 		-- A late declaration after one is not reported: the advice would move it above the guard.
-		local late = declaration("RunService") .. "if not RunService:IsServer() then\n\treturn\nend\n" .. declaration("NetworkServer")
+		local late = declaration("RunService")
+			.. "if not RunService:IsServer() then\n\treturn\nend\n"
+			.. declaration("NetworkServer")
 		assert.eq(#check(late), 0)
 		assert.eq(fixed(late), late)
 		-- Code before the return, and the return itself, always run.
@@ -263,10 +303,20 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("a return inside a function does not stop the hoist", function(assert)
-		local src = declaration("Workspace") .. "local function f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
-		assert.eq(fixed(src), declaration("Players") .. declaration("Workspace") .. "local function f()\n\treturn 1\nend\nprint(Players)\n")
-		local method = declaration("Workspace") .. "function M.f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
-		assert.eq(fixed(method), declaration("Players") .. declaration("Workspace") .. "function M.f()\n\treturn 1\nend\nprint(Players)\n")
+		local src = declaration("Workspace")
+			.. "local function f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
+		assert.eq(
+			fixed(src),
+			declaration("Players")
+				.. declaration("Workspace")
+				.. "local function f()\n\treturn 1\nend\nprint(Players)\n"
+		)
+		local method = declaration("Workspace")
+			.. "function M.f()\n\treturn 1\nend\nprint(game:GetService('Players'))\n"
+		assert.eq(
+			fixed(method),
+			declaration("Players") .. declaration("Workspace") .. "function M.f()\n\treturn 1\nend\nprint(Players)\n"
+		)
 	end)
 
 	suite:case("does not overlap when the first statement is the use", function(assert)
@@ -276,7 +326,9 @@ test.suite("services_at_top", function(suite)
 
 	suite:case("is stable: a fixed file reports nothing and a second fix changes nothing", function(assert)
 		local sources = {
-			declaration("Workspace") .. declaration("Players") .. "local t = 1\nprint(t)\n" .. declaration("RunService") .. "print(game:GetService('Lighting'))\n",
+			declaration("Workspace") .. declaration("Players") .. "local t = 1\nprint(t)\n" .. declaration(
+				"RunService"
+			) .. "print(game:GetService('Lighting'))\n",
 			"local a, b = game:GetService('Players'), game:GetService('Workspace')\n",
 		}
 		for _, src in sources do
@@ -292,26 +344,32 @@ test.suite("services_at_top", function(suite)
 		assert.eq(#check("local ok, s = pcall(game.GetService, game, 'Players')\n"), 0)
 	end)
 
-	suite:case("moves any service an unconditional top-level call asks for, and leaves a conditional one alone", function(assert)
-		assert.eq(#check("local function f()\n\treturn game:GetService('FileSystemService')\nend\n"), 0)
-		assert.eq(#check("local function f()\n\treturn game:GetService('NetworkServer')\nend\n"), 0)
-		assert.eq(
-			fixed(declaration("Players") .. "print(1)\n" .. "local x = game:GetService('CoreGui')\n"),
-			"local x = game:GetService('CoreGui')\n" .. declaration("Players") .. "print(1)\n"
-		)
-		assert.eq(fixed("local n = game:GetService('CoreGui'):Foo()\n"), declaration("CoreGui") .. "\nlocal n = CoreGui:Foo()\n")
-		-- A name that is not a class is reported but never rewritten: invalid_class_name fixes it in place.
-		local unknown = check("local n = game:GetService('FileSystemService'):Foo()\n")
-		assert.eq(#unknown, 1)
-		assert.eq(unknown[1].suggestedfix, nil)
-		-- A class that is not a service is the same: invalid_class_name rewrites the string in place.
-		local classOnly = check("print(game:GetService('Player').Name)\n")
-		assert.eq(#classOnly, 1)
-		assert.eq(classOnly[1].suggestedfix, nil)
-		local lateClass = check("print(1)\nlocal P = game:GetService('Player')\n")
-		assert.eq(lateClass[1].suggestedfix, nil)
-		assert.eq(fixed("print(game:GetService('Player').Name)\n"), "print(game:GetService('Player').Name)\n")
-	end)
+	suite:case(
+		"moves any service an unconditional top-level call asks for, and leaves a conditional one alone",
+		function(assert)
+			assert.eq(#check("local function f()\n\treturn game:GetService('FileSystemService')\nend\n"), 0)
+			assert.eq(#check("local function f()\n\treturn game:GetService('NetworkServer')\nend\n"), 0)
+			assert.eq(
+				fixed(declaration("Players") .. "print(1)\n" .. "local x = game:GetService('CoreGui')\n"),
+				"local x = game:GetService('CoreGui')\n" .. declaration("Players") .. "print(1)\n"
+			)
+			assert.eq(
+				fixed("local n = game:GetService('CoreGui'):Foo()\n"),
+				declaration("CoreGui") .. "\nlocal n = CoreGui:Foo()\n"
+			)
+			-- A name that is not a class is reported but never rewritten: invalid_class_name fixes it in place.
+			local unknown = check("local n = game:GetService('FileSystemService'):Foo()\n")
+			assert.eq(#unknown, 1)
+			assert.eq(unknown[1].suggestedfix, nil)
+			-- A class that is not a service is the same: invalid_class_name rewrites the string in place.
+			local classOnly = check("print(game:GetService('Player').Name)\n")
+			assert.eq(#classOnly, 1)
+			assert.eq(classOnly[1].suggestedfix, nil)
+			local lateClass = check("print(1)\nlocal P = game:GetService('Player')\n")
+			assert.eq(lateClass[1].suggestedfix, nil)
+			assert.eq(fixed("print(game:GetService('Player').Name)\n"), "print(game:GetService('Player').Name)\n")
+		end
+	)
 
 	suite:case("sorts a block of any services, since sorting changes nothing about what runs", function(assert)
 		local src = declaration("Workspace") .. declaration("CoreGui") .. "print(1)\n"
@@ -320,10 +378,12 @@ test.suite("services_at_top", function(suite)
 
 	suite:case("reports without a fix a block that another rule's fix would overlap", function(assert)
 		-- deprecated_api fixes `getService`, and invalid_class_name a misspelled service.
-		for _, src in {
-			'local Workspace = game:getService("Workspace")\n' .. declaration("Players") .. "print(1)\n",
-			declaration("Workspace") .. 'local Players = game:GetService("Plyers")\nprint(1)\n',
-		} do
+		for _, src in
+			{
+				'local Workspace = game:getService("Workspace")\n' .. declaration("Players") .. "print(1)\n",
+				declaration("Workspace") .. 'local Players = game:GetService("Plyers")\nprint(1)\n',
+			}
+		do
 			local found = check(src)
 			assert.eq(#found, 1)
 			assert.eq(found[1].suggestedfix, nil)
@@ -355,7 +415,9 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("reports without a fix a use above the block that would get a new local", function(assert)
-		local src = "local player = game:GetService('Players').LocalPlayer\n" .. declaration("RunService") .. "print(player, RunService)\n"
+		local src = "local player = game:GetService('Players').LocalPlayer\n"
+			.. declaration("RunService")
+			.. "print(player, RunService)\n"
 		local found = check(src)
 		assert.eq(#found, 1)
 		assert.eq(found[1].suggestedfix, nil)
@@ -384,10 +446,16 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("leaves the blank lines above a moved late declaration", function(assert)
-		local src = declaration("Players") .. "doStuff()\n\n-- Input handling\n" .. declaration("UserInputService") .. "print(UserInputService)\n"
+		local src = declaration("Players")
+			.. "doStuff()\n\n-- Input handling\n"
+			.. declaration("UserInputService")
+			.. "print(UserInputService)\n"
 		assert.eq(
 			fixed(src),
-			declaration("Players") .. "-- Input handling\n" .. declaration("UserInputService") .. "doStuff()\n\nprint(UserInputService)\n"
+			declaration("Players")
+				.. "-- Input handling\n"
+				.. declaration("UserInputService")
+				.. "doStuff()\n\nprint(UserInputService)\n"
 		)
 	end)
 
@@ -402,14 +470,18 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("does not rewrite a use to a name that is rebound or reassigned", function(assert)
-		local shadowed = 'local RS = game:GetService("ReplicatedStorage")\nlocal function f()\n\tlocal RS = game:GetService("RunService")\n\treturn game:GetService("ReplicatedStorage"):WaitForChild("Remotes"), RS\nend\n'
+		local shadowed =
+			'local RS = game:GetService("ReplicatedStorage")\nlocal function f()\n\tlocal RS = game:GetService("RunService")\n\treturn game:GetService("ReplicatedStorage"):WaitForChild("Remotes"), RS\nend\n'
 		assert.eq(fixed(shadowed), shadowed)
-		local parameter = declaration("Players") .. "local function f(Players)\n\treturn game:GetService('Players'), Players\nend\n"
+		local parameter = declaration("Players")
+			.. "local function f(Players)\n\treturn game:GetService('Players'), Players\nend\n"
 		assert.eq(fixed(parameter), parameter)
 		local reassigned = declaration("Players") .. "Players = nil\nprint(game:GetService('Players'):GetPlayers())\n"
 		assert.eq(fixed(reassigned), reassigned)
 		-- A late declaration whose name is bound elsewhere is not moved either.
-		local late = declaration("Players") .. "local function g(Workspace) return Workspace end\n" .. declaration("Workspace")
+		local late = declaration("Players")
+			.. "local function g(Workspace) return Workspace end\n"
+			.. declaration("Workspace")
 		assert.eq(fixed(late), late)
 	end)
 
@@ -443,7 +515,7 @@ test.suite("services_at_top", function(suite)
 		end
 		local sources = {
 			["print(game.Players, game:GetService('RunService'))\n"] = declaration("RunService")
-				.. "\nprint(game:GetService(\"Players\"), RunService)\n",
+				.. '\nprint(game:GetService("Players"), RunService)\n',
 			["print(game:GetService('players').Name)\n"] = "print(game:GetService('Players').Name)\n",
 			["print(1)\nlocal P = game:GetService('players')\n"] = "print(1)\nlocal P = game:GetService('Players')\n",
 			["local Workspace = game:getService('Workspace')\n" .. declaration("Players") .. "print(Players, Workspace, game:getService('Players'))\n"] = "local Workspace = game:GetService('Workspace')\n"
@@ -456,7 +528,10 @@ test.suite("services_at_top", function(suite)
 	end)
 
 	suite:case("leaves a local declared inside a function alone", function(assert)
-		assert.eq(#check("local function f()\n\tlocal Players = game:GetService('Players')\n\treturn Players\nend\n"), 0)
+		assert.eq(
+			#check("local function f()\n\tlocal Players = game:GetService('Players')\n\treturn Players\nend\n"),
+			0
+		)
 	end)
 
 	suite:case("leaves game.Players to service_via_dot", function(assert)
@@ -465,6 +540,9 @@ test.suite("services_at_top", function(suite)
 
 	suite:case("keeps CRLF line breaks", function(assert)
 		local src = 'local B = game:GetService("Workspace")\r\nlocal A = game:GetService("Players")\r\nprint(A, B)\r\n'
-		assert.eq(fixed(src), 'local A = game:GetService("Players")\r\nlocal B = game:GetService("Workspace")\r\nprint(A, B)\r\n')
+		assert.eq(
+			fixed(src),
+			'local A = game:GetService("Players")\r\nlocal B = game:GetService("Workspace")\r\nprint(A, B)\r\n'
+		)
 	end)
 end)

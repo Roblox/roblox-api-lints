@@ -332,7 +332,8 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 			end
 			if deprecated then
 				entry.deprecated = true
-				entry.deprecationMessage = firstSentence(docItems[item.Name] and docItems[item.Name].deprecation_message)
+				entry.deprecationMessage =
+					firstSentence(docItems[item.Name] and docItems[item.Name].deprecation_message)
 			end
 			items[item.Name] = entry
 		end
@@ -656,7 +657,11 @@ end
 
 local function fillEnumItem(item: EnumItem, other: EnumItem): EnumItem
 	local value = item.value or other.value
-	if (other.deprecated and not item.deprecated) or (other.deprecationMessage and not item.deprecationMessage) or value ~= item.value then
+	if
+		(other.deprecated and not item.deprecated)
+		or (other.deprecationMessage and not item.deprecationMessage)
+		or value ~= item.value
+	then
 		return {
 			deprecated = item.deprecated or other.deprecated,
 			deprecationMessage = item.deprecationMessage or other.deprecationMessage,

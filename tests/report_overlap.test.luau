@@ -3,7 +3,6 @@ local test = require("@std/test")
 
 local assignToReadonly = require("@rules/assign_to_readonly")
 local notScriptableMember = require("@rules/not_scriptable_member")
-local restrictedSecurity = require("@rules/restricted_security")
 
 local helpers = require("./helpers")
 local violations = helpers.violations

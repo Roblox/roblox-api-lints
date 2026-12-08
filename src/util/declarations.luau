@@ -19,7 +19,10 @@ local function declarations(receiver: resolve.Resolved, key: string): { Declarat
 			local members = (api.class(descendant) :: api.Class).members
 			local declared = members[key] or members[alias]
 			if declared then
-				table.insert(found, { member = declared, owner = descendant, shown = if members[key] then key else alias })
+				table.insert(
+					found,
+					{ member = declared, owner = descendant, shown = if members[key] then key else alias }
+				)
 			end
 		end
 	end

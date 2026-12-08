@@ -21,7 +21,9 @@ local function argsOf(src: string): { syntax.CstExpr }
 end
 
 local function valueOf(src: string): number?
-	return datatypeCall.numberValue((parser.parse("local _ = " .. src).root.statements[1] :: syntax.CstStatLocal).values[1])
+	return datatypeCall.numberValue(
+		(parser.parse("local _ = " .. src).root.statements[1] :: syntax.CstStatLocal).values[1]
+	)
 end
 
 test.suite("datatype_call.staticCall", function(suite)

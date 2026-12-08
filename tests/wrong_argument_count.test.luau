@@ -16,7 +16,15 @@ test.suite("wrong_argument_count", function(suite)
 		local found = violations(wrongArgumentCount, part .. "p:FindFirstChild()")
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "error")
-		assert.neq(string.find(found[1].message, "Instance:FindFirstChild needs at least 1 argument, but is called with 0", 1, true), nil)
+		assert.neq(
+			string.find(
+				found[1].message,
+				"Instance:FindFirstChild needs at least 1 argument, but is called with 0",
+				1,
+				true
+			),
+			nil
+		)
 	end)
 
 	suite:case("reports extra arguments as a warning when asked to", function(assert)
@@ -39,34 +47,64 @@ test.suite("wrong_argument_count", function(suite)
 	end)
 
 	suite:case("skips a call whose last argument may supply several values", function(assert)
-		assert.eq(#violations(wrongArgumentCount, part .. "p:FindFirstChild(...)\nlocal function f(g) return p:FindFirstChild(g()) end"), 0)
+		assert.eq(
+			#violations(
+				wrongArgumentCount,
+				part .. "p:FindFirstChild(...)\nlocal function f(g) return p:FindFirstChild(g()) end"
+			),
+			0
+		)
 	end)
 
 	suite:case("only checks method calls on a resolved receiver", function(assert)
-		assert.eq(#violations(wrongArgumentCount, "local t = {}\nt:FindFirstChild()\nlocal f = Instance.FindFirstChild\nf()"), 0)
+		assert.eq(
+			#violations(wrongArgumentCount, "local t = {}\nt:FindFirstChild()\nlocal f = Instance.FindFirstChild\nf()"),
+			0
+		)
 	end)
 
 	suite:case("has nothing to report without a dump", function(assert)
-		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:FindFirstChild()', nil, docsOnly()), 0)
+		assert.eq(
+			#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:FindFirstChild()', nil, docsOnly()),
+			0
+		)
 	end)
 
 	suite:case("uses the dump's parameters when one is configured", function(assert)
 		-- The mini dump's Instance:OldName takes no parameters.
-		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:OldName(1)', { reportExtra = true }, config({ dump = DUMP })), 1)
+		assert.eq(
+			#violations(
+				wrongArgumentCount,
+				'local p = Instance.new("Part")\np:OldName(1)',
+				{ reportExtra = true },
+				config({ dump = DUMP })
+			),
+			1
+		)
 	end)
 end)
 
 test.suite("wrong_argument_count and hand-parsed functions", function(suite)
-	suite:case("does not check a CustomLuaState function, whose dump parameters understate what it accepts", function(assert)
-		-- WaitForChild lists `timeOut` with no default, but WaitForChild("a") works.
-		assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:WaitForChild("a")'), 0)
-	end)
+	suite:case(
+		"does not check a CustomLuaState function, whose dump parameters understate what it accepts",
+		function(assert)
+			-- WaitForChild lists `timeOut` with no default, but WaitForChild("a") works.
+			assert.eq(#violations(wrongArgumentCount, 'local p = Instance.new("Part")\np:WaitForChild("a")'), 0)
+		end
+	)
 end)
 
 test.suite("wrong_argument_count on receivers and trailing values", function(suite)
 	suite:case("a lower-bound receiver is skipped when a subclass declares the method unchecked", function(assert)
 		-- CollectionService:AddTag is CustomLuaState; Instance:AddTag is 1..1.
-		assert.eq(#violations(wrongArgumentCount, 'local function f(i: Instance)\n\ti:AddTag(1, "t")\nend', { reportExtra = true }), 0)
+		assert.eq(
+			#violations(
+				wrongArgumentCount,
+				'local function f(i: Instance)\n\ti:AddTag(1, "t")\nend',
+				{ reportExtra = true }
+			),
+			0
+		)
 	end)
 
 	suite:case("a lower-bound receiver is still checked when every declaration rejects the call", function(assert)

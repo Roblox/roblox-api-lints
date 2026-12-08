@@ -36,12 +36,15 @@ end
 
 test.suite("unknown_enum", function(suite)
 	suite:case("accepts real enums, items and enum methods", function(assert)
-		assert.eq(#messages(unknownEnum, [[
+		assert.eq(#messages(
+			unknownEnum,
+			[[
 			local a = Enum.Material.Plastic
 			local b = Enum.KeyCode.E
 			local c = Enum.Material:GetEnumItems()
 			local d = Enum.Material.Plastic.Name
-		]]), 0)
+		]]
+		), 0)
 	end)
 
 	suite:case("flags unknown enum with fix", function(assert)
@@ -49,7 +52,10 @@ test.suite("unknown_enum", function(suite)
 	end)
 
 	suite:case("fixes an enum or item that differs only in case", function(assert)
-		assert.eq(fixes(unknownEnum, "local a = Enum.material.Plastic\nlocal b = Enum.Material.plastic"), { "Material", "Plastic" })
+		assert.eq(
+			fixes(unknownEnum, "local a = Enum.material.Plastic\nlocal b = Enum.Material.plastic"),
+			{ "Material", "Plastic" }
+		)
 	end)
 
 	suite:case("flags unknown item with fix", function(assert)
@@ -67,14 +73,17 @@ end)
 
 test.suite("unknown_datatype_member", function(suite)
 	suite:case("accepts constructors, constants and library members", function(assert)
-		assert.eq(#messages(unknownDatatypeMember, [[
+		assert.eq(#messages(
+			unknownDatatypeMember,
+			[[
 			local v = Vector3.new(1, 2, 3)
 			local z = Vector3.zero
 			local c = CFrame.Angles(0, 0, 0)
 			local i = CFrame.identity
 			task.wait(1)
 			local p = math.pi
-		]]), 0)
+		]]
+		), 0)
 	end)
 
 	suite:case("flags typos with fixes", function(assert)
@@ -100,22 +109,31 @@ end)
 
 test.suite("invalid_class_name", function(suite)
 	suite:case("accepts valid class strings", function(assert)
-		assert.eq(#messages(invalidClassName, [[
+		assert.eq(#messages(
+			invalidClassName,
+			[[
 			local Players = game:GetService("Players")
 			local p = Instance.new("Part")
 			local isModel = p:IsA("Model")
 			local h = p:FindFirstChildOfClass("Humanoid")
 			local s = game:FindService("Part")
-		]]), 0)
+		]]
+		), 0)
 	end)
 
 	suite:case("flags unknown classes with fix", function(assert)
-		assert.eq(fixes(invalidClassName, [[
+		assert.eq(
+			fixes(
+				invalidClassName,
+				[[
 			local a = game:GetService("Plyers")
 			local b = Instance.new("Prat")
 			local c = workspace:FindFirstChildWhichIsA("BasePrat")
 			local d = Instance.new("ProcessService")
-		]]), { "<none>", "<none>", "<none>", "<none>" })
+		]]
+			),
+			{ "<none>", "<none>", "<none>", "<none>" }
+		)
 	end)
 
 	suite:case("still says what the closest class is, without offering it as a fix", function(assert)
@@ -125,7 +143,10 @@ test.suite("invalid_class_name", function(suite)
 	end)
 
 	suite:case("fixes a class name that differs only in case", function(assert)
-		assert.eq(fixes(invalidClassName, "local a = Instance.new('part')\nlocal b = workspace:IsA('basepart')"), { "Part", "BasePart" })
+		assert.eq(
+			fixes(invalidClassName, "local a = Instance.new('part')\nlocal b = workspace:IsA('basepart')"),
+			{ "Part", "BasePart" }
+		)
 	end)
 
 	suite:case("the fix covers the class name and not the quotes", function(assert)
@@ -142,11 +163,14 @@ test.suite("invalid_class_name", function(suite)
 	end)
 
 	suite:case("flags non-creatable and non-service classes", function(assert)
-		local m = messages(invalidClassName, [[
+		local m = messages(
+			invalidClassName,
+			[[
 			local a = Instance.new("BasePart")
 			local b = Instance.new("Players")
 			local c = game:GetService("Part")
-		]])
+		]]
+		)
 		assert.eq(#m, 3)
 		assert.neq(string.find(m[2], "service", 1, true), nil)
 	end)
@@ -158,7 +182,9 @@ end)
 
 test.suite("unknown_member", function(suite)
 	suite:case("accepts real members, children and reassigned locals", function(assert)
-		assert.eq(#messages(unknownMember, [[
+		assert.eq(#messages(
+			unknownMember,
+			[[
 			local part = Instance.new("Part")
 			part.Anchored = true
 			part:Destroy()
@@ -168,25 +194,38 @@ test.suite("unknown_member", function(suite)
 			local other = Instance.new("Part")
 			other = {}
 			other:Whatever()
-		]]), 0)
+		]]
+		), 0)
 	end)
 
 	suite:case("flags unknown methods and property writes", function(assert)
-		assert.eq(fixes(unknownMember, [[
+		assert.eq(
+			fixes(
+				unknownMember,
+				[[
 			local part = Instance.new("Part")
 			part:Destory()
 			part.Ancored = true
-		]]), { "<none>", "<none>" })
+		]]
+			),
+			{ "<none>", "<none>" }
+		)
 	end)
 
 	suite:case("fixes a member that differs only in case, for each form", function(assert)
-		assert.eq(fixes(unknownMember, [[
+		assert.eq(
+			fixes(
+				unknownMember,
+				[[
 			local part = Instance.new("Part")
 			part:FINDFIRSTCHILD("x")
 			part.ANCHORED = true
 			part:GetPropertyChangedSignal("COLOR"):Connect(print)
 			local _ = workspace.GRAVITY
-		]]), { "FindFirstChild", "Anchored", "Color", "Gravity" })
+		]]
+			),
+			{ "FindFirstChild", "Anchored", "Color", "Gravity" }
+		)
 	end)
 
 	suite:case("a string-argument fix replaces the name between the quotes, not the quote", function(assert)
@@ -213,21 +252,30 @@ test.suite("unknown_member", function(suite)
 	end)
 
 	suite:case("follows annotations and accepts subclass members on non-exact receivers", function(assert)
-		assert.eq(#messages(unknownMember, [[
+		assert.eq(#messages(
+			unknownMember,
+			[[
 			local function f(x: BasePart, i: Instance)
 				x:ApplyImpulse(Vector3.one)
 				i:IsFocused()
 			end
-		]]), 0)
+		]]
+		), 0)
 		assert.eq(#messages(unknownMember, "local function f(x: BasePart) x:NotAThing() end"), 1)
 	end)
 
 	suite:case("checks GetPropertyChangedSignal", function(assert)
-		assert.eq(fixes(unknownMember, [[
+		assert.eq(
+			fixes(
+				unknownMember,
+				[[
 			local p = Instance.new("Part")
 			p:GetPropertyChangedSignal("Color"):Connect(print)
 			p:GetPropertyChangedSignal("Colr"):Connect(print)
-		]]), { "<none>" })
+		]]
+			),
+			{ "<none>" }
+		)
 	end)
 end)
 
@@ -257,7 +305,14 @@ test.suite("restricted_security", function(suite)
 	end)
 
 	suite:case("flags Roblox-only APIs even in plugins", function(assert)
-		assert.eq(#messages(restrictedSecurity, "local _ = game:GetService('Players').FriendRequestEvent", { context = "plugin" }), 1)
+		assert.eq(
+			#messages(
+				restrictedSecurity,
+				"local _ = game:GetService('Players').FriendRequestEvent",
+				{ context = "plugin" }
+			),
+			1
+		)
 	end)
 
 	-- Workspace.FilteringEnabled can be read by any script and written only with PluginSecurity.

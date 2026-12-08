@@ -151,7 +151,11 @@ local function create(root: syntax.CstStatBlock): Resolver
 		local method = func.index.text
 
 		if func.accessor.text == "." then
-			if func.expression.tag == "global" and (func.expression :: syntax.CstExprGlobal).name.text == "Instance" and method == "new" then
+			if
+				func.expression.tag == "global"
+				and (func.expression :: syntax.CstExprGlobal).name.text == "Instance"
+				and method == "new"
+			then
 				local className = stringArg(call, 1)
 				if className and api.class(className) then
 					return { className = className, exact = true }
@@ -168,7 +172,10 @@ local function create(root: syntax.CstStatBlock): Resolver
 			return nil
 		end
 
-		if (canonicalMethod == "GetService" or canonicalMethod == "FindService") and api.isA(receiver.className, "ServiceProvider") then
+		if
+			(canonicalMethod == "GetService" or canonicalMethod == "FindService")
+			and api.isA(receiver.className, "ServiceProvider")
+		then
 			local className = stringArg(call, 1)
 			local cls = className and api.class(className)
 			if className and cls and (cls.service or not api.kindsKnown(className)) then

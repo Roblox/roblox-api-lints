@@ -49,7 +49,10 @@ test.suite("restricted_security", function(suite)
 	end)
 
 	suite:case("guards a call in a pcall inside a function", function(assert)
-		assert.eq(#violations(restrictedSecurity, `local function f()\n\tpcall(function() {SELECTION}:Get() end)\nend`), 0)
+		assert.eq(
+			#violations(restrictedSecurity, `local function f()\n\tpcall(function() {SELECTION}:Get() end)\nend`),
+			0
+		)
 	end)
 
 	suite:case("looks through parentheses and casts on the callee and the guarded function", function(assert)
@@ -89,7 +92,8 @@ test.suite("restricted_security", function(suite)
 		assert.eq(#violations(restrictedSecurity, "local _ = game:GetEngineFeature('X')", options), 1)
 		assert.eq(#violations(restrictedSecurity, "game:SetFastFlagForTesting(name, checked)", options), 1)
 		assert.eq(#violations(restrictedSecurity, "local _ = plugin:GetPluginComponent('Panels')", options), 1)
-		local platform = "local UserInputService = game:GetService('UserInputService')\nlocal _ = UserInputService.GetPlatform"
+		local platform =
+			"local UserInputService = game:GetService('UserInputService')\nlocal _ = UserInputService.GetPlatform"
 		assert.eq(#violations(restrictedSecurity, platform, options), 1)
 	end)
 end)
