@@ -7,7 +7,7 @@ local helpers = require("./helpers")
 local violations = helpers.violations
 
 local function check(src: string, globals: { [string]: unknown }?): { any }
-	return violations(assignToDatatypeConstant, src, globals)
+	return violations(assignToDatatypeConstant, src, nil, globals)
 end
 
 test.suite("assign_to_datatype_constant", function(suite)
@@ -41,6 +41,7 @@ test.suite("assign_to_datatype_constant", function(suite)
 	suite:case("reads constants from the docs", function(assert)
 		assert.eq(#check("Vector3.zero = Vector3.one", helpers.docsOnly()), 1)
 		assert.eq(#check("Vector3.new = Vector3.new", helpers.docsOnly()), 0)
+		assert.eq(#check("CFrame.identity = CFrame.identity", helpers.docsOnly()), 0)
 	end)
 
 	suite:case("known gaps", function(assert)
