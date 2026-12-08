@@ -16763,6 +16763,7 @@ return table.freeze({
 			["rrotate"] = true,
 			["rshift"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["buffer"] = { members = {
 			["copy"] = true,
@@ -16796,6 +16797,7 @@ return table.freeze({
 			["writevectorf32x2"] = true,
 			["writevectorf32x3"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["coroutine"] = { members = {
 			["close"] = true,
@@ -16808,6 +16810,7 @@ return table.freeze({
 			["wrap"] = true,
 			["yield"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["debug"] = { members = {
 			["dumpcodesize"] = true,
@@ -16819,6 +16822,7 @@ return table.freeze({
 			["setmemorycategory"] = true,
 			["traceback"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["math"] = { members = {
 			["abs"] = true,
@@ -16873,6 +16877,7 @@ return table.freeze({
 			["pi"] = true,
 			["sqrt2"] = true,
 			["tau"] = true,
+		}, deprecations = {
 		} },
 		["os"] = { members = {
 			["clock"] = true,
@@ -16880,6 +16885,7 @@ return table.freeze({
 			["difftime"] = true,
 			["time"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["string"] = { members = {
 			["byte"] = true,
@@ -16900,6 +16906,7 @@ return table.freeze({
 			["unpack"] = true,
 			["upper"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["table"] = { members = {
 			["clear"] = true,
@@ -16920,6 +16927,7 @@ return table.freeze({
 			["sort"] = true,
 			["unpack"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["task"] = { members = {
 			["cancel"] = true,
@@ -16930,6 +16938,7 @@ return table.freeze({
 			["synchronize"] = true,
 			["wait"] = true,
 		}, properties = {
+		}, deprecations = {
 		} },
 		["utf8"] = { members = {
 			["char"] = true,
@@ -16943,6 +16952,7 @@ return table.freeze({
 			["offset"] = true,
 		}, properties = {
 			["charpattern"] = true,
+		}, deprecations = {
 		} },
 		["vector"] = { members = {
 			["abs"] = true,
@@ -16964,66 +16974,59 @@ return table.freeze({
 		}, properties = {
 			["one"] = true,
 			["zero"] = true,
+		}, deprecations = {
 		} },
 	},
 	globals = {
-		["DebuggerManager"] = true,
-		["Enum"] = true,
-		["PluginManager"] = true,
-		["UserSettings"] = true,
-		["_G"] = true,
-		["_VERSION"] = true,
-		["assert"] = true,
-		["collectgarbage"] = true,
-		["delay"] = true,
-		["elapsedTime"] = true,
-		["error"] = true,
-		["game"] = true,
-		["gcinfo"] = true,
-		["getfenv"] = true,
-		["getmetatable"] = true,
-		["ipairs"] = true,
-		["loadstring"] = true,
-		["newproxy"] = true,
-		["next"] = true,
-		["pairs"] = true,
-		["pcall"] = true,
-		["plugin"] = true,
-		["print"] = true,
-		["printidentity"] = true,
-		["rawequal"] = true,
-		["rawget"] = true,
-		["rawlen"] = true,
-		["rawset"] = true,
-		["require"] = true,
-		["script"] = true,
-		["select"] = true,
-		["setfenv"] = true,
-		["setmetatable"] = true,
-		["settings"] = true,
-		["shared"] = true,
-		["spawn"] = true,
-		["stats"] = true,
-		["tick"] = true,
-		["time"] = true,
-		["tonumber"] = true,
-		["tostring"] = true,
-		["type"] = true,
-		["typeof"] = true,
-		["unpack"] = true,
-		["version"] = true,
-		["wait"] = true,
-		["warn"] = true,
-		["workspace"] = true,
-		["xpcall"] = true,
-		["ypcall"] = true,
-	},
-	deprecatedGlobals = {
-		["DebuggerManager"] = { message = "The DebuggerManager is obsolete and serves little to no use case for developers.", page = "RobloxGlobals" },
-		["delay"] = { message = "This method has been superseded by task.delay() and should not be used for future work.", page = "RobloxGlobals" },
-		["getfenv"] = { message = "This function allows uncontrolled change of the global/function environment and disables script optimizations.", page = "LuaGlobals" },
-		["setfenv"] = { message = "This function allows uncontrolled change of the global/function environment and disables script optimizations.", page = "LuaGlobals" },
-		["spawn"] = { message = "This method has been superseded by task.spawn() and should not be used for future work.", page = "RobloxGlobals" },
-		["wait"] = { message = "This method has been superseded by task.wait() and should not be used for future work.", page = "RobloxGlobals" },
+		["DebuggerManager"] = { page = "RobloxGlobals", deprecationMessage = "The DebuggerManager is obsolete and serves little to no use case for developers." },
+		["Enum"] = { page = "RobloxGlobals" },
+		["PluginManager"] = { page = "RobloxGlobals" },
+		["UserSettings"] = { page = "RobloxGlobals" },
+		["_G"] = { page = "LuaGlobals" },
+		["_VERSION"] = { page = "LuaGlobals" },
+		["assert"] = { page = "LuaGlobals" },
+		["collectgarbage"] = { page = "LuaGlobals" },
+		["delay"] = { page = "RobloxGlobals", deprecationMessage = "This method has been superseded by task.delay() and should not be used for future work." },
+		["elapsedTime"] = { page = "RobloxGlobals" },
+		["error"] = { page = "LuaGlobals" },
+		["game"] = { page = "RobloxGlobals" },
+		["gcinfo"] = { page = "LuaGlobals" },
+		["getfenv"] = { page = "LuaGlobals", deprecationMessage = "This function allows uncontrolled change of the global/function environment and disables script optimizations." },
+		["getmetatable"] = { page = "LuaGlobals" },
+		["ipairs"] = { page = "LuaGlobals" },
+		["loadstring"] = { page = "LuaGlobals" },
+		["newproxy"] = { page = "LuaGlobals" },
+		["next"] = { page = "LuaGlobals" },
+		["pairs"] = { page = "LuaGlobals" },
+		["pcall"] = { page = "LuaGlobals" },
+		["plugin"] = { page = "RobloxGlobals" },
+		["print"] = { page = "LuaGlobals" },
+		["printidentity"] = { page = "RobloxGlobals" },
+		["rawequal"] = { page = "LuaGlobals" },
+		["rawget"] = { page = "LuaGlobals" },
+		["rawlen"] = { page = "LuaGlobals" },
+		["rawset"] = { page = "LuaGlobals" },
+		["require"] = { page = "LuaGlobals" },
+		["script"] = { page = "RobloxGlobals" },
+		["select"] = { page = "LuaGlobals" },
+		["setfenv"] = { page = "LuaGlobals", deprecationMessage = "This function allows uncontrolled change of the global/function environment and disables script optimizations." },
+		["setmetatable"] = { page = "LuaGlobals" },
+		["settings"] = { page = "RobloxGlobals" },
+		["shared"] = { page = "RobloxGlobals" },
+		["spawn"] = { page = "RobloxGlobals", deprecationMessage = "This method has been superseded by task.spawn() and should not be used for future work." },
+		["stats"] = { page = "RobloxGlobals" },
+		["tick"] = { page = "RobloxGlobals" },
+		["time"] = { page = "RobloxGlobals" },
+		["tonumber"] = { page = "LuaGlobals" },
+		["tostring"] = { page = "LuaGlobals" },
+		["type"] = { page = "LuaGlobals" },
+		["typeof"] = { page = "RobloxGlobals" },
+		["unpack"] = { page = "LuaGlobals" },
+		["version"] = { page = "RobloxGlobals" },
+		["wait"] = { page = "RobloxGlobals", deprecationMessage = "This method has been superseded by task.wait() and should not be used for future work." },
+		["warn"] = { page = "RobloxGlobals" },
+		["workspace"] = { page = "RobloxGlobals" },
+		["xpcall"] = { page = "LuaGlobals" },
+		["ypcall"] = { page = "RobloxGlobals" },
 	},
 })

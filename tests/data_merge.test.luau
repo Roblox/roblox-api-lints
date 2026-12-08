@@ -61,7 +61,6 @@ test.suite("merging keeps what any source reports", function(suite)
 			datatypes = {},
 			libraries = {},
 			globals = {},
-			deprecatedGlobals = {},
 		}
 	end
 
@@ -106,7 +105,6 @@ test.suite("merging fills every field a source can leave out", function(suite)
 			datatypes = {},
 			libraries = {},
 			globals = {},
-			deprecatedGlobals = {},
 		}
 	end
 	local bare = data({ members = { m = { kind = "Property" } } }, {})
@@ -200,5 +198,27 @@ test.suite("merging library properties", function(suite)
 			assert.eq(merged.libraries.math.members.abs, true)
 		end
 		assert.eq(older.libraries.math.properties.e, nil)
+	end)
+end)
+
+test.suite("merging globals and library deprecations", function(suite)
+	local function docs(deprecated: boolean): any
+		local message = if deprecated then "Use task.wait()." else nil
+		return {
+			globals = { ["Roblox globals"] = { functions = { { name = "wait", deprecation_message = message } } } },
+			libraries = { table = { functions = { { name = "table.getn", deprecation_message = message } } } },
+		}
+	end
+
+	suite:case("a deprecation from any source is kept", function(assert)
+		local plain = build.build({ docs = docs(false) })
+		local deprecated = build.build({ docs = docs(true) })
+		for _, merged in { build.merge({ plain, deprecated }), build.merge({ deprecated, plain }) } do
+			assert.eq(merged.globals.wait.deprecationMessage, "Use task.wait().")
+			assert.eq(merged.globals.wait.page, "RobloxGlobals")
+			assert.eq(merged.libraries.table.deprecations.getn, "Use task.wait().")
+		end
+		assert.eq(plain.globals.wait.deprecationMessage, nil)
+		assert.eq(plain.libraries.table.deprecations.getn, nil)
 	end)
 end)
