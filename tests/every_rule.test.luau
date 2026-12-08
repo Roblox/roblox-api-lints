@@ -13,6 +13,7 @@ test.suite("every rule", function(suite)
 	local PART = 'local p = Instance.new("Part")\n'
 	local CASES: { [string]: { src: string, globals: { [string]: unknown }?, options: { [string]: unknown }? } } = {
 		assign_to_datatype_constant = { src = "Vector3.zero = Vector3.one" },
+		assign_to_library_property = { src = "math.pi = 3" },
 		assign_to_readonly = { src = PART .. 'p.ClassName = "Foo"' },
 		color3_new_out_of_range = { src = "local _ = Color3.new(255, 0, 0)" },
 		comparison_type_mismatch = { src = PART .. "local _ = p.Name == 5", globals = TYPES },

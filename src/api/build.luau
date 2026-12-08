@@ -63,12 +63,18 @@ export type Datatype = {
 	constants: Map<boolean>,
 }
 
+-- `members` is every name on the library; `properties` is the subset the docs list as properties (`math.pi`).
+export type Library = {
+	members: Map<boolean>,
+	properties: Map<boolean>,
+}
+
 export type ApiData = {
 	version: string,
 	classes: Map<Class>,
 	enums: Map<Map<EnumItem>>,
 	datatypes: Map<Datatype>,
-	libraries: Map<Map<boolean>>,
+	libraries: Map<Library>,
 	globals: Map<boolean>,
 	-- Deprecated global and library functions (`wait`, `table.getn`) mapped to the docs' message. Docs only.
 	deprecatedGlobals: Map<DeprecatedGlobal>,
@@ -467,9 +473,9 @@ local function noteDeprecation(into: Map<DeprecatedGlobal>, m: any, page: string
 	end
 end
 
-local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boolean>, Map<DeprecatedGlobal>)
+local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<boolean>, Map<DeprecatedGlobal>)
 	local datatypes: Map<Datatype> = {}
-	local libraries: Map<Map<boolean>> = {}
+	local libraries: Map<Library> = {}
 	local globals: Map<boolean> = {}
 	local deprecatedGlobals: Map<DeprecatedGlobal> = {}
 	if not docs then
@@ -513,15 +519,18 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 
 	for name, lib in entries(docs.libraries) do
 		local members: Map<boolean> = {}
+		local properties: Map<boolean> = {}
 		for _, section in { "functions", "properties" } do
 			for _, m in list(lib[section]) do
 				members[shortName(m.name)] = true
 				if section == "functions" then
 					noteDeprecation(deprecatedGlobals, m)
+				else
+					properties[shortName(m.name)] = true
 				end
 			end
 		end
-		libraries[name] = members
+		libraries[name] = { members = members, properties = properties }
 	end
 
 	for groupName, g in entries(docs.globals) do
@@ -744,12 +753,14 @@ local function merge(sources: { ApiData }): ApiData
 			end
 		end
 
-		for name, members in source.libraries do
+		for name, library in source.libraries do
 			local into = merged.libraries[name]
 			if not into then
-				merged.libraries[name] = table.clone(members)
+				merged.libraries[name] =
+					{ members = table.clone(library.members), properties = table.clone(library.properties) }
 			else
-				addMissing(into, members)
+				addMissing(into.members, library.members)
+				addMissing(into.properties, library.properties)
 			end
 		end
 

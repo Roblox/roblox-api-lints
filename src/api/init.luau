@@ -125,7 +125,14 @@ function api.datatype(name: string): Datatype?
 end
 
 function api.library(name: string): { [string]: true }?
-	return libraries[name] :: any
+	local library = libraries[name]
+	return if library then library.members :: any else nil
+end
+
+--- Whether the docs list `name` on `library` as a property (`math.pi`) and not a function.
+function api.isLibraryProperty(library: string, name: string): boolean
+	local entry = libraries[library]
+	return entry ~= nil and entry.properties[name] == true
 end
 
 --- Whether `name` is `ancestor` or inherits from it.

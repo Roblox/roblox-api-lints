@@ -16,14 +16,6 @@ local writes = require("@util/writes")
 
 local name = "assign_to_datatype_constant"
 
-local function globalName(expr: syntax.CstExpr): string?
-	local inner = literal.unwrap(expr)
-	if inner.tag ~= "global" then
-		return nil
-	end
-	return (inner :: syntax.CstExprGlobal).name.text
-end
-
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
@@ -38,7 +30,7 @@ local function lint(
 		if not assignTargets[node] then
 			return true
 		end
-		local owner = globalName(node.expression)
+		local owner = literal.globalName(node.expression)
 		if not owner then
 			return true
 		end

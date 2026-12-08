@@ -192,9 +192,11 @@ emit("\t},")
 
 emit("\tlibraries = {")
 for _, name in sortedKeys(data.libraries) do
-	emit(`\t\t[{q(name)}] = \{`)
-	emitNameSet("\t\t\t", data.libraries[name])
-	emit("\t\t},")
+	emit(`\t\t[{q(name)}] = \{ members = \{`)
+	emitNameSet("\t\t\t", data.libraries[name].members)
+	emit("\t\t}, properties = {")
+	emitNameSet("\t\t\t", data.libraries[name].properties)
+	emit("\t\t} },")
 end
 emit("\t},")
 
