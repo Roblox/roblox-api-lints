@@ -14,7 +14,7 @@ local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
 local writes = require("@util/writes")
 
-local name = "assign_to_datatype_constant"
+local name = "assign_to_datatype"
 
 local function report(
 	violations: { lintTypes.LintViolation },

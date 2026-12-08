@@ -1,21 +1,21 @@
 --!strict
 local test = require("@std/test")
 
-local assignToDatatypeConstant = require("@rules/assign_to_datatype_constant")
+local assignToDatatype = require("@rules/assign_to_datatype")
 
 local helpers = require("./helpers")
 local violations = helpers.violations
 
 local function check(src: string, globals: { [string]: unknown }?): { any }
-	return violations(assignToDatatypeConstant, src, nil, globals)
+	return violations(assignToDatatype, src, nil, globals)
 end
 
-test.suite("assign_to_datatype_constant", function(suite)
+test.suite("assign_to_datatype", function(suite)
 	suite:case("reports an assignment to a datatype constant", function(assert)
 		local found = check("Vector3.zero = Vector3.one")
 		assert.eq(#found, 1)
 		assert.eq(found[1].severity, "error")
-		assert.eq(found[1].lintname, "assign_to_datatype_constant")
+		assert.eq(found[1].lintname, "assign_to_datatype")
 		assert.neq(string.find(found[1].message, "Vector3.zero is read-only", 1, true), nil)
 		assert.neq(found[1].target, nil)
 		assert.eq(found[1].suggestedfix, nil)
