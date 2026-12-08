@@ -180,3 +180,25 @@ test.suite("merging argument ranges", function(suite)
 		end
 	end)
 end)
+
+test.suite("merging library properties", function(suite)
+	local function docs(properties: { string }): any
+		local list = {}
+		for _, p in properties do
+			table.insert(list, { name = `math.{p}` })
+		end
+		return { libraries = { math = { functions = { { name = "math.abs" } }, properties = list } } }
+	end
+
+	suite:case("keeps the properties every source lists", function(assert)
+		local older = build.build({ docs = docs({ "pi" }) })
+		local newer = build.build({ docs = docs({ "e" }) })
+		for _, merged in { build.merge({ older, newer }), build.merge({ newer, older }) } do
+			assert.eq(merged.libraries.math.properties.pi, true)
+			assert.eq(merged.libraries.math.properties.e, true)
+			assert.eq(merged.libraries.math.properties.abs, nil)
+			assert.eq(merged.libraries.math.members.abs, true)
+		end
+		assert.eq(older.libraries.math.properties.e, nil)
+	end)
+end)

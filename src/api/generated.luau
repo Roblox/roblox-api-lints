@@ -16746,7 +16746,7 @@ return table.freeze({
 		} },
 	},
 	libraries = {
-		["bit32"] = {
+		["bit32"] = { members = {
 			["arshift"] = true,
 			["band"] = true,
 			["bnot"] = true,
@@ -16762,8 +16762,9 @@ return table.freeze({
 			["replace"] = true,
 			["rrotate"] = true,
 			["rshift"] = true,
-		},
-		["buffer"] = {
+		}, properties = {
+		} },
+		["buffer"] = { members = {
 			["copy"] = true,
 			["create"] = true,
 			["fill"] = true,
@@ -16794,8 +16795,9 @@ return table.freeze({
 			["writeu8"] = true,
 			["writevectorf32x2"] = true,
 			["writevectorf32x3"] = true,
-		},
-		["coroutine"] = {
+		}, properties = {
+		} },
+		["coroutine"] = { members = {
 			["close"] = true,
 			["create"] = true,
 			["finally"] = true,
@@ -16805,8 +16807,9 @@ return table.freeze({
 			["status"] = true,
 			["wrap"] = true,
 			["yield"] = true,
-		},
-		["debug"] = {
+		}, properties = {
+		} },
+		["debug"] = { members = {
 			["dumpcodesize"] = true,
 			["getmemorycategory"] = true,
 			["info"] = true,
@@ -16815,8 +16818,9 @@ return table.freeze({
 			["resetmemorycategory"] = true,
 			["setmemorycategory"] = true,
 			["traceback"] = true,
-		},
-		["math"] = {
+		}, properties = {
+		} },
+		["math"] = { members = {
 			["abs"] = true,
 			["acos"] = true,
 			["asin"] = true,
@@ -16861,14 +16865,23 @@ return table.freeze({
 			["tan"] = true,
 			["tanh"] = true,
 			["tau"] = true,
-		},
-		["os"] = {
+		}, properties = {
+			["e"] = true,
+			["huge"] = true,
+			["nan"] = true,
+			["phi"] = true,
+			["pi"] = true,
+			["sqrt2"] = true,
+			["tau"] = true,
+		} },
+		["os"] = { members = {
 			["clock"] = true,
 			["date"] = true,
 			["difftime"] = true,
 			["time"] = true,
-		},
-		["string"] = {
+		}, properties = {
+		} },
+		["string"] = { members = {
 			["byte"] = true,
 			["char"] = true,
 			["find"] = true,
@@ -16886,8 +16899,9 @@ return table.freeze({
 			["sub"] = true,
 			["unpack"] = true,
 			["upper"] = true,
-		},
-		["table"] = {
+		}, properties = {
+		} },
+		["table"] = { members = {
 			["clear"] = true,
 			["clone"] = true,
 			["concat"] = true,
@@ -16905,8 +16919,9 @@ return table.freeze({
 			["remove"] = true,
 			["sort"] = true,
 			["unpack"] = true,
-		},
-		["task"] = {
+		}, properties = {
+		} },
+		["task"] = { members = {
 			["cancel"] = true,
 			["defer"] = true,
 			["delay"] = true,
@@ -16914,8 +16929,9 @@ return table.freeze({
 			["spawn"] = true,
 			["synchronize"] = true,
 			["wait"] = true,
-		},
-		["utf8"] = {
+		}, properties = {
+		} },
+		["utf8"] = { members = {
 			["char"] = true,
 			["charpattern"] = true,
 			["codepoint"] = true,
@@ -16925,8 +16941,10 @@ return table.freeze({
 			["nfcnormalize"] = true,
 			["nfdnormalize"] = true,
 			["offset"] = true,
-		},
-		["vector"] = {
+		}, properties = {
+			["charpattern"] = true,
+		} },
+		["vector"] = { members = {
 			["abs"] = true,
 			["angle"] = true,
 			["ceil"] = true,
@@ -16943,7 +16961,10 @@ return table.freeze({
 			["one"] = true,
 			["sign"] = true,
 			["zero"] = true,
-		},
+		}, properties = {
+			["one"] = true,
+			["zero"] = true,
+		} },
 	},
 	globals = {
 		["DebuggerManager"] = true,

@@ -30,6 +30,16 @@ local function of(expr: syntax.CstExpr): Literal?
 	return nil
 end
 
+-- The name of the global an expression is, through parentheses and casts (`(math :: any)` is `math`), or nil. A
+-- local with the same name is a different table, so it has no global name.
+local function globalName(expr: syntax.CstExpr): string?
+	local inner = unwrap(expr)
+	if inner.tag ~= "global" then
+		return nil
+	end
+	return (inner :: syntax.CstExprGlobal).name.text
+end
+
 -- The span of the characters between the quotes of a string literal, for a fix that replaces the text itself. The value
 -- token's location starts on the opening quote and runs for `#value` columns, so it is not the name. The literal's own
 -- span is wider by one quote on each side, or `2 + blockDepth` brackets on each side for a block string.
@@ -43,4 +53,4 @@ local function contentSpan(arg: syntax.CstExprConstantString): syntax.Span
 	})
 end
 
-return table.freeze({ of = of, unwrap = unwrap, contentSpan = contentSpan })
+return table.freeze({ of = of, unwrap = unwrap, globalName = globalName, contentSpan = contentSpan })

@@ -49,6 +49,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | Case | Example | Use |
 |---|---|---|
 | Parentheses and casts do not change a value | `(script)` and `script :: Instance` are `script` | `literal.unwrap` |
+| A name written as `global.name` where the global is a library or datatype | `(math :: any).pi = 3`; a local named `math` is a different table | `literal.globalName(node.expression)` returns the global's name, or nil |
 | A call written as `Datatype.name(...)` on the engine's global datatype, with the datatype and name not known in advance | `UDim2.new(1, 0, 1, 0)`, `Vector3.new()`; a local named `Vector3` is a different value | `datatype_call.staticName(call)` returns the datatype, the name and the arguments; `staticCall(call, datatype, name)` when both are known |
 | A fix that replaces the text inside a string literal | `p:GetPropertyChangedSignal("COLOR")`: the value token starts on the quote, so its location is not the name | `literal.contentSpan(str)` |
 | A name that is written, not read | `a.b = 1`, `a.b += 1`, and in `function a.b.c()` every link of the name | `writes.targets(root, functionNames)`; `writes.assignments(stat)` pairs each target with its value |

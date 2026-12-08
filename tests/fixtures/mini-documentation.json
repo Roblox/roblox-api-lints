@@ -61,6 +61,7 @@
     }
   },
   "libraries": {
+    "math": { "functions": [ { "name": "math.abs" } ], "properties": [ { "name": "math.pi" } ] },
     "task": { "functions": [ { "name": "task.wait" }, { "name": "task.spawn" } ], "properties": [] },
     "table": { "functions": [ { "name": "table.getn", "deprecation_message": "This function has been superseded by the length operator `#`. It should not be used." } ], "properties": [] }
   },
