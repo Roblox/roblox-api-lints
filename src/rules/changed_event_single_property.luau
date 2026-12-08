@@ -9,7 +9,8 @@
 -- first parameter and a string literal, and no `elseif` or `else`. The event must be the `Changed` that `Object`
 -- declares: a value class (`IntValue`, `StringValue`) declares its own `Changed`, which passes the new value, and
 -- stays quiet. A receiver typed only as a base class (`v: ValueBase`) is skipped when any subclass redeclares the
--- event. There is no fix, since it would have to rewrite the callback body. Severity is `info`.
+-- event. The string must name a property of the receiver's class; a name that is not one is left alone. There is no
+-- fix, since it would have to rewrite the callback body. Severity is `info`.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
@@ -86,7 +87,20 @@ local function lint(
 		return true
 	end
 
+	-- `Changed` only passes property names, and `GetPropertyChangedSignal` looks its argument up as written. A string
+	-- that is not a property of the class, such as a typo or `"position"`, means the callback never acts, and the
+	-- suggested call would throw.
+	local function isProperty(receiver: resolve.Resolved, property: string): boolean
+		local member = if receiver.exact
+			then (api.findMember(receiver.className, property, true))
+			else api.findMemberInHierarchy(receiver.className, property, "Property", true)
+		return member ~= nil and member.kind == "Property"
+	end
+
 	local v = visitor.create()
+	v.visitTypeTypeof = function()
+		return false
+	end
 	v.visitExprCall = function(call: syntax.CstExprCall)
 		if call.func.tag ~= "indexname" then
 			return true
@@ -117,7 +131,7 @@ local function lint(
 			return true
 		end
 		local receiver = resolver.classOf(changed.expression)
-		if not receiver or not passesPropertyName(receiver) then
+		if not receiver or not passesPropertyName(receiver) or not isProperty(receiver, property) then
 			return true
 		end
 
