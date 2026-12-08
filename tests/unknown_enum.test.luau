@@ -31,6 +31,7 @@ test.suite("enum suggestions and v2 items: the cases a review found", function(s
 			dumpV2 = { enums = { { name = "Material", items = { Plastic = 256 }, deprecatedItems = { "Plastic" } } } },
 		})
 		assert.eq(data.enums.Material.Plastic.deprecated, true)
+		assert.eq(data.enums.Material.Plastic.value, 256)
 	end)
 
 	suite:case("v2 deprecated items carry the documentation's message", function(assert)
