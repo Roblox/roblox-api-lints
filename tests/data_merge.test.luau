@@ -103,7 +103,7 @@ test.suite("merging fills every field a source can leave out", function(suite)
 		deprecated = true,
 		deprecationMessage = "Gone.",
 		members = { m = { kind = "Property", preferred = "N", valueClass = "Player", notScriptable = true, readOnly = true } },
-	}, { deprecated = true, deprecationMessage = "Item gone." })
+	}, { deprecated = true, deprecationMessage = "Item gone.", value = 0 })
 
 	suite:case("class, member and enum item fields come from a later source", function(assert)
 		local merged = build.merge({ bare, rich })
@@ -116,6 +116,7 @@ test.suite("merging fills every field a source can leave out", function(suite)
 		assert.eq(m.notScriptable, true)
 		assert.eq(m.readOnly, true)
 		assert.eq(merged.enums.E.i.deprecationMessage, "Item gone.")
+		assert.eq(merged.enums.E.i.value, 0)
 	end)
 
 	suite:case("the sources are left as they were", function(assert)
@@ -123,6 +124,14 @@ test.suite("merging fills every field a source can leave out", function(suite)
 		assert.eq(bare.classes.X.deprecated, nil)
 		assert.eq(bare.classes.X.members.m.preferred, nil)
 		assert.eq(bare.enums.E.i.deprecationMessage, nil)
+		assert.eq(bare.enums.E.i.value, nil)
+	end)
+
+	suite:case("keeps an earlier enum value", function(assert)
+		local older = data({ members = {} }, { value = 256 })
+		local newer = data({ members = {} }, { value = 999 })
+		assert.eq(build.merge({ older, newer }).enums.E.i.value, 256)
+		assert.eq(build.merge({ newer, older }).enums.E.i.value, 999)
 	end)
 end)
 

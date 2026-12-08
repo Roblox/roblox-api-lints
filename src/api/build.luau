@@ -54,7 +54,7 @@ export type Class = {
 	members: Map<Member>,
 }
 
-export type EnumItem = { deprecated: boolean?, deprecationMessage: string? }
+export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
 
 export type Datatype = {
 	static: Map<boolean>,
@@ -326,14 +326,15 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 					deprecated = true
 				end
 			end
-			if deprecated then
-				items[item.Name] = {
-					deprecated = true,
-					deprecationMessage = firstSentence(docItems[item.Name] and docItems[item.Name].deprecation_message),
-				}
-			else
-				items[item.Name] = {}
+			local entry: EnumItem = {}
+			if type(item.Value) == "number" then
+				entry.value = item.Value
 			end
+			if deprecated then
+				entry.deprecated = true
+				entry.deprecationMessage = firstSentence(docItems[item.Name] and docItems[item.Name].deprecation_message)
+			end
+			items[item.Name] = entry
 		end
 		enums[enum.Name] = items
 	end
@@ -388,11 +389,15 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 	for name, enum in entries(docs.enums) do
 		local items: Map<EnumItem> = {}
 		for _, item in list(enum.items) do
-			if type(item.deprecation_message) == "string" and item.deprecation_message ~= "" then
-				items[item.name] = { deprecated = true, deprecationMessage = firstSentence(item.deprecation_message) }
-			else
-				items[item.name] = {}
+			local entry: EnumItem = {}
+			if type(item.value) == "number" then
+				entry.value = item.value
 			end
+			if type(item.deprecation_message) == "string" and item.deprecation_message ~= "" then
+				entry.deprecated = true
+				entry.deprecationMessage = firstSentence(item.deprecation_message)
+			end
+			items[item.name] = entry
 		end
 		enums[name] = items
 	end
@@ -415,17 +420,26 @@ local function addEnumsFromV2(enums: Map<Map<EnumItem>>, dumpV2: any, docs: any?
 		for _, itemName in list(enum.deprecatedItems) do
 			deprecated[itemName] = true
 		end
-		for itemName in entriesByName(enum.items) do
+		for itemName, itemValue in entriesByName(enum.items) do
 			local existing = items[itemName]
+			local docMessage = firstSentence(docItems[itemName] and docItems[itemName].deprecation_message)
 			if not existing then
-				items[itemName] = if deprecated[itemName]
-					then { deprecated = true, deprecationMessage = firstSentence(docItems[itemName] and docItems[itemName].deprecation_message) }
-					else {}
-			elseif deprecated[itemName] and not existing.deprecated then
-				items[itemName] = {
-					deprecated = true,
-					deprecationMessage = existing.deprecationMessage or firstSentence(docItems[itemName] and docItems[itemName].deprecation_message),
-				}
+				local created: EnumItem = { value = itemValue }
+				if deprecated[itemName] then
+					created.deprecated = true
+					created.deprecationMessage = docMessage
+				end
+				items[itemName] = created
+			elseif existing.value == nil or (deprecated[itemName] and not existing.deprecated) then
+				local updated = table.clone(existing)
+				if updated.value == nil then
+					updated.value = itemValue
+				end
+				if deprecated[itemName] and not updated.deprecated then
+					updated.deprecated = true
+					updated.deprecationMessage = updated.deprecationMessage or docMessage
+				end
+				items[itemName] = updated
 			end
 		end
 	end
@@ -641,10 +655,12 @@ local function fillMember(member: Member, other: Member): Member
 end
 
 local function fillEnumItem(item: EnumItem, other: EnumItem): EnumItem
-	if (other.deprecated and not item.deprecated) or (other.deprecationMessage and not item.deprecationMessage) then
+	local value = item.value or other.value
+	if (other.deprecated and not item.deprecated) or (other.deprecationMessage and not item.deprecationMessage) or value ~= item.value then
 		return {
 			deprecated = item.deprecated or other.deprecated,
 			deprecationMessage = item.deprecationMessage or other.deprecationMessage,
+			value = value,
 		}
 	end
 	return item

@@ -156,12 +156,20 @@ for _, name in sortedKeys(data.enums) do
 	emit(`\t\t[{q(name)}] = \{`)
 	for _, itemName in sortedKeys(data.enums[name]) do
 		local item = data.enums[name][itemName]
+		local fields = {}
 		if item.deprecated then
-			emit(
-				`\t\t\t[{q(itemName)}] = \{ deprecated = true{if item.deprecationMessage then `, deprecationMessage = {q(item.deprecationMessage)}` else ""} },`
-			)
-		else
+			table.insert(fields, "deprecated = true")
+		end
+		if item.deprecationMessage then
+			table.insert(fields, `deprecationMessage = {q(item.deprecationMessage)}`)
+		end
+		if item.value ~= nil then
+			table.insert(fields, `value = {item.value}`)
+		end
+		if #fields == 0 then
 			emit(`\t\t\t[{q(itemName)}] = \{},`)
+		else
+			emit(`\t\t\t[{q(itemName)}] = \{ {table.concat(fields, ", ")} },`)
 		end
 	end
 	emit("\t\t},")

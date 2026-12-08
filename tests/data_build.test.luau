@@ -38,6 +38,8 @@ test.suite("build from documentation only", function(suite)
 		assert.eq(data.classes.Instance.members.OldProp.deprecationMessage, "This property is deprecated.")
 		assert.eq(data.classes.Message.deprecated, true)
 		assert.eq(data.enums.Material.Old.deprecated, true)
+		assert.eq(data.enums.Material.Plastic.value, 256)
+		assert.eq(data.enums.Material.Old.value, 1)
 	end)
 
 	suite:case("follows class-valued properties and returns", function(assert)
@@ -79,14 +81,36 @@ test.suite("enum items from the v2 dump", function(suite)
 			dumpV2 = json.deserialize(fs.readFileToString(DUMP2)),
 		})
 		assert.eq(data.enums.Material.Plastic.deprecated, nil)
+		assert.eq(data.enums.Material.Plastic.value, 256)
 		assert.eq(data.enums.Material.Old.deprecated, true)
-		assert.neq(data.enums.V2OnlyEnum.X, nil)
+		assert.eq(data.enums.V2OnlyEnum.X.value, 0)
+	end)
+
+	suite:case("fills a value the v1 dump left out", function(assert)
+		local data = build.build({
+			dump = {
+				Classes = {},
+				Enums = { { Name = "Material", Items = { { Name = "Plastic", Value = 256 }, { Name = "Foil" } } } },
+			},
+			dumpV2 = {
+				enums = { {
+					name = "Material",
+					items = { Plastic = 999, Foil = 1072, Aluminum = 1072 },
+					deprecatedItems = { "Aluminum" },
+				} },
+			},
+		})
+		assert.eq(data.enums.Material.Plastic.value, 256)
+		assert.eq(data.enums.Material.Foil.value, 1072)
+		assert.eq(data.enums.Material.Aluminum.value, 1072)
+		assert.eq(data.enums.Material.Aluminum.deprecated, true)
 	end)
 
 	suite:case("can be the only source", function(assert)
 		local data = build.build({ dumpV2 = json.deserialize(fs.readFileToString(DUMP2)) })
 		assert.eq(next(data.classes), nil)
 		assert.eq(data.enums.Material.Old.deprecated, true)
+		assert.eq(data.enums.Material.Old.value, 1)
 	end)
 
 	suite:case("are accepted by rules as deprecated", function(assert)
