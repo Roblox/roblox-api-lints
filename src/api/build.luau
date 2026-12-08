@@ -60,6 +60,7 @@ export type Datatype = {
 	static: Map<boolean>,
 	instance: Map<boolean>,
 	returns: Map<boolean>,
+	constants: Map<boolean>,
 }
 
 export type ApiData = {
@@ -465,6 +466,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 		-- properties (Vector3.X); the docs repeat constants under `constants`.
 		local static: Map<boolean> = {}
 		local returns: Map<boolean> = {}
+		local constants: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
 			static[staticName] = true
@@ -472,7 +474,9 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 			returns[staticName] = true
 		end
 		for _, m in list(dt.constants) do
-			static[shortName(m.name)] = true
+			local constantName = shortName(m.name)
+			static[constantName] = true
+			constants[constantName] = true
 		end
 		for _, m in list(dt.functions) do
 			local staticName = shortName(m.name)
@@ -489,7 +493,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Map<boolean>>, Map<boo
 				end
 			end
 		end
-		datatypes[name] = { static = static, instance = instance, returns = returns }
+		datatypes[name] = { static = static, instance = instance, returns = returns, constants = constants }
 	end
 
 	for name, lib in entries(docs.libraries) do
@@ -709,11 +713,13 @@ local function merge(sources: { ApiData }): ApiData
 					static = table.clone(datatype.static),
 					instance = table.clone(datatype.instance),
 					returns = table.clone(datatype.returns or {}),
+					constants = table.clone(datatype.constants or {}),
 				}
 			else
 				addMissing(into.static, datatype.static)
 				addMissing(into.instance, datatype.instance)
 				addMissing(into.returns, datatype.returns or {})
+				addMissing(into.constants, datatype.constants or {})
 			end
 		end
 
