@@ -27,6 +27,7 @@ test.suite("every rule", function(suite)
 		instance_new_parent_argument = { src = 'Instance.new("Part", workspace)' },
 		invalid_class_name = { src = 'local _ = Instance.new("Prat")' },
 		literal_argument_type = { src = PART .. 'p:IsDescendantOf("x")', globals = TYPES },
+		no_custom_color = { src = "local _ = Color3.fromRGB(255, 0, 0)" },
 		not_scriptable_member = { src = 'local h = Instance.new("Accessory")\nlocal s = h.BackendAccoutrementState' },
 		prefer_canonical_case = { src = PART .. "local _ = p.anchored" },
 		prefer_enum_item = { src = PART .. 'p.Material = "Plastic"', globals = TYPES },
