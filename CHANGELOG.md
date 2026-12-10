@@ -2,7 +2,7 @@
 
 User-facing changes in each release. Feature PRs add their entry under **Unreleased**; the release PR turns that heading into the version.
 
-## Unreleased
+## 0.7.0-staging.1 (2026-12-10)
 
 ### Changes
 
