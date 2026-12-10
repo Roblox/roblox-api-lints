@@ -1,17 +1,5 @@
--- Members a parallel phase may not use. After `task.desynchronize()`, and in a `ConnectParallel` or
--- `BindToMessageParallel` callback, the engine throws "... is not safe to access in parallel" for a member
--- its ThreadSafety does not allow (verified in Studio against the Full API dump's tags):
---
---   Unsafe method        throws when called            (part:ApplyImpulse(v), part:GetTouchingParts())
---   Unsafe property      throws when read or written   (frame.AbsolutePosition)
---   ReadSafe property    throws when written           (part.Anchored = true)
---   Safe                 always allowed                (part:GetChildren(), part:FindFirstChild("x"))
---
--- The parallel phase is found by reading the code, not by running it: the callback body of a Parallel
--- connection, and the statements after `task.desynchronize()` up to a `task.synchronize()` in the same
--- block. A nested function is not scanned, because it runs later in an unknown phase. A statement that
--- itself contains a synchronize or desynchronize call is skipped, because the phase changes inside it.
--- Needs a Full API dump: a docs-only config has no ThreadSafety data and reports nothing.
+-- Checks for a member used in a parallel phase that its thread safety does not allow.
+-- Docs: docs/rules/unsafe_in_parallel.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

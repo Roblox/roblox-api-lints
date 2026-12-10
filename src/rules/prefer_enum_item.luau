@@ -1,17 +1,5 @@
--- The engine takes an enum's item name as a string where it expects the enum (`part.Material = "Plastic"`,
--- `humanoid:ChangeState("Jumping")`), but the docs, the dumps and the style guide use the item itself:
--- `Enum.Material.Plastic`. The string works (verified in the engine), so this is `info`, with a fix; raise
--- or silence it per project with `severity` or `off` in the rule's config.
---
--- A string that is not an item of the enum is not this rule's: property_type_mismatch reports it when
--- assigned, and as an argument the engine accepts it without complaint. A numeric value (`part.Material =
--- 256`) is left alone, because the dump data here has no item values to map it back to a name. A deprecated
--- item is not reported, because the replacement would be as deprecated as the string.
---
--- A string argument written without parentheses (`humanoid:ChangeState"Jumping"`) gets the item in parentheses
--- in the fix, because `f Enum.X.Y` is not valid Luau.
---
--- Needs a Full API dump: a docs-only config has no type data and reports nothing.
+-- Checks for an enum item written as a string where the engine takes the enum.
+-- Docs: docs/rules/prefer_enum_item.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

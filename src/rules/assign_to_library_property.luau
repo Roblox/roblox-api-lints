@@ -1,9 +1,5 @@
--- Assigning a library property throws `attempt to modify a readonly table`:
--- `math.pi = 3`, `vector.zero += vector.one`, `function utf8.charpattern()`.
---
--- The names are the properties the docs list under each library. A library function such as `math.abs`
--- throws the same way and is left alone, and so is a bracket write (`math["pi"] = 3`). A local with the
--- library's name is a different table. There is no fix.
+-- Checks for assignments to a property of a Luau library, such as `math.pi`.
+-- Docs: docs/rules/assign_to_library_property.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

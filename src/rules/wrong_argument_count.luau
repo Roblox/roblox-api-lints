@@ -1,19 +1,5 @@
--- Calls of an engine method with a number of arguments its signature does not allow, from the parameter
--- lists in the Full API dump (a docs-only config has no argument data and reports nothing).
---
---   inst:FindFirstChild()            error: "Argument 1 missing or nil" at runtime
---   inst:FindFirstChild("a", true, 1)   warning with options.reportExtra: the engine ignores the extra argument
---   inst:SetAttribute("a")           fine: a Variant value may be omitted
---
--- Extra arguments are off by default: the engine ignores them, and the dump can lag behind it (a plugin
--- passes a default to `GetFastFlag` that the dump does not list).
---
--- Only `:` calls on a receiver that resolves to an engine class are checked. A trailing call or `...`
--- may supply any number of values, so it only exempts the too-few check.
---
--- A receiver known only as a lower bound (`i: Instance`) may be any subclass, and a subclass can declare
--- the method with a different signature. The call is reported only when every declaration rejects it,
--- and not at all if one of them is not checked (CustomLuaState).
+-- Checks for a call of an engine method with a number of arguments its signature does not allow.
+-- Docs: docs/rules/wrong_argument_count.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

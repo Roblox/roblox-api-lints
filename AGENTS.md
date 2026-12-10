@@ -28,7 +28,7 @@ Run it from the repo root. The version matters: `foreman.toml` pins it (`lute --
 - Do not add a rule option lute already has. Per-rule `ignoreFiles` and a repo-wide `enabled` option were added once and removed.
 - Show a new test fails without the change (revert the fix, run, restore).
 - A comment says something the code cannot: a quirk of the engine or the docs, a case left alone on purpose, or a constraint a later edit would break. Write it in full sentences and reread it. Do not restate a name, a field, or the next line.
-- Code in `src/api` and `src/util` does not name a rule. A rule describes itself in its own header comment.
+- Code in `src/api` and `src/util` does not name a rule. A rule is documented in `docs/rules/<name>.md`. Its header comment is a one-line summary and a pointer to that page.
 - Do not explain a bug that is already fixed, or say a review, an issue, or a PR is why the code is there.
 - Before the PR, reread the diff and delete comments added along the way.
 - Keep this guidance and the skills durable: describe how things behave, not the state of an open PR or a fix in flight ("until X merges", "currently still does Y"). Fix the code, then write the rule down once it is true.

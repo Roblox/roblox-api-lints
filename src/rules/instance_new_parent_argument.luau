@@ -1,11 +1,5 @@
--- `Instance.new("Part", parent)` parents the instance before the property writes that follow the call,
--- so each of those writes replicates on its own. The docs say to create the instance, set its properties,
--- and assign `Parent` last. The call works, so this is `info`.
---
--- One argument has no parent, and a literal `nil` does not parent either. A second argument of `...`
--- or `unpack` may be the parent, so that call is left alone; a later `...` does not hide a parent
--- already written. `typeof` erases its operand, so a call there never runs. There is no fix: moving
--- the parent out of the call changes when the instance enters the game.
+-- Checks for `Instance.new` called with a parent as its second argument.
+-- Docs: docs/rules/instance_new_parent_argument.md
 
 local api = require("@api")
 local calls = require("@util/calls")

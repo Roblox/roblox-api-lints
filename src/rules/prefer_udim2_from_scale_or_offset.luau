@@ -1,18 +1,5 @@
--- `UDim2.new(xScale, xOffset, yScale, yOffset)` where the scale pair or the offset pair is the literal `0` says in four
--- numbers what `UDim2.fromScale` or `UDim2.fromOffset` says in two.
---
---   UDim2.new(1, 0, 1, 0)         info: fixed to UDim2.fromScale(1, 1)
---   UDim2.new(0, 8, 0, 8)         info: fixed to UDim2.fromOffset(8, 8)
---   UDim2.new(0.5, 4, 0.5, 4)     fine: both parts are used
---   UDim2.new(0, 0, 0, 0)         fine: either form fits, and neither reads better
---
--- Only the literal `0` counts, so `UDim2.new(1, offset, 1, 0)` is not simplified: `offset` may not be zero. The fix
--- rewrites the call from the text of the two arguments it keeps, so it is left out when the call holds a comment
--- anywhere, which the rewrite would delete (the message is still reported). A kept argument may span lines: its text is
--- copied as written.
---
--- This is style, not a bug, so it is `info`. Raise it with `ruleconfigs = { prefer_udim2_from_scale_or_offset = {
--- severity = "warning" } }`, or silence it with `{ off = true }`.
+-- Checks for `UDim2.new` where the scale pair or the offset pair is the literal `0`.
+-- Docs: docs/rules/prefer_udim2_from_scale_or_offset.md
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

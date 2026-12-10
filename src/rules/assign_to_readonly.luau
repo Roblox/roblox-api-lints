@@ -1,8 +1,5 @@
--- Assigning to a property the dump marks ReadOnly throws at runtime.
---
---   workspace.CurrentCamera = nil   fine
---   part.ClassName = "Foo"          error: ClassName is read-only
---   part.Position += v              fine
+-- Checks for assignments to an engine property that the API dump marks `ReadOnly`.
+-- Docs: docs/rules/assign_to_readonly.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

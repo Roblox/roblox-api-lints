@@ -1,18 +1,5 @@
--- Comparing a property with a literal of another type, which can never be equal (`==` is always false and
--- `~=` always true). Each result was verified in the engine, where `part.Material` is
--- `Enum.Material.Plastic`:
---
---   part.Material == "Plastic"   false: an EnumItem never equals a string (nor a number)
---   part.Name == 5               false
---   part.Anchored == "true"      false
---   part.Size == 5               false
---   part.Material.Name == "Plastic"   true
---
--- The property's type comes from the Full API dump (a docs-only config has no type data and reports
--- nothing). Only a plain literal on one side and a property read on the other is checked, and `nil` is left
--- alone: it is a valid comparison for an Instance property and for a value that may be unset.
---
--- A string that names an item of the property's enum has a fix: `part.Material == Enum.Material.Plastic`.
+-- Checks for a property compared with a literal of another type.
+-- Docs: docs/rules/comparison_type_mismatch.md
 
 local api = require("@api")
 local declarations = require("@util/declarations")

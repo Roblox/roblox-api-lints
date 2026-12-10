@@ -52,7 +52,7 @@ end
 return table.freeze({ name = name, lint = lint })
 ```
 
-`violation(lintname, sourcepath, location, message, severity, target, fix)`; `fix` is `{ location = span, fix = text }` or nil. The file starts with a header comment that says what is reported, what is left alone and why, and the severity.
+`violation(lintname, sourcepath, location, message, severity, target, fix)`; `fix` is `{ location = span, fix = text }` or nil. The file starts with a one-line summary and the path of its docs page (`docs/rules/<name>.md`, step 8).
 
 ## 3. AST pitfalls
 
@@ -105,7 +105,7 @@ Do the same from a checkout of `main` into `old.json`, then compare counts per r
 
 ## 8. Docs that change with the rule
 
-README rule row, the rule's header comment, the CONTRIBUTING table (new helper or case), and tests. All four, in the same PR; reviewers flag stale ones. Do not bump the version.
+The rule's page `docs/rules/<name>.md` (layout in CONTRIBUTING.md, "Rule docs") and its entry in `mkdocs.yml`, the README rule row, the CONTRIBUTING table (new helper or case), and tests. All of them, in the same PR; reviewers flag stale ones. Do not bump the version.
 
 ## 9. What reviewers ask for
 
@@ -119,4 +119,4 @@ README rule row, the rule's header comment, the CONTRIBUTING table (new helper o
 - A list a user supplies in `options` merges with the rule's defaults. It never silently replaces them.
 - Hoist work that does not depend on the node out of per-node and per-file loops.
 - Comments say why, briefly. Do not restate the code.
-- Every rule has docs: a README row and a header comment (step 8).
+- Every rule has docs: a page and a README row (step 8).

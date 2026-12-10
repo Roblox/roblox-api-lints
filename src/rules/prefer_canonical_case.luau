@@ -1,16 +1,5 @@
--- The engine accepts a lowercase first letter when a member is read, called or connected (`part.anchored`,
--- `game:getService`, `renderStepped:Connect`), but the docs, the dumps and the style guide use the
--- capitalized name. That code works, so it is `info`; raise
--- or silence it per project with `severity` or `off` in the rule's config.
---
--- Assigning to a property is different: `part.anchored = true` and `part.size += v` throw "is not a valid
--- member" (verified against the engine), so those are errors.
---
--- A name inside `require(...)` is left alone: `require(script.capabilities)` names a sibling ModuleScript, not
--- the `Capabilities` member, and the fix would point at a module that does not exist.
---
--- Names the dump lists itself as deprecated aliases (`archivable`) are deprecated_api's, not this
--- rule's, so nothing is reported twice.
+-- Checks for a member written with a lowercase first letter.
+-- Docs: docs/rules/prefer_canonical_case.md
 
 local api = require("@api")
 local calls = require("@util/calls")

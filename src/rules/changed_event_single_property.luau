@@ -1,16 +1,5 @@
--- `inst.Changed` fires for every property change and passes the property's name. A callback that only acts on one
--- property by name runs for all of them:
---
---   part.Changed:Connect(function(prop) if prop == "Position" then update() end end)
---
--- `part:GetPropertyChangedSignal("Position"):Connect(update)` does the same work only when that property changes.
---
--- Reported when the callback is a function expression whose body is one `if` with a single `==` condition between its
--- first parameter and a string literal, and no `elseif` or `else`. The event must be the `Changed` that `Object`
--- declares: a value class (`IntValue`, `StringValue`) declares its own `Changed`, which passes the new value, and
--- stays quiet. A receiver typed only as a base class (`v: ValueBase`) is skipped when any subclass redeclares the
--- event. The string must name a property of the receiver's class; a name that is not one is left alone. There is no
--- fix, since it would have to rewrite the callback body. Severity is `info`.
+-- Checks for a `Changed` callback that only acts on one property by name.
+-- Docs: docs/rules/changed_event_single_property.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

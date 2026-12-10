@@ -1,10 +1,6 @@
--- Static access on engine datatypes and libraries must exist:
--- `Vector3.new`, `CFrame.identity`, `task.wait`, `math.pi`.
---
--- Data comes from the hand-written reference docs, so a miss can also mean the
--- docs are incomplete; `options.allow` takes `"lib.member"` names to accept.
--- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
--- difference, since an unknown name may be real but missing from the API snapshot.
+-- Checks that a static accessed on an engine datatype or a library exists, such as `Vector3.new`, `CFrame.identity`,
+-- `task.wait` or `math.pi`.
+-- Docs: docs/rules/unknown_datatype_member.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
