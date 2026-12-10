@@ -184,6 +184,16 @@ for _, name in sortedKeys(data.datatypes) do
 	emitNameSet("\t\t\t", data.datatypes[name].returns)
 	emit("\t\t}, instance = {")
 	emitNameSet("\t\t\t", data.datatypes[name].instance)
+	emit("\t\t}, args = {")
+	local args = data.datatypes[name].args
+	for _, staticName in sortedKeys(args) do
+		local range = args[staticName]
+		local fields = `minArgs = {range.minArgs}`
+		if range.maxArgs then
+			fields ..= `, maxArgs = {range.maxArgs}`
+		end
+		emit(`\t\t\t[{q(staticName)}] = \{ {fields} },`)
+	end
 	emit("\t\t} },")
 end
 emit("\t},")

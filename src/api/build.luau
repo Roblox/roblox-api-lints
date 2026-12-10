@@ -56,10 +56,15 @@ export type Class = {
 
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
 
+export type DatatypeArgs = { minArgs: number, maxArgs: number? }
+
+-- `args` is the widest range over a name's overloads, and has no entry for a name with an overload that lists no
+-- parameters.
 export type Datatype = {
 	static: Map<boolean>,
 	instance: Map<boolean>,
 	returns: Map<boolean>,
+	args: Map<DatatypeArgs>,
 }
 
 -- `members` is every name on the library; `properties` is the subset the docs list as properties (`math.pi`).
@@ -485,6 +490,20 @@ local function fillGlobal(into: Global, from: Global)
 	end
 end
 
+-- Unlike a class's parameters, a datatype's has a `default` only when it can be omitted, even if the value is empty.
+-- A parameter named `...` or `name...` takes any number of values.
+local function docArgRange(m: any): (number?, number?)
+	if type(m.parameters) ~= "table" then
+		return nil, nil
+	end
+	local params: { { type: string?, optional: boolean } } = {}
+	for _, p in list(m.parameters) do
+		local variadic = type(p.name) == "string" and p.name:sub(-3) == "..."
+		table.insert(params, { type = if variadic then "Tuple" else p.type, optional = p.default ~= nil })
+	end
+	return argRange(params)
+end
+
 local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	local datatypes: Map<Datatype> = {}
 	local libraries: Map<Library> = {}
@@ -498,11 +517,29 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 		-- properties (Vector3.X); the constants are in `static`, so they are not listed as instance members.
 		local static: Map<boolean> = {}
 		local returns: Map<boolean> = {}
+		local args: Map<DatatypeArgs> = {}
+		local unchecked: Map<boolean> = {}
+		local function addArgs(m: any)
+			local staticName = shortName(m.name)
+			local minArgs, maxArgs = docArgRange(m)
+			if not minArgs then
+				unchecked[staticName] = true
+				return
+			end
+			local seen = args[staticName]
+			if not seen then
+				args[staticName] = { minArgs = minArgs, maxArgs = maxArgs }
+			else
+				seen.minArgs = math.min(seen.minArgs, minArgs)
+				seen.maxArgs = if seen.maxArgs and maxArgs then math.max(seen.maxArgs, maxArgs) else nil
+			end
+		end
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
 			static[staticName] = true
 			-- A constructor's result is the value it builds. The docs schema gives it no `returns` field.
 			returns[staticName] = true
+			addArgs(m)
 		end
 		for _, m in list(dt.constants) do
 			static[shortName(m.name)] = true
@@ -513,6 +550,10 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 			if returnsValue(m) then
 				returns[staticName] = true
 			end
+			addArgs(m)
+		end
+		for staticName in unchecked do
+			args[staticName] = nil
 		end
 		local instance: Map<boolean> = {}
 		for _, section in { "properties", "methods" } do
@@ -522,7 +563,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 				end
 			end
 		end
-		datatypes[name] = { static = static, instance = instance, returns = returns }
+		datatypes[name] = { static = static, instance = instance, returns = returns, args = args }
 	end
 
 	for name, lib in entries(docs.libraries) do
@@ -757,11 +798,17 @@ local function merge(sources: { ApiData }): ApiData
 					static = table.clone(datatype.static),
 					instance = table.clone(datatype.instance),
 					returns = table.clone(datatype.returns or {}),
+					args = table.clone(datatype.args or {}),
 				}
 			else
 				addMissing(into.static, datatype.static)
 				addMissing(into.instance, datatype.instance)
 				addMissing(into.returns, datatype.returns or {})
+				for staticName, range in datatype.args or {} do
+					if into.args[staticName] == nil then
+						into.args[staticName] = range
+					end
+				end
 			end
 		end
 

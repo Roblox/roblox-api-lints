@@ -6,6 +6,8 @@ User-facing changes in each release. Feature PRs add their entry under **Unrelea
 
 ### Changes
 
+- `wrong_argument_count` also checks `Datatype.name(...)` calls on the engine's datatypes: a constructor or function called with fewer arguments than any overload takes is an error (`Font.new()`, `Instance.new()`, `CFrame.lookAt(a)`), and with `options.reportExtra = true` one called with more than every overload takes is a warning. The range is the widest any overload accepts, so a count between two overloads (`Rect.new(1, 2, 3)`) is not reported. A parameter the docs give a `default`, a `T?` type, a `Tuple` type or a name ending in `...` may be omitted, and a name whose docs list no parameters is not checked. A local named like a datatype, a trailing call or `...` is left alone ([#68](https://github.com/Roblox/roblox-api-lints/issues/68)).
+- The bundled API snapshot is regenerated for 0.750.0.7502041, and now carries the argument range of each datatype constructor and function.
 - Each rule is now a folder (`src/rules/<name>/` or `src/optional_rules/<name>/`) holding `init.luau`, its docs page `<name>.md`, and its tests `<name>.test.luau`. Pointing `rulepaths` at the `rules` or `optional_rules` folder still loads every rule.
   - **Note (breaking for optional rules listed by file):** To upgrade, drop the `.luau` suffix from any optional rule path in `rulepaths` (for example, change `.../optional_rules/wait_for_child_no_timeout.luau` to `.../optional_rules/wait_for_child_no_timeout`, and the same for `services_at_top`).
 

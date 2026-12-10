@@ -1,6 +1,7 @@
--- Checks for a call of an engine method with a number of arguments its signature does not allow.
+-- Checks for a call of an engine method, datatype constructor, or datatype function with a number of arguments its signature does not allow.
 
 local api = require("@api")
+local datatypeCall = require("@util/datatype_call")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
@@ -48,6 +49,17 @@ local function signaturesOf(receiver: resolve.Resolved, key: string): { Signatur
 	return found
 end
 
+local function countArguments(call: syntax.CstExprCall): (number, number, boolean)
+	local count = 0
+	local last: syntax.CstExpr? = nil
+	for _, arg in call.arguments do
+		count += 1
+		last = arg
+	end
+	local trailing = last ~= nil and (last.tag == "call" or last.tag == "vararg")
+	return count, if trailing then count - 1 else count, trailing
+end
+
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
@@ -65,6 +77,41 @@ local function lint(
 			return true
 		end
 		local func = call.func :: syntax.CstExprIndexName
+
+		local datatype, staticName = datatypeCall.staticName(call)
+		if datatype and staticName then
+			local datatypeData = api.datatype(datatype)
+			local range = datatypeData and datatypeData.args[staticName]
+			if not range then
+				return true
+			end
+			local count, fixed, trailing = countArguments(call)
+			local minArgs, maxArgs = range.minArgs, range.maxArgs
+			local problem, severity
+			if not trailing and count < minArgs then
+				problem = `{datatype}.{staticName} needs at least {plural(minArgs)}, but is called with {count}.`
+				severity = "error"
+			elseif reportExtra and maxArgs and fixed > maxArgs then
+				local takes = if minArgs == maxArgs then plural(maxArgs) else `at most {plural(maxArgs)}`
+				problem = `{datatype}.{staticName} takes {takes}, but is called with {count}.`
+				severity = "warning"
+			else
+				return true
+			end
+			table.insert(
+				violations,
+				violation(
+					name,
+					sourcepath,
+					func.indexLocation,
+					problem,
+					severity :: lintTypes.severity,
+					api.datatypeUrl(datatype)
+				)
+			)
+			return true
+		end
+
 		if func.accessor.text ~= ":" then
 			return true
 		end
@@ -82,14 +129,7 @@ local function lint(
 			return true
 		end
 
-		local count = 0
-		local last: syntax.CstExpr? = nil
-		for _, arg in call.arguments do
-			count += 1
-			last = arg
-		end
-		local trailing = last ~= nil and (last.tag == "call" or last.tag == "vararg")
-		local fixed = if trailing then count - 1 else count
+		local count, fixed, trailing = countArguments(call)
 
 		-- "few" or "many" if every declaration rejects the call the same way; nil otherwise.
 		local verdict: string? = nil

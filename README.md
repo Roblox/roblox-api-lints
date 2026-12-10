@@ -32,7 +32,7 @@ Each rule is a folder in `src/rules` or `src/optional_rules`, with a `<name>.md`
 | [`unsafe_in_parallel`](src/rules/unsafe_in_parallel/unsafe_in_parallel.md) | error | for a member used in a parallel phase that its thread safety does not allow |
 | [`property_type_mismatch`](src/rules/property_type_mismatch/property_type_mismatch.md) | error, warning | for a literal of the wrong type assigned to an engine property |
 | [`literal_argument_type`](src/rules/literal_argument_type/literal_argument_type.md) | error, warning | for a literal passed to a method parameter that cannot take it |
-| [`wrong_argument_count`](src/rules/wrong_argument_count/wrong_argument_count.md) | error, warning | for a call of an engine method with a number of arguments its signature does not allow |
+| [`wrong_argument_count`](src/rules/wrong_argument_count/wrong_argument_count.md) | error, warning | for a call of an engine method, datatype constructor, or datatype function with a number of arguments its signature does not allow |
 | [`comparison_type_mismatch`](src/rules/comparison_type_mismatch/comparison_type_mismatch.md) | error | for a property compared with a literal of another type |
 | [`yield_in_unyieldable`](src/rules/yield_in_unyieldable/yield_in_unyieldable.md) | error, warning | for a call that yields, inside a function the engine runs where yielding is not allowed |
 | [`unused_return_value`](src/rules/unused_return_value/unused_return_value.md) | warning | for a statement that calls a function which only builds and returns a value, and throws the value away |
