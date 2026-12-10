@@ -24,4 +24,4 @@ ruleconfigs = {
 }
 ```
 
-See [Installation](installation.md) for setting up Lute, Mandolin/Rotriever, and `.config.luau`, or the [`lute lint` docs](https://lute.luau.org/cli/lint/) for shared options such as `ignores`.
+See [Installation](installation.md) for setting up Lute, Rotriever, and `.config.luau`, or the [`lute lint` docs](https://lute.luau.org/cli/lint/) for shared options such as `ignores`.

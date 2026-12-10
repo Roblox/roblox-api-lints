@@ -13,17 +13,9 @@ lute = { github = "luau-lang/lute", version = "1.0.1-nightly.20260820" }
 
 Then run `foreman install` and verify with `lute --version`.
 
+For editor support, install the [Mandolin VS Code extension](https://marketplace.visualstudio.com/items?itemName=RobloxCorporation.mandolin). It shows `lute lint` violations in the editor, and it uses the `lute` binary you installed above.
+
 ## 2. Install `RobloxApiLints`
-
-### Mandolin (`pkg.luau`)
-
-Add `RobloxApiLints` to `dev_dependencies` in your project's `pkg.luau` and install with Mandolin:
-
-```luau
-dev_dependencies = {
-	RobloxApiLints = "0.6.0",
-},
-```
 
 ### Rotriever (`rotriever.toml`)
 
@@ -88,7 +80,3 @@ lute lint --no-default-lints src/
 # Apply safe autofixes in place
 lute lint --auto-fix src/
 ```
-
-## Checking against your own API data
-
-By default, the rules check against the Roblox Studio API snapshot bundled with the package. To check against a custom `documentation.json` or API dump (for example, from a local engine build), configure `globals.robloxApiLints` in `.config.luau` — see the [README](https://github.com/Roblox/roblox-api-lints#your-own-api-data) for details.
