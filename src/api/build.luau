@@ -57,7 +57,7 @@ export type Class = {
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
 
 export type Datatype = {
-	static: Map<boolean>,
+	static: Map<string>,
 	instance: Map<boolean>,
 	returns: Map<boolean>,
 }
@@ -496,20 +496,20 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	for name, dt in entries(docs.datatypes) do
 		-- `properties` mixes static constants (Vector3.zero) with instance
 		-- properties (Vector3.X); the constants are in `static`, so they are not listed as instance members.
-		local static: Map<boolean> = {}
+		local static: Map<string> = {}
 		local returns: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
-			static[staticName] = true
+			static[staticName] = "constructor"
 			-- A constructor's result is the value it builds. The docs schema gives it no `returns` field.
 			returns[staticName] = true
 		end
 		for _, m in list(dt.constants) do
-			static[shortName(m.name)] = true
+			static[shortName(m.name)] = "constant"
 		end
 		for _, m in list(dt.functions) do
 			local staticName = shortName(m.name)
-			static[staticName] = true
+			static[staticName] = "function"
 			if returnsValue(m) then
 				returns[staticName] = true
 			end

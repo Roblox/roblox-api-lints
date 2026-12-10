@@ -179,7 +179,10 @@ emit("\t},")
 emit("\tdatatypes = {")
 for _, name in sortedKeys(data.datatypes) do
 	emit(`\t\t[{q(name)}] = \{ static = \{`)
-	emitNameSet("\t\t\t", data.datatypes[name].static)
+	local statics = data.datatypes[name].static
+	for _, member in sortedKeys(statics) do
+		emit(`\t\t\t[{q(member)}] = {q(statics[member])},`)
+	end
 	emit("\t\t}, returns = {")
 	emitNameSet("\t\t\t", data.datatypes[name].returns)
 	emit("\t\t}, instance = {")

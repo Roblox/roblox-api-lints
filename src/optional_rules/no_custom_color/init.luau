@@ -10,8 +10,6 @@ local visitor = require("@std/syntax/visitor")
 
 local name = "no_custom_color"
 
-local CONSTRUCTORS: { [string]: true } = { new = true, fromRGB = true, fromHSV = true, fromHex = true }
-
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
@@ -26,7 +24,7 @@ local function lint(
 	end
 	v.visitExprCall = function(call: syntax.CstExprCall)
 		local datatype, method = datatypeCall.staticName(call)
-		if datatype ~= "Color3" or not method or not CONSTRUCTORS[method] then
+		if datatype ~= "Color3" or not method or not api.isDatatypeConstructor("Color3", method) then
 			return true
 		end
 		table.insert(

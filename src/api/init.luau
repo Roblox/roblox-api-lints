@@ -125,6 +125,12 @@ function api.datatype(name: string): Datatype?
 	return datatypes[name] :: any
 end
 
+--- Whether the docs list `name` on `datatype` as a constructor (`Color3.fromRGB`) and not a function or constant.
+function api.isDatatypeConstructor(datatype: string, name: string): boolean
+	local entry = datatypes[datatype]
+	return entry ~= nil and entry.static[name] == "constructor"
+end
+
 function api.library(name: string): { [string]: true }?
 	local library = libraries[name]
 	return if library then library.members :: any else nil

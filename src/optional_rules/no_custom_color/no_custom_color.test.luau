@@ -45,6 +45,7 @@ test.suite("no_custom_color", function(suite)
 		assert.eq(#check("local _ = part.Color:Lerp(other, 0.5)"), 0)
 		assert.eq(#check("local _ = BrickColor.new(1, 0, 0)"), 0)
 		assert.eq(#check("local _ = Color3.White()"), 0)
+		assert.eq(#check("local _ = Color3.toHSV(theme.Primary)"), 0)
 		assert.eq(#check("local _ = Color3:new(1, 0, 0)"), 0)
 	end)
 
