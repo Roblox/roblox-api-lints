@@ -52,9 +52,45 @@
         { "name": "Old", "value": 1, "deprecation_message": "This item is deprecated." }
       ]
     },
-    "FixtureOnlyEnum": { "name": "FixtureOnlyEnum", "items": [ { "name": "A", "value": 0, "deprecation_message": "" } ] }
+    "FixtureOnlyEnum": { "name": "FixtureOnlyEnum", "items": [ { "name": "A", "value": 0, "deprecation_message": "" } ] },
+    "NoValueEnum": { "name": "NoValueEnum", "items": [ { "name": "A", "deprecation_message": "" }, { "name": "B", "value": 1, "deprecation_message": "" } ] }
   },
   "datatypes": {
+    "Rect": {
+      "constructors": [ { "name": "Rect.new", "parameters": [  ] }, { "name": "Rect.new", "parameters": [ { "name": "min", "type": "Vector2", "summary": "" }, { "name": "max", "type": "Vector2", "summary": "" } ] }, { "name": "Rect.new", "parameters": [ { "name": "minX", "type": "number", "summary": "" }, { "name": "minY", "type": "number", "summary": "" }, { "name": "maxX", "type": "number", "summary": "" }, { "name": "maxY", "type": "number", "summary": "" } ] } ],
+      "constants": [],
+      "properties": [],
+      "methods": [],
+      "functions": [  ]
+    },
+    "Font": {
+      "constructors": [ { "name": "Font.new", "parameters": [ { "name": "family", "type": "string", "summary": "" }, { "name": "weight", "type": "FontWeight", "summary": "", "default": "Enum.FontWeight.Regular" }, { "name": "style", "type": "FontStyle", "summary": "", "default": "Enum.FontStyle.Normal" } ] } ],
+      "constants": [],
+      "properties": [],
+      "methods": [],
+      "functions": [ { "name": "Font.fromName", "parameters": [ { "name": "name", "type": "string", "summary": "" } ] }, { "name": "Font.between", "parameters": [ { "name": "a", "type": "string", "summary": "" }, { "name": "b", "type": "string", "summary": "" } ] } ]
+    },
+    "Axes": {
+      "constructors": [ { "name": "Axes.new", "parameters": [ { "name": "axes", "type": "Tuple", "summary": "" } ] } ],
+      "constants": [],
+      "properties": [],
+      "methods": [],
+      "functions": [  ]
+    },
+    "Faces": {
+      "constructors": [ { "name": "Faces.new", "parameters": [ { "name": "...", "type": "NormalId", "summary": "" } ] } ],
+      "constants": [],
+      "properties": [],
+      "methods": [],
+      "functions": [  ]
+    },
+    "Mixed": {
+      "constructors": [  ],
+      "constants": [],
+      "properties": [],
+      "methods": [],
+      "functions": [ { "name": "Mixed.listed", "parameters": [ { "name": "a", "type": "number", "summary": "" } ] }, { "name": "Mixed.listed" } ]
+    },
     "Vector3": {
       "constructors": [ { "name": "Vector3.new" } ],
       "constants": [ { "name": "Vector3.zero" } ],

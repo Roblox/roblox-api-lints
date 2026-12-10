@@ -181,3 +181,79 @@ test.suite("argument ranges from a dump's parameter lists", function(suite)
 		assert.eq({ members.NoParameters.minArgs, members.NoParameters.maxArgs }, { 0, 0 })
 	end)
 end)
+
+test.suite("argument ranges for datatype constructors and functions", function(suite)
+	local data = build.build({ docs = json.deserialize(fs.readFileToString(FIXTURE)) })
+	local args = data.datatypes
+
+	suite:case("a default makes a parameter optional, and overloads are merged", function(assert)
+		assert.eq(args.Font.args.new, { minArgs = 1, maxArgs = 3 })
+		assert.eq(args.Font.args.fromName, { minArgs = 1, maxArgs = 1 })
+		assert.eq(args.Rect.args.new, { minArgs = 0, maxArgs = 4 })
+	end)
+
+	suite:case("a Tuple or a parameter named with dots makes the maximum unbounded", function(assert)
+		assert.eq(args.Axes.args.new, { minArgs = 0 })
+		assert.eq(args.Faces.args.new, { minArgs = 0 })
+	end)
+
+	suite:case("a name with no parameter list, or with one overload that has none, has no range", function(assert)
+		assert.eq(args.Vector3.args.new, nil)
+		assert.eq(args.Mixed.args.listed, nil)
+		assert.eq(args.Mixed.static.listed, true)
+	end)
+
+	suite:case("a default counts even when its value is empty", function(assert)
+		local docs = {
+			datatypes = {
+				Waypoint = {
+					constructors = {
+						{
+							name = "Waypoint.new",
+							parameters = {
+								{ name = "position", type = "Vector3", default = "" },
+								{ name = "label", type = "string" },
+							},
+						},
+					},
+				},
+			},
+		}
+		assert.eq(build.build({ docs = docs }).datatypes.Waypoint.args.new, { minArgs = 2, maxArgs = 2 })
+		docs.datatypes.Waypoint.constructors[1].parameters[2].default = ""
+		assert.eq(build.build({ docs = docs }).datatypes.Waypoint.args.new, { minArgs = 0, maxArgs = 2 })
+	end)
+
+	suite:case("a T? parameter may be omitted", function(assert)
+		local docs = {
+			datatypes = {
+				Handle = {
+					constructors = {
+						{ name = "Handle.new", parameters = { { name = "instance", type = "Instance?" } } },
+					},
+				},
+			},
+		}
+		assert.eq(build.build({ docs = docs }).datatypes.Handle.args.new, { minArgs = 0, maxArgs = 1 })
+	end)
+
+	suite:case("merging sources keeps the first range for a name and fills in the others", function(assert)
+		local function docsWith(functions: { any }): any
+			return { datatypes = { Box = { functions = functions } } }
+		end
+		local function listed(fnName: string, count: number): any
+			local parameters = {}
+			for i = 1, count do
+				table.insert(parameters, { name = `p{i}`, type = "number" })
+			end
+			return { name = `Box.{fnName}`, parameters = parameters }
+		end
+		local merged = build.merge({
+			build.build({ docs = docsWith({ listed("a", 1), { name = "Box.unlisted" } }) }),
+			build.build({ docs = docsWith({ listed("a", 3), listed("b", 2), listed("unlisted", 1) }) }),
+		})
+		assert.eq(merged.datatypes.Box.args.a, { minArgs = 1, maxArgs = 1 })
+		assert.eq(merged.datatypes.Box.args.b, { minArgs = 2, maxArgs = 2 })
+		assert.eq(merged.datatypes.Box.args.unlisted, { minArgs = 1, maxArgs = 1 })
+	end)
+end)

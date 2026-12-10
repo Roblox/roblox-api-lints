@@ -121,4 +121,87 @@ test.suite("wrong_argument_count on receivers and trailing values", function(sui
 		assert.eq(#violations(wrongArgumentCount, part .. "p:GetChildren(1, f())", { reportExtra = true }), 1)
 		assert.eq(#violations(wrongArgumentCount, part .. "p:GetChildren(f())", { reportExtra = true }), 0)
 	end)
+
+	local function datatype(src: string, options: { [string]: unknown }?): { any }
+		return violations(wrongArgumentCount, src, options, docsOnly())
+	end
+
+	suite:case("reports a datatype call with too few arguments as an error", function(assert)
+		local found = datatype("local _ = Font.new()")
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "error")
+		assert.eq(found[1].lintname, "wrong_argument_count")
+		assert.neq(
+			string.find(found[1].message, "Font.new needs at least 1 argument, but is called with 0", 1, true),
+			nil
+		)
+		assert.neq(found[1].target, nil)
+		assert.eq(found[1].suggestedfix, nil)
+		assert.eq(#datatype("local _ = Font.fromName()"), 1)
+	end)
+
+	suite:case("accepts every count between the minimum and the maximum, defaults included", function(assert)
+		assert.eq(#datatype('local _ = Font.new("a")'), 0)
+		assert.eq(#datatype('local _ = Font.new("a", w)'), 0)
+		assert.eq(#datatype('local _ = Font.new("a", w, s)'), 0)
+		assert.eq(#datatype("local _ = Rect.new()"), 0)
+	end)
+
+	suite:case("reports extra datatype arguments as a warning only when asked to", function(assert)
+		local src = 'local _ = Font.new("a", w, s, extra)'
+		assert.eq(#datatype(src), 0)
+		local found = datatype(src, { reportExtra = true })
+		assert.eq(#found, 1)
+		assert.eq(found[1].severity, "warning")
+		assert.neq(
+			string.find(found[1].message, "Font.new takes at most 3 arguments, but is called with 4", 1, true),
+			nil
+		)
+		local exact = datatype('local _ = Font.fromName("a", "b")', { reportExtra = true })
+		assert.neq(string.find(exact[1].message, "Font.fromName takes 1 argument, but is called with 2", 1, true), nil)
+	end)
+
+	suite:case(
+		"a count between two overloads is not reported, and the widest overload sets the maximum",
+		function(assert)
+			assert.eq(#datatype("local _ = Rect.new(1, 2, 3)", { reportExtra = true }), 0)
+			assert.eq(#datatype("local _ = Rect.new(1, 2, 3, 4, 5)", { reportExtra = true }), 1)
+		end
+	)
+
+	suite:case("a variadic datatype function has no maximum", function(assert)
+		assert.eq(#datatype("local _ = Axes.new(a, b, c, d, e, f)", { reportExtra = true }), 0)
+		assert.eq(#datatype("local _ = Faces.new(a, b, c, d, e, f)", { reportExtra = true }), 0)
+	end)
+
+	suite:case("a trailing call or ... exempts the too-few check but not the extra check", function(assert)
+		assert.eq(#datatype("local _ = Font.between(a)"), 1)
+		assert.eq(#datatype("local _ = Font.between(f())"), 0)
+		assert.eq(#datatype("local _ = Font.between(...)"), 0)
+		assert.eq(#datatype("local _ = Font.between(a, f())"), 0)
+		assert.eq(#datatype('local _ = Font.new("a", w, s, f())', { reportExtra = true }), 0)
+		assert.eq(#datatype('local _ = Font.new("a", w, s, e, f())', { reportExtra = true }), 1)
+		assert.eq(#datatype("local _ = Font.new((f()))"), 0)
+	end)
+
+	suite:case("leaves a datatype name whose docs list no parameters", function(assert)
+		assert.eq(#datatype("local _ = Vector3.new()"), 0)
+		assert.eq(#datatype("local _ = Mixed.listed()"), 0)
+	end)
+
+	suite:case("leaves a local that is not the engine's datatype, and other call forms", function(assert)
+		assert.eq(#datatype("local Font = {}\nlocal _ = Font.new()"), 0)
+		assert.eq(#datatype("local function f(Font)\n\treturn Font.new()\nend"), 0)
+		assert.eq(#datatype("local _ = theme.Font.new()"), 0)
+		assert.eq(#datatype("local _ = Font:new()"), 0)
+		assert.eq(#datatype("local _ = Nope.new()"), 0)
+		assert.eq(#datatype("local _ = Font.nope()"), 0)
+		assert.eq(#datatype("local make = Font.new\nlocal _ = make()"), 0)
+	end)
+
+	suite:case("reads datatype ranges from the bundled snapshot", function(assert)
+		assert.eq(#violations(wrongArgumentCount, "local _ = Instance.new()"), 1)
+		assert.eq(#violations(wrongArgumentCount, 'local _ = Instance.new("Part")'), 0)
+		assert.eq(#violations(wrongArgumentCount, "local _ = Color3.fromRGB()"), 0)
+	end)
 end)

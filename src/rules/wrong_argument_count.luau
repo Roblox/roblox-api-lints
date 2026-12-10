@@ -1,21 +1,27 @@
--- Calls of an engine method with a number of arguments its signature does not allow, from the parameter
--- lists in the Full API dump (a docs-only config has no argument data and reports nothing).
+-- Calls of an engine method, datatype constructor or datatype function with a number of arguments its signature does
+-- not allow. Methods come from the parameter lists in the Full API dump (a docs-only config has no argument data for
+-- them), datatypes from the parameter lists in documentation.json.
 --
 --   inst:FindFirstChild()            error: "Argument 1 missing or nil" at runtime
 --   inst:FindFirstChild("a", true, 1)   warning with options.reportExtra: the engine ignores the extra argument
 --   inst:SetAttribute("a")           fine: a Variant value may be omitted
+--   Font.new()                       error: "missing argument #1 to 'new'" at runtime
+--   Color3.fromRGB()                 fine: the docs give every parameter a default
 --
--- Extra arguments are off by default: the engine ignores them, and the dump can lag behind it (a plugin
--- passes a default to `GetFastFlag` that the dump does not list).
+-- Extra arguments are off by default: the engine ignores them for most datatypes too (`Vector3.new(1, 2, 3, 4)`), and
+-- the dump can lag behind it (a plugin passes a default to `GetFastFlag` that the dump does not list).
 --
--- Only `:` calls on a receiver that resolves to an engine class are checked. A trailing call or `...`
--- may supply any number of values, so it only exempts the too-few check.
+-- A method call is checked on a receiver that resolves to an engine class. A datatype call is `Datatype.name(...)` on
+-- the engine's global datatype, and the range is the widest any overload of that name accepts, so a count that falls
+-- between two overloads (`Rect.new(1, 2, 3)`) is not reported. A name whose docs list no parameters is not checked.
+-- A trailing call or `...` may supply any number of values, so it only exempts the too-few check.
 --
 -- A receiver known only as a lower bound (`i: Instance`) may be any subclass, and a subclass can declare
 -- the method with a different signature. The call is reported only when every declaration rejects it,
 -- and not at all if one of them is not checked (CustomLuaState).
 
 local api = require("@api")
+local datatypeCall = require("@util/datatype_call")
 local lintTypes = require("@std/commands/lint/types")
 local path = require("@std/path")
 local resolve = require("@util/resolve")
@@ -63,6 +69,17 @@ local function signaturesOf(receiver: resolve.Resolved, key: string): { Signatur
 	return found
 end
 
+local function countArguments(call: syntax.CstExprCall): (number, number, boolean)
+	local count = 0
+	local last: syntax.CstExpr? = nil
+	for _, arg in call.arguments do
+		count += 1
+		last = arg
+	end
+	local trailing = last ~= nil and (last.tag == "call" or last.tag == "vararg")
+	return count, if trailing then count - 1 else count, trailing
+end
+
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
@@ -80,6 +97,41 @@ local function lint(
 			return true
 		end
 		local func = call.func :: syntax.CstExprIndexName
+
+		local datatype, staticName = datatypeCall.staticName(call)
+		if datatype and staticName then
+			local datatypeData = api.datatype(datatype)
+			local range = datatypeData and datatypeData.args[staticName]
+			if not range then
+				return true
+			end
+			local count, fixed, trailing = countArguments(call)
+			local minArgs, maxArgs = range.minArgs, range.maxArgs
+			local problem, severity
+			if not trailing and count < minArgs then
+				problem = `{datatype}.{staticName} needs at least {plural(minArgs)}, but is called with {count}.`
+				severity = "error"
+			elseif reportExtra and maxArgs and fixed > maxArgs then
+				local takes = if minArgs == maxArgs then plural(maxArgs) else `at most {plural(maxArgs)}`
+				problem = `{datatype}.{staticName} takes {takes}, but is called with {count}.`
+				severity = "warning"
+			else
+				return true
+			end
+			table.insert(
+				violations,
+				violation(
+					name,
+					sourcepath,
+					func.indexLocation,
+					problem,
+					severity :: lintTypes.severity,
+					api.datatypeUrl(datatype)
+				)
+			)
+			return true
+		end
+
 		if func.accessor.text ~= ":" then
 			return true
 		end
@@ -97,14 +149,7 @@ local function lint(
 			return true
 		end
 
-		local count = 0
-		local last: syntax.CstExpr? = nil
-		for _, arg in call.arguments do
-			count += 1
-			last = arg
-		end
-		local trailing = last ~= nil and (last.tag == "call" or last.tag == "vararg")
-		local fixed = if trailing then count - 1 else count
+		local count, fixed, trailing = countArguments(call)
 
 		-- "few" or "many" if every declaration rejects the call the same way; nil otherwise.
 		local verdict: string? = nil
