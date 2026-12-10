@@ -1,22 +1,4 @@
--- A call that yields, inside a function the engine runs where yielding is not allowed. The thread throws
--- "thread is not yieldable" or "attempt to yield across metamethod/C-call boundary" (verified in
--- the engine). Yielding is rejected in:
---
---   a table.sort comparator                   table.sort(t, function(a, b) task.wait() ... end)
---   a string.gsub replacement function        s:gsub("x", function() part:WaitForChild("y") end)
---   a metamethod, except __call               setmetatable(t, { __index = function() task.wait() end })
---                                             function Class.__tostring(self) task.wait() end
---   a generic-for iterator function           for x in function() task.wait() end do end
---
--- Event handlers, pcall bodies, coroutines, task.spawn and BindableFunction callbacks may yield, so they
--- are not checked.
---
--- Only a call written directly in the function is reported. A helper it calls may yield too, and a nested
--- function runs in its own context, so neither is followed.
---
---   error    wait, task.wait, coroutine.yield and event:Wait() always yield
---   warning  a method the Full API dump tags `Yields` can yield (`WaitForChild` returns at once for a child
---            that exists, so it only throws when the child is missing). Needs a Full API dump.
+-- Checks for a call that yields, inside a function the engine runs where yielding is not allowed.
 
 local api = require("@api")
 local calls = require("@util/calls")

@@ -1,6 +1,4 @@
--- `Enum.Foo` must name an enum; `Enum.Foo.Bar` must name one of its items.
--- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
--- difference, since an unknown name may be real but missing from the API snapshot.
+-- Checks that `Enum.Foo` names an enum and that `Enum.Foo.Bar` names one of its items.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

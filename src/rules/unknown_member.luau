@@ -1,13 +1,4 @@
--- Members accessed on a receiver that resolves to an engine class must exist.
---
---   inst:Foo()                 error: methods can't be children
---   inst.Foo = x               error: Instances reject writes to unknown keys
---   inst.Foo                   warning, only for near-miss typos of a real
---                              member — otherwise it is a child lookup
---   inst:GetPropertyChangedSignal("Foo")   error unless Foo is a property
---
--- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
--- difference, since an unknown name may be real but missing from the API snapshot.
+-- Checks that a member accessed on an engine class exists.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

@@ -12,6 +12,7 @@ local DUMP = helpers.DUMP
 local DUMP2 = helpers.DUMP2
 local config = helpers.config
 local fixes = helpers.fixes
+local messages = helpers.messages
 
 test.suite("enum suggestions and v2 items: the cases a review found", function(suite)
 	suite:case("never suggest an item name that is not a valid identifier", function(assert)
@@ -45,5 +46,42 @@ test.suite("enum suggestions and v2 items: the cases a review found", function(s
 			dumpV2 = json.deserialize(fs.readFileToString(DUMP2)),
 		})
 		assert.eq(data.enums.Material.Old.deprecationMessage, "Old is gone.")
+	end)
+end)
+
+test.suite("unknown_enum: accept, fix and shadowing cases", function(suite)
+	suite:case("accepts real enums, items and enum methods", function(assert)
+		assert.eq(#messages(
+			unknownEnum,
+			[[
+			local a = Enum.Material.Plastic
+			local b = Enum.KeyCode.E
+			local c = Enum.Material:GetEnumItems()
+			local d = Enum.Material.Plastic.Name
+		]]
+		), 0)
+	end)
+
+	suite:case("flags unknown enum with fix", function(assert)
+		assert.eq(fixes(unknownEnum, "local a = Enum.Matrial.Plastic"), { "<none>" })
+	end)
+
+	suite:case("fixes an enum or item that differs only in case", function(assert)
+		assert.eq(
+			fixes(unknownEnum, "local a = Enum.material.Plastic\nlocal b = Enum.Material.plastic"),
+			{ "Material", "Plastic" }
+		)
+	end)
+
+	suite:case("flags unknown item with fix", function(assert)
+		assert.eq(fixes(unknownEnum, "local a = Enum.Material.Plastik"), { "<none>" })
+	end)
+
+	suite:case("flags unknown enum method", function(assert)
+		assert.eq(#messages(unknownEnum, "Enum.Material:GetItems()"), 1)
+	end)
+
+	suite:case("ignores a shadowed Enum local", function(assert)
+		assert.eq(#messages(unknownEnum, "local Enum = {}\nlocal a = Enum.Anything.Goes"), 0)
 	end)
 end)

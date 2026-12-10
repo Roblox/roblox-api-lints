@@ -1,14 +1,4 @@
--- `FromName` takes a string and `FromValue` takes a number, on any enum, as in
--- `Enum.Material:FromName("Plastic")`. A value of the other type throws (`string expected, got number`),
--- and so does a missing argument or a literal `nil`.
--- A string or number that is not an item of that enum returns nil, so that is a warning. A close item
--- name is only a hint; the fix is only a case-only difference (`"plastic"` to `"Plastic"`).
---
--- A number is not turned into a string, and a numeric string is not turned into a number. An extra
--- argument is ignored by the engine. A trailing `...` or `unpack` may be the argument, so that call
--- is left alone. A call written with `.` is left alone. `typeof` erases its operand, so a call there
--- never runs. A number is left alone when any item of that enum has no value in the data. There is
--- no fix for a wrong type or a missing argument.
+-- Checks the argument of `Enum.X:FromName` and `Enum.X:FromValue`.
 
 local api = require("@api")
 local calls = require("@util/calls")

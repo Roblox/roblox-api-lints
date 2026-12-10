@@ -87,4 +87,13 @@ test.suite("every rule", function(suite)
 			assert.neq(CASES[name], nil, `{name} has no case; add one to CASES`)
 		end
 	end)
+
+	suite:case("every rule has a doc page and a test file", function(assert)
+		for name, alias in ruleNames() do
+			local docPath = `{FOLDERS[alias]}/{name}.md`
+			assert.eq(fs.exists(docPath), true, `{name} has no doc page at {docPath}`)
+			local testPath = `tests/{name}.test.luau`
+			assert.eq(fs.exists(testPath), true, `{name} has no test file at {testPath}`)
+		end
+	end)
 end)

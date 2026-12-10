@@ -662,7 +662,7 @@ end)
 -- Every case below is a real leak the rule does not report today, because telling it apart from the exempt cases
 -- above needs more analysis than the rule does. They assert 0 on purpose: the rule favors missing a leak over
 -- reporting a connect that is fine. When one of these starts being found, this test fails; move the case into the
--- suite above and change its count to 1. The plan for each is in the header of src/rules/connect_in_loop.luau.
+-- suite above and change its count to 1. The plan for each is in #37 and #38.
 test.suite("connect_in_loop known gaps", function(suite)
 	suite:case("misses a connect in an event handler that fires repeatedly", function(assert)
 		assert.eq(#check('game:GetService("RunService").Heartbeat:Connect(function() part.Touched:Connect(f) end)'), 0)

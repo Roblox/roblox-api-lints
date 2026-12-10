@@ -1,11 +1,4 @@
--- Flags members the script's security context can't access.
---
--- options.context: "game" (default) | "plugin" | "commandbar"
--- options.allowed: explicit list of security levels, overrides `context`.
---
--- A member that is the guarded part of a `pcall` or `xpcall` is not reported: `pcall(function() ... end)` (calls in
--- that function, not in a function nested in it) and `pcall(obj.Method, obj, ...)` (a method only: a property is read before `pcall` starts). The author expects it to fail
--- where the permission is missing, as when probing for a feature or an internal-only component.
+-- Checks for a member that the script's security context cannot access.
 
 local api = require("@api")
 local guarded = require("@util/guarded")

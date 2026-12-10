@@ -1,18 +1,4 @@
--- `Color3.new(r, g, b)` takes components from 0 to 1. A number literal outside that range is almost always a 0 to 255
--- value meant for `Color3.fromRGB`, and it does not raise an error: it just does not give the color that was written.
---
---   Color3.new(255, 0, 0)         warning: fixed to Color3.fromRGB(255, 0, 0)
---   Color3.new(1, 0, 0)           fine: red
---   Color3.new(0.5, 0.5, 0.5)     fine
---
--- Only a number literal is judged, so `Color3.new(r, g, b)` with variables is left alone. The fix renames `new` to
--- `fromRGB`, and is offered only when all three arguments are whole-number literals from 0 to 255 and at least one is
--- above 25. A value above 1 can be deliberate (a brighter-than-white component), so the fix is a suggestion for the
--- common mistake, not a certainty, and a small overbright value or one that does not fit 0 to 255 gets the message
--- without a fix. Only the first three arguments are components, so an extra fourth one is not judged.
---
--- It is a `warning` because what the engine does with an out-of-range component has not been verified for this rule:
--- the message only states the documented range.
+-- Checks for `Color3.new` called with a number literal outside the range 0 to 1.
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

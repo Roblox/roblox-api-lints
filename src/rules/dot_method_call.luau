@@ -1,12 +1,4 @@
--- An engine method called with `.` instead of `:` throws "Expected ':' not '.' calling member function X".
---
---   part.Destroy()                      error, fixed to part:Destroy()
---   part.FindFirstChild("x")            error: "x" cannot be the instance
---   workspace.Raycast(Vector3.zero, d)  error: a Vector3 cannot be the instance
---   part.FindFirstChild(part, "x")      fine: the receiver is passed as self
---
--- When the first argument could be an instance (`a.Method(b)`, `Instance.new("Part")`), the call is left alone.
--- A receiver known only as a lower bound is also checked against its subclasses' methods.
+-- Checks for an engine method called with `.` instead of `:`.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

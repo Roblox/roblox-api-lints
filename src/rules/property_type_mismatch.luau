@@ -1,14 +1,4 @@
--- Assigning a literal of the wrong type to an engine property, from the value types in the Full API dump
--- (a docs-only config has no type data and reports nothing).
---
---   part.Size = 5            error: "Unable to assign property Size. Vector3 expected, got number"
---   part.Name = true         error
---   part.Parent = "x"        error
---   part.Material = "Plastc" error: not an item of Enum.Material (`"Plastic"` is accepted)
---   part.Transparency = true warning: the engine warns and stores 0
---
--- Only plain assignments whose right side is a literal are checked, to a property reached through a
--- receiver that resolves to an engine class. See src/util/valuecheck.luau for what each type accepts.
+-- Checks for a literal of the wrong type assigned to an engine property.
 
 local api = require("@api")
 local declarations = require("@util/declarations")

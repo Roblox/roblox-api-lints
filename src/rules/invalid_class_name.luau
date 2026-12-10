@@ -1,11 +1,4 @@
--- Class-name string arguments must name a real class of the right kind:
---   Instance.new("X")         creatable class
---   game:GetService("X")      service
---   inst:IsA("X"), inst:FindFirstChildOfClass("X"), ...   any class
--- Method forms are only checked when the receiver resolves to an engine class,
--- since user objects commonly define their own `IsA`.
--- A close name is only a hint in the message ("Did you mean"); the autofix is only for a case-only
--- difference, since an unknown name may be real but missing from the API snapshot.
+-- Checks that a class name passed as a string names a real class of the right kind.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

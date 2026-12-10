@@ -1,23 +1,4 @@
--- `Instance:WaitForChild(name)` with no timeout waits forever when the child never appears. The engine only prints
--- "Infinite yield possible on 'X:WaitForChild("name")'" after five seconds and keeps the thread suspended, so a
--- misspelled name, a child that was removed or one a server never replicates hangs the script silently.
---
---   local gui = player:WaitForChild("PlayerGui")           info: waits forever if PlayerGui never arrives
---   local gui = player:WaitForChild("PlayerGui", 10)       fine: gives up after 10 seconds and returns nil
---
--- A call is reported when it has exactly one argument. Any second argument counts as a timeout, even a variable or
--- `nil`. There is no fix: how long to wait, and what to do on a nil result, is the author's call.
--- `script:WaitForChild("Module")` is left alone: a script's own children ship with it.
---
--- The receiver does not have to be resolved. Most are not (an untyped parameter, `local x = helper()`), and no other
--- object has a method of this name in practice. `ruleconfigs = { wait_for_child_no_timeout = { options = {
--- resolvedOnly = true } } }` reports only receivers known to be an Instance.
---
--- This is a robustness hint, not a bug: waiting forever is correct for a child that is guaranteed to arrive (a
--- sibling module, a child the same script creates), so it is `info`, and it is off until asked for: most code that
--- waits does so on purpose, so the hint is noise unless a project wants to audit its waits. That is why it lives in
--- optional_rules: add this file to lute's `rulepaths` to turn it on, and raise it with
--- `ruleconfigs = { wait_for_child_no_timeout = { severity = "warning" } }`.
+-- Checks for `Instance:WaitForChild` called with no timeout.
 
 local api = require("@api")
 local calls = require("@util/calls")

@@ -1,9 +1,4 @@
--- Assigning a documented datatype constant or function throws `attempt to modify a readonly table`:
--- `Vector3.zero = v`, `Vector3.one += Vector3.one`, `function Vector3.new()`, `Vector3["zero"] = v`.
---
--- The names are the docs' statics: constants, constructors and functions. A bracket write counts when the key is a
--- string literal. An unknown name (`Vector3.foo = 1`) is left to unknown_datatype_member, and so is an instance
--- property such as `Vector3.X`. A local with the datatype's name is a different table. There is no fix.
+-- Checks for assignments to a constant or function of an engine datatype, such as `Vector3.zero`.
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")
