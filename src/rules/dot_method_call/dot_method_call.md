@@ -15,6 +15,7 @@ A method called with `.` does not receive the instance, so the engine throws `Ex
 `dot_method_call` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 part.Destroy()
 part.FindFirstChild("x")
 workspace.Raycast(Vector3.zero, Vector3.zero)

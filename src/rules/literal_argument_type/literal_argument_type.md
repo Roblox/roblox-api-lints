@@ -17,6 +17,7 @@ The parameter types come from the Full API dump. A docs-only config has no type 
 `literal_argument_type` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 part:FindFirstChild("a", "x")  -- error: Unable to cast string to bool
 part:IsDescendantOf("x")       -- error: Unable to cast value to Object
 workspace:Raycast(1, v)        -- error: Unable to cast double to Vector3
@@ -26,6 +27,7 @@ part:FindFirstChild({})        -- warning: the engine warns and passes it on
 A number for a string parameter is fine, since the engine converts it:
 
 ```luau
+local part = Instance.new("Part")
 part:FindFirstChild(5)
 ```
 

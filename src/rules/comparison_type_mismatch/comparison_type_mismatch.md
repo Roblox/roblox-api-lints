@@ -17,6 +17,7 @@ The property's type comes from the Full API dump. A docs-only config has no type
 `comparison_type_mismatch` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 local a = part.Material == "Plastic"  -- an EnumItem never equals a string or a number
 local b = part.Name == 5
 local c = part.Anchored == "true"

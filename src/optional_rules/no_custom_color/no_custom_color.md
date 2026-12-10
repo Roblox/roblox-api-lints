@@ -14,6 +14,8 @@ To turn the rule on, add `optional_rules/no_custom_color` to `rulepaths`.
 
 ## Example violations
 
+`no_custom_color` will report the following:
+
 ```luau
 local a = Color3.new(1, 0, 0)
 local b = Color3.fromRGB(255, 0, 0)
