@@ -56,8 +56,10 @@ export type Class = {
 
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
 
+export type StaticKind = "constructor" | "constant" | "function"
+
 export type Datatype = {
-	static: Map<string>,
+	static: Map<StaticKind>,
 	instance: Map<boolean>,
 	returns: Map<boolean>,
 }
@@ -496,7 +498,7 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	for name, dt in entries(docs.datatypes) do
 		-- `properties` mixes static constants (Vector3.zero) with instance
 		-- properties (Vector3.X); the constants are in `static`, so they are not listed as instance members.
-		local static: Map<string> = {}
+		local static: Map<StaticKind> = {}
 		local returns: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
