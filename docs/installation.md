@@ -4,7 +4,7 @@
 
 ## 1. Install Lute
 
-Install [Lute](https://lute.luau.org/) **1.0.1 nightly 20260820 or newer** from [Lute releases](https://github.com/luau-lang/lute/releases), or pin it with [Foreman](https://github.com/Roblox/foreman) in `foreman.toml`:
+Install [Lute](https://lute.luau.org/) [`1.0.1-nightly.20260820`](https://github.com/luau-lang/lute/releases/tag/v1.0.1-nightly.20260820) or newer from the [Lute releases](https://github.com/luau-lang/lute/releases) page, or pin it with [Foreman](https://github.com/Roblox/foreman) in `foreman.toml`:
 
 ```toml
 [tools]
@@ -59,7 +59,7 @@ lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 
 Create or update `.config.luau` at the root of your project and point `rulepaths` at the installed `rules` directory. Add individual files from `optional_rules/` for any optional rules you want enabled:
 
-```luau
+```lua
 return {
 	lute = {
 		lint = {
