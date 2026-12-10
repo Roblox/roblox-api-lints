@@ -12,6 +12,30 @@ local visitor = require("@std/syntax/visitor")
 
 local name = "deprecated_api"
 
+-- "<what> is deprecated.", followed by the docs' message. Most docs messages say again that the API is deprecated,
+-- and many end by saying to use the replacement instead, so the message never repeats either:
+-- - "This function is a deprecated variant of X which should be used instead." becomes "Use X instead."
+-- - "This property is deprecated in favor of X." continues the first sentence: "<what> is deprecated in favor of X."
+-- - any other message that says "deprecated" stands on its own after the name: "<what>: <message>".
+local function describe(what: string, message: string?): string
+	if not message then
+		return `{what} is deprecated.`
+	end
+	local variantOf = message:match("^This [%a ]-is a deprecated variant of (.-),? which should be used[%a ]*%.$")
+		or message:match("^This deprecated %a+ is a variant of (.-),? which should be used[%a ]*%.$")
+	if variantOf then
+		return `{what} is deprecated. Use {variantOf} instead.`
+	end
+	local rest = message:match("^This %a+ is deprecated(.*)$") or message:match("^This %a+ has been deprecated(.*)$")
+	if rest then
+		return `{what} is deprecated{(rest:gsub("^%s+%.", "."))}`
+	end
+	if message:lower():find("deprecat", 1, true) then
+		return `{what}: {message}`
+	end
+	return `{what} is deprecated. {message}`
+end
+
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
@@ -28,17 +52,12 @@ local function lint(
 		target: string,
 		fix: { location: syntax.Span, fix: string }?
 	)
-		local v = violation(
-			name,
-			sourcepath,
-			location,
-			`{what} is deprecated.{if message then " " .. message else ""}{if fix
-				then ` Use '{fix.fix}' instead.`
-				else ""}`,
-			"warning",
-			target,
-			fix
-		)
+		local text = describe(what, message)
+		-- Most docs messages already name the replacement the fix renames to.
+		if fix and not string.find(text, fix.fix, 1, true) then
+			text ..= ` Use '{fix.fix}' instead.`
+		end
+		local v = violation(name, sourcepath, location, text, "warning", target, fix)
 		v.tags = { "deprecated" }
 		table.insert(violations, v)
 	end

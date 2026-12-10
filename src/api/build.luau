@@ -130,6 +130,9 @@ local function list(t: any): { any }
 	return out
 end
 
+-- The prefixes of the docs' link syntax, as in `Class.Instance.Archivable` or `Enum.Material`.
+local DOC_LINK_KINDS = table.freeze({ Class = true, Enum = true, Datatype = true, Global = true, Library = true })
+
 local function firstSentence(message: string?): string?
 	if not message or message == "" then
 		return nil
@@ -137,6 +140,11 @@ local function firstSentence(message: string?): string?
 	local flat = message:gsub("%s+", " "):gsub("^ ", "")
 	-- Doc cross-references look like `Class.Instance.Archivable`; keep the API name.
 	flat = flat:gsub("`%a+%.([%w_.:()]+)`", "%1"):gsub("`([^`]+)`", "%1")
+	-- A link with its own text, `Class.CylinderMesh|CylinderMeshes`, shows only the text on the docs site, and the
+	-- sentence is written around that text. Some targets are wrong (`Class.TextLabel|TextSize`) where the text is right.
+	flat = flat:gsub("%f[%a](%a+)%.[%w_.:()]+|", function(kind: string): string?
+		return if DOC_LINK_KINDS[kind] then "" else nil
+	end)
 	return flat:match("^(.-%.)%s") or flat
 end
 

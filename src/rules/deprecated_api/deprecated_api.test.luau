@@ -115,3 +115,47 @@ test.suite("deprecated_api: fixes, counts and tags", function(suite)
 		assert.eq(v[1].tags, { "deprecated" })
 	end)
 end)
+
+test.suite("deprecated_api: messages", function(suite)
+	local function message(src: string): string
+		local found = violations(deprecatedApi, src)
+		assert(#found == 1, `expected one report for {src}, got {#found}`)
+		return found[1].message
+	end
+
+	suite:case("say what to use once when the docs call it a deprecated variant", function(assert)
+		assert.eq(
+			message("local p = game:GetService('Players')\nprint(p:getPlayers())"),
+			"Players.getPlayers is deprecated. Use Players:GetPlayers() instead."
+		)
+		assert.eq(
+			message("local c = Instance.new('Camera')\nprint(c.focus)"),
+			"Camera.focus is deprecated. Use Focus instead."
+		)
+	end)
+
+	suite:case("continue the docs' own 'This property is deprecated' sentence", function(assert)
+		assert.eq(
+			message("local t = Instance.new('TextLabel')\nprint(t.FontSize)"),
+			"TextLabel.FontSize is deprecated in favor of TextSize which is an integer and not an enum and thus offers far more options for sizes."
+		)
+		assert.eq(
+			message("local m = Instance.new('CylinderMesh')"),
+			"Class CylinderMesh is deprecated, and CylinderMeshes are no longer supported."
+		)
+	end)
+
+	suite:case("put any other message that says deprecated after the name", function(assert)
+		assert.eq(
+			message("local w = Instance.new('FloorWire')"),
+			"Class FloorWire: The FloorWire object has been deprecated and should not be used in new work."
+		)
+	end)
+
+	suite:case("show a docs link as its text, and leave out the fix's name when the docs give it", function(assert)
+		assert.eq(
+			message("plugin:ImportFbxRig()"),
+			"Plugin.ImportFbxRig is deprecated. This method has been superseded by ImportFbxRigAsync()."
+		)
+	end)
+end)
