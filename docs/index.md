@@ -6,7 +6,7 @@ Every rule has a page under Rules. Each page says what the rule checks, why, and
 
 ## Turning rules on
 
-Point `rulepaths` at the `rules` folder to turn on every default rule. An optional rule is off until a project lists its file:
+Point `rulepaths` at the `rules` folder to turn on every default rule. An optional rule is off until a project lists its folder:
 
 ```luau
 rulepaths = {

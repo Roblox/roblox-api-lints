@@ -6,7 +6,7 @@ the live engine build. The API snapshot is regenerated per engine release.
 
 ## Rules
 
-Each rule is a folder in `src/rules` or `src/optional_rules`, with a `<name>.md` page beside its code that says what it reports and leaves alone, what its fix does and what options it takes. An **optional** rule is off until a project lists its file (see below).
+Each rule is a folder in `src/rules` or `src/optional_rules`, with a `<name>.md` page beside its code that says what it reports and leaves alone, what its fix does and what options it takes. An **optional** rule is off until a project lists its folder (see below).
 
 | Rule | Severity | Checks |
 |---|---|---|
@@ -58,7 +58,7 @@ Use it for code that is meant to use old APIs, such as compat shims, migration f
 The rules use lute's own switches; no rule has an option for this.
 
 - **Default rules** live in `rules/`, and pointing `rulepaths` at that folder turns all of them on.
-- **Optional rules** live in `optional_rules/`. They are too noisy to be on everywhere, so they are off until a project lists the file (the table marks them "optional"):
+- **Optional rules** live in `optional_rules/`. They are too noisy to be on everywhere, so they are off until a project lists the folder (the table marks them "optional"):
 
   ```luau
   rulepaths = {
