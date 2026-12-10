@@ -6,40 +6,40 @@ the live engine build. The API snapshot is regenerated per engine release.
 
 ## Rules
 
-Each rule has a `.md` page next to its source file (`src/rules` or `src/optional_rules`) that says what it reports and leaves alone, what its fix does and what options it takes. An **optional** rule is off until a project lists its file (see below).
+Each rule is a folder in `src/rules` or `src/optional_rules`, with a `<name>.md` page beside its code that says what it reports and leaves alone, what its fix does and what options it takes. An **optional** rule is off until a project lists its folder (see below).
 
 | Rule | Severity | Checks |
 |---|---|---|
-| [`unknown_enum`](src/rules/unknown_enum.md) | error | that `Enum.Foo` names an enum and that `Enum.Foo.Bar` names one of its items |
-| [`enum_from_argument`](src/rules/enum_from_argument.md) | error, warning | the argument of `Enum.X:FromName` and `Enum.X:FromValue` |
-| [`invalid_class_name`](src/rules/invalid_class_name.md) | error | that a class name passed as a string names a real class of the right kind |
-| [`instance_new_parent_argument`](src/rules/instance_new_parent_argument.md) | info | for `Instance.new` called with a parent as its second argument |
-| [`unknown_member`](src/rules/unknown_member.md) | error, warning | that a member accessed on an engine class exists |
-| [`unknown_datatype_member`](src/rules/unknown_datatype_member.md) | error | that a static accessed on an engine datatype or a library exists, such as `Vector3.new`, `CFrame.identity`, `task.wait` or `math.pi` |
-| [`suspicious_udim2_new`](src/rules/suspicious_udim2_new.md) | warning | for `UDim2.new` called with one, two or three arguments |
-| [`color3_new_out_of_range`](src/rules/color3_new_out_of_range.md) | warning | for `Color3.new` called with a number literal outside the range 0 to 1 |
-| [`deprecated_api`](src/rules/deprecated_api.md) | warning | for deprecated classes, members, enum items, and global or library functions such as `wait`, `spawn` and `delay` |
-| [`prefer_canonical_case`](src/rules/prefer_canonical_case.md) | info, error | for a member written with a lowercase first letter |
-| [`prefer_enum_item`](src/rules/prefer_enum_item.md) | info | for an enum item written as a string where the engine takes the enum |
-| [`prefer_udim2_from_scale_or_offset`](src/rules/prefer_udim2_from_scale_or_offset.md) | info | for `UDim2.new` where the scale pair or the offset pair is the literal `0` |
-| [`assign_to_readonly`](src/rules/assign_to_readonly.md) | error | for assignments to an engine property that the API dump marks `ReadOnly` |
-| [`assign_to_datatype`](src/rules/assign_to_datatype.md) | error | for assignments to a constant or function of an engine datatype, such as `Vector3.zero` |
-| [`assign_to_library_property`](src/rules/assign_to_library_property.md) | error | for assignments to a property of a Luau library, such as `math.pi` |
-| [`changed_event_single_property`](src/rules/changed_event_single_property.md) | info | for a `Changed` callback that only acts on one property by name |
-| [`connect_in_loop`](src/rules/connect_in_loop.md) | warning, info | for an engine event connected on every iteration of a loop, with the connection thrown away |
-| [`not_scriptable_member`](src/rules/not_scriptable_member.md) | error | for use of a member that the API dump tags `NotScriptable` |
-| [`dot_method_call`](src/rules/dot_method_call.md) | error | for an engine method called with `.` instead of `:` |
-| [`unsafe_in_parallel`](src/rules/unsafe_in_parallel.md) | error | for a member used in a parallel phase that its thread safety does not allow |
-| [`property_type_mismatch`](src/rules/property_type_mismatch.md) | error, warning | for a literal of the wrong type assigned to an engine property |
-| [`literal_argument_type`](src/rules/literal_argument_type.md) | error, warning | for a literal passed to a method parameter that cannot take it |
-| [`wrong_argument_count`](src/rules/wrong_argument_count.md) | error, warning | for a call of an engine method with a number of arguments its signature does not allow |
-| [`comparison_type_mismatch`](src/rules/comparison_type_mismatch.md) | error | for a property compared with a literal of another type |
-| [`yield_in_unyieldable`](src/rules/yield_in_unyieldable.md) | error, warning | for a call that yields, inside a function the engine runs where yielding is not allowed |
-| [`unused_return_value`](src/rules/unused_return_value.md) | warning | for a statement that calls a function which only builds and returns a value, and throws the value away |
-| [`wait_for_child_no_timeout`](src/optional_rules/wait_for_child_no_timeout.md) | info, **optional** | for `Instance:WaitForChild` called with no timeout |
-| [`service_via_dot`](src/rules/service_via_dot.md) | info | for a service read as a child of `game` instead of through `game:GetService` |
-| [`services_at_top`](src/optional_rules/services_at_top.md) | info, **optional** | that services are declared once, at the top of the file, in alphabetical order |
-| [`restricted_security`](src/rules/restricted_security.md) | error | for a member that the script's security context cannot access |
+| [`unknown_enum`](src/rules/unknown_enum/unknown_enum.md) | error | that `Enum.Foo` names an enum and that `Enum.Foo.Bar` names one of its items |
+| [`enum_from_argument`](src/rules/enum_from_argument/enum_from_argument.md) | error, warning | the argument of `Enum.X:FromName` and `Enum.X:FromValue` |
+| [`invalid_class_name`](src/rules/invalid_class_name/invalid_class_name.md) | error | that a class name passed as a string names a real class of the right kind |
+| [`instance_new_parent_argument`](src/rules/instance_new_parent_argument/instance_new_parent_argument.md) | info | for `Instance.new` called with a parent as its second argument |
+| [`unknown_member`](src/rules/unknown_member/unknown_member.md) | error, warning | that a member accessed on an engine class exists |
+| [`unknown_datatype_member`](src/rules/unknown_datatype_member/unknown_datatype_member.md) | error | that a static accessed on an engine datatype or a library exists, such as `Vector3.new`, `CFrame.identity`, `task.wait` or `math.pi` |
+| [`suspicious_udim2_new`](src/rules/suspicious_udim2_new/suspicious_udim2_new.md) | warning | for `UDim2.new` called with one, two or three arguments |
+| [`color3_new_out_of_range`](src/rules/color3_new_out_of_range/color3_new_out_of_range.md) | warning | for `Color3.new` called with a number literal outside the range 0 to 1 |
+| [`deprecated_api`](src/rules/deprecated_api/deprecated_api.md) | warning | for deprecated classes, members, enum items, and global or library functions such as `wait`, `spawn` and `delay` |
+| [`prefer_canonical_case`](src/rules/prefer_canonical_case/prefer_canonical_case.md) | info, error | for a member written with a lowercase first letter |
+| [`prefer_enum_item`](src/rules/prefer_enum_item/prefer_enum_item.md) | info | for an enum item written as a string where the engine takes the enum |
+| [`prefer_udim2_from_scale_or_offset`](src/rules/prefer_udim2_from_scale_or_offset/prefer_udim2_from_scale_or_offset.md) | info | for `UDim2.new` where the scale pair or the offset pair is the literal `0` |
+| [`assign_to_readonly`](src/rules/assign_to_readonly/assign_to_readonly.md) | error | for assignments to an engine property that the API dump marks `ReadOnly` |
+| [`assign_to_datatype`](src/rules/assign_to_datatype/assign_to_datatype.md) | error | for assignments to a constant or function of an engine datatype, such as `Vector3.zero` |
+| [`assign_to_library_property`](src/rules/assign_to_library_property/assign_to_library_property.md) | error | for assignments to a property of a Luau library, such as `math.pi` |
+| [`changed_event_single_property`](src/rules/changed_event_single_property/changed_event_single_property.md) | info | for a `Changed` callback that only acts on one property by name |
+| [`connect_in_loop`](src/rules/connect_in_loop/connect_in_loop.md) | warning, info | for an engine event connected on every iteration of a loop, with the connection thrown away |
+| [`not_scriptable_member`](src/rules/not_scriptable_member/not_scriptable_member.md) | error | for use of a member that the API dump tags `NotScriptable` |
+| [`dot_method_call`](src/rules/dot_method_call/dot_method_call.md) | error | for an engine method called with `.` instead of `:` |
+| [`unsafe_in_parallel`](src/rules/unsafe_in_parallel/unsafe_in_parallel.md) | error | for a member used in a parallel phase that its thread safety does not allow |
+| [`property_type_mismatch`](src/rules/property_type_mismatch/property_type_mismatch.md) | error, warning | for a literal of the wrong type assigned to an engine property |
+| [`literal_argument_type`](src/rules/literal_argument_type/literal_argument_type.md) | error, warning | for a literal passed to a method parameter that cannot take it |
+| [`wrong_argument_count`](src/rules/wrong_argument_count/wrong_argument_count.md) | error, warning | for a call of an engine method with a number of arguments its signature does not allow |
+| [`comparison_type_mismatch`](src/rules/comparison_type_mismatch/comparison_type_mismatch.md) | error | for a property compared with a literal of another type |
+| [`yield_in_unyieldable`](src/rules/yield_in_unyieldable/yield_in_unyieldable.md) | error, warning | for a call that yields, inside a function the engine runs where yielding is not allowed |
+| [`unused_return_value`](src/rules/unused_return_value/unused_return_value.md) | warning | for a statement that calls a function which only builds and returns a value, and throws the value away |
+| [`wait_for_child_no_timeout`](src/optional_rules/wait_for_child_no_timeout/wait_for_child_no_timeout.md) | info, **optional** | for `Instance:WaitForChild` called with no timeout |
+| [`service_via_dot`](src/rules/service_via_dot/service_via_dot.md) | info | for a service read as a child of `game` instead of through `game:GetService` |
+| [`services_at_top`](src/optional_rules/services_at_top/services_at_top.md) | info, **optional** | that services are declared once, at the top of the file, in alphabetical order |
+| [`restricted_security`](src/rules/restricted_security/restricted_security.md) | error | for a member that the script's security context cannot access |
 
 ### Skipping files for one rule
 
@@ -58,12 +58,12 @@ Use it for code that is meant to use old APIs, such as compat shims, migration f
 The rules use lute's own switches; no rule has an option for this.
 
 - **Default rules** live in `rules/`, and pointing `rulepaths` at that folder turns all of them on.
-- **Optional rules** live in `optional_rules/`. They are too noisy to be on everywhere, so they are off until a project lists the file (the table marks them "optional"):
+- **Optional rules** live in `optional_rules/`. They are too noisy to be on everywhere, so they are off until a project lists the folder (the table marks them "optional"):
 
   ```luau
   rulepaths = {
   	"./Packages/_Index/RobloxApiLints/RobloxApiLints/rules",
-  	"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout.luau",
+  	"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout",
   },
   ```
 
@@ -174,14 +174,14 @@ enum items, show up only there).
 ## Develop
 
 ```sh
-lute test tests
+lute test src tests
 lute lint --no-default-lints -r src/rules <paths...>
 ```
 
-Tests live one file per rule or topic in `tests/`, so adding a rule touches only its own file:
-`tests/<rule_name>.test.luau` holds a rule's tests, `tests/data_*.test.luau` cover how the API data is built,
+Each rule's tests sit beside its code, in `src/rules/<name>/<name>.test.luau` or `src/optional_rules/<name>/<name>.test.luau`. `tests/` holds the tests of shared code, one file per topic:
+`tests/data_*.test.luau` cover how the API data is built,
 configured and merged, and `tests/helpers.luau` has the shared helpers (`violations`, `config`, `docsOnly`,
-the fixture paths). To add a rule, copy a small one such as `tests/assign_to_readonly.test.luau`.
+the fixture paths). To add a rule, copy a small one such as `src/rules/assign_to_readonly/`.
 
 ## License
 

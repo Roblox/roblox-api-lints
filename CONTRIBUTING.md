@@ -13,7 +13,7 @@ You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary f
 ## Tests
 
 ```sh
-lute test tests
+lute test src tests
 ```
 
 CI also checks formatting and lint. `stylua` is pinned in `foreman.toml`. `src/api/generated.luau` is left to the generator.
@@ -25,7 +25,7 @@ lute lint -c lint.config.luau .
 
 That lint runs Lute's default rules and the rules in `src/rules` and `src/optional_rules`. The config is not named `.config.luau`, because this repo already has a `.luaurc` and Luau refuses to load aliases when both sit in the same directory. `tests/fixtures/smoke.luau` is a sample of code those rules should flag, so lint skips it.
 
-Each rule has its own `tests/<rule>.test.luau`, and `tests/helpers.luau` holds the shared setup. A new rule needs its tests, a docs page (see "Rule docs"), a row in the README's rules table, and a check that each behavior it reports is real: the rules only report what the engine rejects, so verify a new rule's claims by running the code in the engine, not by reading the API data.
+Each rule's tests sit beside its code in `src/rules/<name>/<name>.test.luau` (or `src/optional_rules/`), and `tests/helpers.luau` holds the shared setup. A new rule needs its tests, a docs page (see "Rule docs"), a row in the README's rules table, and a check that each behavior it reports is real: the rules only report what the engine rejects, so verify a new rule's claims by running the code in the engine, not by reading the API data.
 
 ## Updating the API snapshot
 
@@ -40,7 +40,7 @@ Commit the result with the change that needs it. The generated diff is the API c
 
 ## Rules
 
-A rule lives in `src/rules/<name>.luau` and exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly.luau` first. Report only what you are sure is wrong. Put a "did you mean" in the message, and attach a `suggestedfix` only when it is certain: a case-insensitive exact match or a `replacement.dropIn` rename. A fuzzy guess is a hint, not a fix, because a name unknown to the snapshot is often real (see `suggest` below).
+A rule is a folder `src/rules/<name>/` whose `init.luau` exports `{ name, lint }`. Read an existing small rule such as `src/rules/assign_to_readonly/init.luau` first. Report only what you are sure is wrong. Put a "did you mean" in the message, and attach a `suggestedfix` only when it is certain: a case-insensitive exact match or a `replacement.dropIn` rename. A fuzzy guess is a hint, not a fix, because a name unknown to the snapshot is often real (see `suggest` below).
 
 ### Cases every rule runs into
 
@@ -64,7 +64,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 | An autofix that renames a deprecated member to the dump's preferred name | `FontSize` -> `TextSize` (enum vs number), `RemoveSelectionGroup` -> `SelectionGroup` (another class), `FindPartOnRay` -> `Raycast` (other arguments) | `replacement.dropIn(className, writtenName, member)`: only the same kind, arguments, types and yielding on the same class get a fix, plus the engine's own lowercase alias of a member (`brickColor` -> `BrickColor`), which is renamed whatever its type |
 | A "did you mean" for an unknown name | `Instance.new("ProcessService")` is a real internal class, not `PlacesService`; `Instance.new("part")` is `Part` | `suggest(name, candidates)` returns the closest name and whether it is certain (a case-insensitive exact match); put the name in the message, and attach a `suggestedfix` only when certain |
 | A file the user excluded | `ruleconfigs = { rule = { ignores = { "**/*.story.lua" } } }` | Nothing: lute skips the file before the rule runs. Do not add a rule option for it |
-| A rule that should be off unless a config turns it on | `rulepaths = { ".../optional_rules/rule.luau" }` | Put the rule in `src/optional_rules/` instead of `src/rules/`. No rule option: lute loads only what `rulepaths` lists, and `ruleconfigs = { rule = { off = true } }` turns any rule off. Every rule, optional or not, needs a `CASES` entry in `tests/every_rule.test.luau` |
+| A rule that should be off unless a config turns it on | `rulepaths = { ".../optional_rules/rule" }` | Put the rule in `src/optional_rules/` instead of `src/rules/`. No rule option: lute loads only what `rulepaths` lists, and `ruleconfigs = { rule = { off = true } }` turns any rule off. Every rule needs its folder with `init.luau`, `<name>.md` and `<name>.test.luau`; `tests/every_rule.test.luau` fails otherwise. |
 
 ### What a rule's tests cover
 
@@ -74,14 +74,14 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 
 ### Rule docs
 
-Each rule has a page next to its source file (`src/rules/<name>.md` or `src/optional_rules/<name>.md`), listed in the `nav` of `mkdocs.yml`. The pages follow the layout of lute's own rule pages (`docs/cli/lint` in luau-lang/lute), and `tests/rule_docs.test.luau` enforces it:
+Each rule has a page in its folder (`src/rules/<name>/<name>.md` or `src/optional_rules/<name>/<name>.md`), listed in the `nav` of `mkdocs.yml`. The pages follow the layout of lute's own rule pages (`docs/cli/lint` in luau-lang/lute), and `tests/rule_docs.test.luau` enforces it:
 
 - A `# <name>` heading, a blank line, and one sentence that starts "This lint rule checks".
 - A facts table with the severities the rule reports and whether it is `on` or `off` by default. A rule in `src/optional_rules` is `off`.
 - `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Not reported` (what it leaves alone and why), `## Autofix`, `## Options`.
 - `## Autofix` is present when the rule code offers a fix, and `## Options` when it reads `options`.
 
-The rule file keeps a one-line summary comment at the top. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.
+The rule's `init.luau` keeps a one-line summary comment at the top. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.
 
 ## Releases
 

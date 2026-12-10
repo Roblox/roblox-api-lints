@@ -1,5 +1,5 @@
 --!strict
--- Shared setup for the rule and data tests. Paths are relative to the repository root, where `lute test tests` runs.
+-- Shared setup for the rule and data tests. Paths are relative to the repository root, where `lute test src tests` runs.
 
 local parser = require("@std/syntax/parser")
 local path = require("@std/path")
