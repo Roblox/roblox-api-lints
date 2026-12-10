@@ -37,7 +37,7 @@ for i = 1, 3 do
 end
 ```
 
-## Known gaps
+## Not reported
 
 A connect is reported only when all of these hold.
 
@@ -54,9 +54,3 @@ Also left alone:
 - `Once`, which disconnects itself.
 
 A call statement to a `local function` that is never reassigned is followed one call deep, as if its body were in the loop. Its parameters and locals count as new on each call, a `return` ends only the call, and a connection it stores is left alone, since the caller may read it.
-
-Real leaks that cannot yet be told from a case that is fine (pinned in `tests/connect_in_loop.test.luau` under `connect_in_loop known gaps`, in rough order of value and of how safe they are to add):
-
-1. A connect in an event handler that fires repeatedly (`Heartbeat`, `RenderStepped`, `Changed`, `InputChanged`, `PlayerAdded`) ([#37](https://github.com/Roblox/roblox-api-lints/issues/37)). The loop is the event, so this needs a list of events known to fire more than once, and the same same-receiver and one-shot-guard checks.
-2. A property chain or child lookup that does not change (`workspace.CurrentCamera.Changed`, `player.PlayerGui.ChildAdded`) ([#38](https://github.com/Roblox/roblox-api-lints/issues/38)). This needs a per-property answer for whether it can be replaced, which the API dump does not have. Alternatively it could be trusted when the loop body never yields, since nothing else can replace it between passes.
-3. A service named by a variable, or a receiver behind a function call or table index. This needs type information that lint rules do not have, so it is likely never.

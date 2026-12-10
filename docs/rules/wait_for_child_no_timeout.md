@@ -26,7 +26,7 @@ You should instead do:
 local gui = player:WaitForChild("PlayerGui", 10)
 ```
 
-## Known gaps
+## Not reported
 
 - A call with a second argument. Any second argument counts as a timeout, even a variable or `nil`.
 - `script:WaitForChild("Module")`, since a script's own children ship with it.

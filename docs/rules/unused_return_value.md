@@ -31,7 +31,7 @@ Instance.new("Part", parent)
 return Vector3.new()
 ```
 
-## Known gaps
+## Not reported
 
 - A datatype that is not the engine's global, such as a local named `Vector3`.
 - A name the data does not list, which `unknown_datatype_member` reports.

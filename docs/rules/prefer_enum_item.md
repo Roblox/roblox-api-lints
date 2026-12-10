@@ -28,7 +28,7 @@ part.Material = Enum.Material.Plastic
 humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 ```
 
-## Known gaps
+## Not reported
 
 - A string that is not an item of the enum. `property_type_mismatch` reports it when assigned, and as an argument the engine accepts it without complaint.
 - A number (`part.Material = 256`); the rule only checks string literals.

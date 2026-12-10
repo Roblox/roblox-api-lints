@@ -32,7 +32,7 @@ A `Variant` parameter may be omitted, so this is fine:
 inst:SetAttribute("a")
 ```
 
-## Known gaps
+## Not reported
 
 - A call written with `.`, and a receiver that does not resolve to an engine class.
 - Extra arguments, unless `reportExtra` is on. The engine ignores them, and the dump can lag behind it: a plugin passes a default to `GetFastFlag` that the dump does not list.

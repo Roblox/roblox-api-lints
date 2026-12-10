@@ -30,7 +30,7 @@ local a = part.Material == Enum.Material.Plastic
 local b = part.Material.Name == "Plastic"
 ```
 
-## Known gaps
+## Not reported
 
 - A comparison with `nil`, which is valid for an Instance property and for a value that may be unset.
 - A comparison where neither side is a plain literal against a property read.

@@ -69,7 +69,7 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 ### What a rule's tests cover
 
 - Every form it reports, every form it deliberately leaves alone, and the fix applied to the source when it has one.
-- A `known gaps` suite for the leaks it knowingly misses, asserting that nothing is reported. When someone makes the rule catch one, that test fails and has to be moved to the main suite on purpose, so a gap never closes silently.
+- A `known gaps` suite for the leaks it knowingly misses, asserting that nothing is reported. Each leak also has an issue; the rule's docs page does not list it. When someone makes the rule catch one, that test fails and has to be moved to the main suite on purpose, so a gap never closes silently.
 - A message that states only what the API data or the docs say, unless the behavior was checked in the engine. If it was not, make the rule a warning rather than an error.
 
 ### Rule docs
@@ -78,7 +78,7 @@ Each rule has a page, `docs/rules/<name>.md`, listed in the `nav` of `mkdocs.yml
 
 - A `# <name>` heading, a blank line, and one sentence that starts "This lint rule checks".
 - A facts table with the severities the rule reports and whether it is `on` or `off` by default. A rule in `src/optional_rules` is `off`.
-- `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Known gaps` (what it leaves alone and why), `## Autofix`, `## Options`.
+- `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Not reported` (what it leaves alone and why), `## Autofix`, `## Options`.
 - `## Autofix` is present when the rule code offers a fix, and `## Options` when it reads `options`.
 
 The rule file keeps a one-line summary and the path of its page. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.

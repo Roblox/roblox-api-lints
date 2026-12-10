@@ -24,7 +24,7 @@ inst:GetPropertyChangedSignal("Colr")   -- error: not a property
 local g = workspace.Gravty              -- warning: a near miss of Gravity
 ```
 
-## Known gaps
+## Not reported
 
 A read of a name that is not close to any member of the class, since it is probably a child lookup.
 

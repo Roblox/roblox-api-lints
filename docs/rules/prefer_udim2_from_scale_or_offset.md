@@ -26,7 +26,7 @@ local a = UDim2.fromScale(1, 1)
 local b = UDim2.fromOffset(8, 8)
 ```
 
-## Known gaps
+## Not reported
 
 - A call where both parts are used (`UDim2.new(0.5, 4, 0.5, 4)`).
 - A call with all four zero (`UDim2.new(0, 0, 0, 0)`), since either form fits and neither reads better.

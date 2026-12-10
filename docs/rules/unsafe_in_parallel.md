@@ -34,7 +34,7 @@ task.desynchronize()
 part:ApplyImpulse(Vector3.one)
 ```
 
-## Known gaps
+## Not reported
 
 The parallel phase is found by reading the code, not by running it. It is the callback body of a Parallel connection, and the statements after `task.desynchronize()` up to a `task.synchronize()` in the same block.
 

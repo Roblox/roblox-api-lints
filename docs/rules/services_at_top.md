@@ -40,7 +40,7 @@ local function onJoin()
 end
 ```
 
-## Known gaps
+## Not reported
 
 The rule leaves alone anything that moving would change.
 

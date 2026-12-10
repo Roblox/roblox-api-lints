@@ -37,7 +37,7 @@ function Class.__tostring(self)
 end
 ```
 
-## Known gaps
+## Not reported
 
 - An event handler, a `pcall` body, a coroutine, `task.spawn` and a `BindableFunction` callback, which may yield.
 - A call that is not written directly in the function. A helper it calls may yield too, and a nested function runs in its own context, so neither is followed.

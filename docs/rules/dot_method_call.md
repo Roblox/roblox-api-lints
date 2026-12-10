@@ -28,7 +28,7 @@ part:FindFirstChild("x")
 workspace:Raycast(Vector3.zero, Vector3.zero)
 ```
 
-## Known gaps
+## Not reported
 
 - A call that passes the receiver as `self` (`part.FindFirstChild(part, "x")`).
 - A call whose first argument could be an instance (`a.Method(b)`, `Instance.new("Part")`).

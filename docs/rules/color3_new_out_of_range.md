@@ -27,7 +27,7 @@ local red = Color3.fromRGB(255, 0, 0)
 local also_red = Color3.new(1, 0, 0)
 ```
 
-## Known gaps
+## Not reported
 
 - A call with variables (`Color3.new(r, g, b)`), since only number literals are judged.
 - An extra fourth argument. Only the first three are components.

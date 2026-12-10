@@ -27,7 +27,7 @@ part.Anchored = true
 part.Parent = workspace
 ```
 
-## Known gaps
+## Not reported
 
 - A call with one argument, and a literal `nil` parent.
 - A second argument of `...` or `unpack`, which may be the parent. A later `...` does not hide a parent already written.
