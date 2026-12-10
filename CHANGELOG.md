@@ -6,6 +6,7 @@ User-facing changes in each release. Feature PRs add their entry under **Unrelea
 
 ### Changes
 
+- New optional rule `no_custom_color` (warning) reports a `Color3.new`, `Color3.fromRGB`, `Color3.fromHSV` or `Color3.fromHex` call, so feature code takes its colors from a shared palette. The arguments are not judged. A local named `Color3` and a reference that is not called (`local make = Color3.fromRGB`) are left alone. There is no fix. It is off by default: add `optional_rules/no_custom_color` to `rulepaths`, and exempt the palette file with `ruleconfigs = { no_custom_color = { ignores = { "**/Palette.luau" } } }`.
 - Each rule is now a folder (`src/rules/<name>/` or `src/optional_rules/<name>/`) holding `init.luau`, its docs page `<name>.md`, and its tests `<name>.test.luau`. Pointing `rulepaths` at the `rules` or `optional_rules` folder still loads every rule.
   - **Note (breaking for optional rules listed by file):** To upgrade, drop the `.luau` suffix from any optional rule path in `rulepaths` (for example, change `.../optional_rules/wait_for_child_no_timeout.luau` to `.../optional_rules/wait_for_child_no_timeout`, and the same for `services_at_top`).
 

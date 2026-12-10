@@ -66,7 +66,9 @@ test.suite("enum_from_argument", function(suite)
 	end)
 
 	suite:case("leaves a number when an item of that enum has no value", function(assert)
-		assert.eq(#check("Enum.ModerationResultLabel:FromValue(-1)"), 0)
+		local docs = helpers.docsOnly()
+		assert.eq(#check("Enum.FixtureOnlyEnum:FromValue(5)", docs), 1)
+		assert.eq(#check("Enum.NoValueEnum:FromValue(5)", docs), 0)
 	end)
 
 	suite:case("leaves other call forms", function(assert)

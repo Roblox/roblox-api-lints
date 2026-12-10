@@ -40,6 +40,7 @@ Each rule is a folder in `src/rules` or `src/optional_rules`, with a `<name>.md`
 | [`service_via_dot`](src/rules/service_via_dot/service_via_dot.md) | info | for a service read as a child of `game` instead of through `game:GetService` |
 | [`services_at_top`](src/optional_rules/services_at_top/services_at_top.md) | info, **optional** | that services are declared once, at the top of the file, in alphabetical order |
 | [`restricted_security`](src/rules/restricted_security/restricted_security.md) | error | for a member that the script's security context cannot access |
+| [`no_custom_color`](src/optional_rules/no_custom_color/no_custom_color.md) | warning, **optional** | for `Color3` constructors (`new`, `fromRGB`, `fromHSV`, `fromHex`) in feature code instead of a shared palette |
 
 ### Skipping files for one rule
 

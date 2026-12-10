@@ -78,6 +78,7 @@ nav:
           - prefer_udim2_from_scale_or_offset: rules/prefer_udim2_from_scale_or_offset.md
           - service_via_dot: rules/service_via_dot.md
       - Optional:
+          - no_custom_color: rules/no_custom_color.md
           - services_at_top: rules/services_at_top.md
           - wait_for_child_no_timeout: rules/wait_for_child_no_timeout.md
 

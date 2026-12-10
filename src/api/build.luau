@@ -7,10 +7,18 @@
 --     classes, members, enums and security, which is enough to lint against a build's
 --     own documentation.
 
+local kinds = require("./kinds")
+
 type Map<V> = { [string]: V }
 
+export type MemberKind = kinds.MemberKind
+export type StaticKind = kinds.StaticKind
+
+local MemberKind = kinds.MemberKind
+local StaticKind = kinds.StaticKind
+
 export type Member = {
-	kind: "Property" | "Function" | "Event" | "Callback",
+	kind: MemberKind,
 	security: string?,
 	writeSecurity: string?,
 	notScriptable: boolean?,
@@ -57,7 +65,7 @@ export type Class = {
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
 
 export type Datatype = {
-	static: Map<boolean>,
+	static: Map<StaticKind>,
 	instance: Map<boolean>,
 	returns: Map<boolean>,
 }
@@ -496,20 +504,20 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 	for name, dt in entries(docs.datatypes) do
 		-- `properties` mixes static constants (Vector3.zero) with instance
 		-- properties (Vector3.X); the constants are in `static`, so they are not listed as instance members.
-		local static: Map<boolean> = {}
+		local static: Map<StaticKind> = {}
 		local returns: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
-			static[staticName] = true
+			static[staticName] = StaticKind.Constructor
 			-- A constructor's result is the value it builds. The docs schema gives it no `returns` field.
 			returns[staticName] = true
 		end
 		for _, m in list(dt.constants) do
-			static[shortName(m.name)] = true
+			static[shortName(m.name)] = StaticKind.Constant
 		end
 		for _, m in list(dt.functions) do
 			local staticName = shortName(m.name)
-			static[staticName] = true
+			static[staticName] = StaticKind.Function
 			if returnsValue(m) then
 				returns[staticName] = true
 			end
@@ -592,10 +600,10 @@ local function build(inputs: Inputs): ApiData
 	}
 end
 
-local function addMissing(into: Map<boolean>, from: Map<boolean>)
-	for name in from do
+local function addMissing<V>(into: Map<V>, from: Map<V>)
+	for name, value in from do
 		if into[name] == nil then
-			into[name] = true
+			into[name] = value
 		end
 	end
 end
@@ -796,4 +804,4 @@ local function merge(sources: { ApiData }): ApiData
 	return merged
 end
 
-return { build = build, merge = merge }
+return { build = build, merge = merge, MemberKind = MemberKind, StaticKind = StaticKind }

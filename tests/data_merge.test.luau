@@ -28,6 +28,12 @@ test.suite("merging with the bundled snapshot", function(suite)
 		api.use({ globals = {} })
 	end)
 
+	suite:case("preserves datatype static kinds added from later sources", function(assert)
+		api.use({ globals = both })
+		assert.eq(api.isDatatypeConstructor("Vector3", "FromAxis"), true)
+		api.use({ globals = {} })
+	end)
+
 	suite:case("keeps class kinds the bundled snapshot knows", function(assert)
 		api.use({ globals = both })
 		assert.eq(api.kindsKnown("Players"), true)
