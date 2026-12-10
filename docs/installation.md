@@ -21,7 +21,7 @@ For editor support, install the [Mandolin VS Code extension](https://marketplace
 
 Add `RobloxApiLints` to `dev_dependencies` in your project's `pkg.luau`, then run `lute pkg install --vendor` to vendor packages into `.lpm/`. See the [`lute pkg` documentation](https://lute.luau.org/cli/pkg.html) for details.
 
-```lua
+```luau
 return {
 	package = {
 		name = "my-project",
@@ -65,7 +65,7 @@ lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 
 Create or update `.config.luau` at the root of your project and point `rulepaths` at the installed `rules` directory. Add individual files from `optional_rules/` for any optional rules you want enabled:
 
-```lua
+```luau
 return {
 	lute = {
 		lint = {
