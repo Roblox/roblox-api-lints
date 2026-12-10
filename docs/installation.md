@@ -1,0 +1,94 @@
+# Installation
+
+`RobloxApiLints` runs as a set of rules inside [`lute lint`](https://lute.luau.org/cli/lint/). You need Lute itself and the `RobloxApiLints` package (or a local clone of the repo).
+
+## 1. Install Lute
+
+Install [Lute](https://lute.luau.org/) **1.0.1 nightly 20260820 or newer** from [Lute releases](https://github.com/luau-lang/lute/releases), or pin it with [Foreman](https://github.com/Roblox/foreman) in `foreman.toml`:
+
+```toml
+[tools]
+lute = { github = "luau-lang/lute", version = "1.0.1-nightly.20260820" }
+```
+
+Then run `foreman install` and verify with `lute --version`.
+
+## 2. Install `RobloxApiLints`
+
+### Mandolin (`pkg.luau`)
+
+Add `RobloxApiLints` to `dev_dependencies` in your project's `pkg.luau` and install with Mandolin:
+
+```luau
+dev_dependencies = {
+	RobloxApiLints = "0.6.0",
+},
+```
+
+### Rotriever (`rotriever.toml`)
+
+Add `RobloxApiLints` under `[dev_dependencies]` in `rotriever.toml`:
+
+```toml
+[dev_dependencies]
+RobloxApiLints = "0.6.0"
+```
+
+Then run `rotriever install`.
+
+### From source
+
+If you don't use a package manager, clone [Roblox/roblox-api-lints](https://github.com/Roblox/roblox-api-lints) and pass its `src/rules` folder directly to `lute lint`:
+
+```sh
+lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
+```
+
+## 3. Configure `.config.luau`
+
+Create or update `.config.luau` at the root of your project and point `rulepaths` at the installed `rules` directory. Add individual files from `optional_rules/` for any optional rules you want enabled:
+
+```luau
+return {
+	lute = {
+		lint = {
+			rulepaths = {
+				"./Packages/_Index/RobloxApiLints/RobloxApiLints/rules",
+				-- Optional rules (off by default):
+				"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout.luau",
+			},
+			ruleconfigs = {
+				-- Turn a rule off:
+				deprecated_api = { off = true },
+				-- Change severity:
+				service_via_dot = { severity = "warning" },
+				-- Skip specific files for one rule:
+				unknown_member = { ignores = { "legacy/**" } },
+				-- Pass rule-specific options:
+				restricted_security = { options = { context = "game" } },
+			},
+		},
+	},
+}
+```
+
+See the [`lute lint` documentation](https://lute.luau.org/cli/lint/) for all shared configuration options (`ignores`, `overrides`, `globals`, etc.).
+
+## 4. Run the linter
+
+From the directory containing `.config.luau`:
+
+```sh
+# Run Lute's default rules + RobloxApiLints
+lute lint src/
+
+# Run only RobloxApiLints (skip Lute's built-in rules)
+lute lint --no-default-lints src/
+
+# Apply safe autofixes in place
+lute lint --auto-fix src/
+```
+
+## Checking against your own API data
+
+By default, the rules check against the Roblox Studio API snapshot bundled with the package. To check against a custom `documentation.json` or API dump (for example, from a local engine build), configure `globals.robloxApiLints` in `.config.luau` — see the [README](https://github.com/Roblox/roblox-api-lints#your-own-api-data) for details.

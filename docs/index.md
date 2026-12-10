@@ -24,4 +24,4 @@ ruleconfigs = {
 }
 ```
 
-The [README](https://github.com/Roblox/roblox-api-lints#readme) covers installing the package, using your own API data and how receivers are resolved. See the [`lute lint` docs](https://lute.luau.org/cli/lint/) for the options every rule shares, such as `ignores`.
+See [Installation](installation.md) for setting up Lute, Mandolin/Rotriever, and `.config.luau`, or the [`lute lint` docs](https://lute.luau.org/cli/lint/) for shared options such as `ignores`.

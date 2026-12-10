@@ -31,6 +31,7 @@ theme:
 
 nav:
   - Home: index.md
+  - Installation: installation.md
   - Rules:
       - Unknown names:
           - unknown_datatype_member: rules/unknown_datatype_member.md
