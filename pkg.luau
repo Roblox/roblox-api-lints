@@ -6,6 +6,7 @@ return {
 		content_root = "src",
 		files = {
 			"*",
+			"!*.test.luau",
 		},
 		metadata = {
 			authors = { "BitwiseAndrea <afletcher@roblox.com>" },

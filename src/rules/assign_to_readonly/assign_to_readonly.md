@@ -1,0 +1,27 @@
+# assign_to_readonly
+
+This lint rule checks for assignments to an engine property that the API dump marks `ReadOnly`.
+
+| Severity | Default |
+|---|---|
+| error | on |
+
+## Why this is discouraged
+
+The engine rejects a write to a read-only property, so the assignment throws at runtime.
+
+## Example violations
+
+`assign_to_readonly` will report the following:
+
+```luau
+local part = Instance.new("Part")
+part.ClassName = "Foo"
+```
+
+Writes to properties that are not read-only are fine:
+
+```luau
+workspace.CurrentCamera = nil
+part.Position += Vector3.one
+```

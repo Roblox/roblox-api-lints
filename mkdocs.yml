@@ -1,0 +1,88 @@
+site_name: RobloxApiLints
+repo_name: Roblox/roblox-api-lints
+repo_url: https://github.com/Roblox/roblox-api-lints
+
+hooks:
+  - docs/hooks.py
+
+exclude_docs: |
+  hooks.py
+  requirements.txt
+  __pycache__/
+
+theme:
+  name: material
+  font:
+    text: Inter
+    code: JetBrains Mono
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - content.code.copy
+    - navigation.expand
+    - navigation.instant
+    - navigation.sections
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Rules:
+      - Unknown names:
+          - unknown_datatype_member: rules/unknown_datatype_member.md
+          - unknown_enum: rules/unknown_enum.md
+          - unknown_member: rules/unknown_member.md
+          - invalid_class_name: rules/invalid_class_name.md
+          - not_scriptable_member: rules/not_scriptable_member.md
+          - restricted_security: rules/restricted_security.md
+          - deprecated_api: rules/deprecated_api.md
+      - Types and arguments:
+          - comparison_type_mismatch: rules/comparison_type_mismatch.md
+          - enum_from_argument: rules/enum_from_argument.md
+          - literal_argument_type: rules/literal_argument_type.md
+          - property_type_mismatch: rules/property_type_mismatch.md
+          - wrong_argument_count: rules/wrong_argument_count.md
+          - color3_new_out_of_range: rules/color3_new_out_of_range.md
+          - suspicious_udim2_new: rules/suspicious_udim2_new.md
+      - Writes and calls:
+          - assign_to_datatype: rules/assign_to_datatype.md
+          - assign_to_library_property: rules/assign_to_library_property.md
+          - assign_to_readonly: rules/assign_to_readonly.md
+          - dot_method_call: rules/dot_method_call.md
+          - unused_return_value: rules/unused_return_value.md
+      - Threads and events:
+          - connect_in_loop: rules/connect_in_loop.md
+          - unsafe_in_parallel: rules/unsafe_in_parallel.md
+          - yield_in_unyieldable: rules/yield_in_unyieldable.md
+      - Style:
+          - changed_event_single_property: rules/changed_event_single_property.md
+          - instance_new_parent_argument: rules/instance_new_parent_argument.md
+          - prefer_canonical_case: rules/prefer_canonical_case.md
+          - prefer_enum_item: rules/prefer_enum_item.md
+          - prefer_udim2_from_scale_or_offset: rules/prefer_udim2_from_scale_or_offset.md
+          - service_via_dot: rules/service_via_dot.md
+      - Optional:
+          - services_at_top: rules/services_at_top.md
+          - wait_for_child_no_timeout: rules/wait_for_child_no_timeout.md
+
+markdown_extensions:
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
