@@ -11,11 +11,11 @@ Work through this in order. Each step has caught real bugs in review.
 
 - Read lute's own options before adding a rule option: `lute lint --help`, and per-rule `ruleconfigs.<rule> = { ignores, off, severity, options }`. File exclusion is `ignores`; do not add a rule option for it. There is no on/off option: a rule that should be off by default goes in `src/optional_rules/`.
 - Read `src/util` and the helper table in CONTRIBUTING.md before writing a check. If the helper you need is generic, add it there, with a test and a table row. It never goes in a consumer repo.
-- Copy a small existing rule and its test (`src/rules/prefer_udim2_from_scale_or_offset.luau`, `tests/prefer_udim2_from_scale_or_offset.test.luau`).
+- Copy a small existing rule folder (`src/rules/prefer_udim2_from_scale_or_offset/`: `init.luau`, its `.md` page and its `.test.luau`).
 
 ## 2. Skeleton
 
-Every rule has this shape (from `prefer_udim2_from_scale_or_offset.luau`, abridged):
+Every rule has this shape (from `src/rules/prefer_udim2_from_scale_or_offset/init.luau`, abridged):
 
 ```luau
 local api = require("@api")
@@ -52,14 +52,14 @@ end
 return table.freeze({ name = name, lint = lint })
 ```
 
-`violation(lintname, sourcepath, location, message, severity, target, fix)`; `fix` is `{ location = span, fix = text }` or nil. The file starts with a header comment that says what is reported, what is left alone and why, and the severity.
+`violation(lintname, sourcepath, location, message, severity, target, fix)`; `fix` is `{ location = span, fix = text }` or nil. The file starts with a one-line summary comment (no docs link; the rule's doc page sits next to it as `<name>.md`, step 8).
 
 ## 3. AST pitfalls
 
 - Check `node.tag` before reading any other field (`condition.operator` on a non-binary node crashed a whole lint run).
 - Unwrap `group` and `cast` nodes with `literal.unwrap` before matching a tag. When walking `a.b["c"]`, step through both `indexname` and `index` nodes.
 - Writes: `a.b = 1`, `a.b += 1` (a read and a write), and `function a.b()` (a reassignment of `a.b`) are all writes. Use `writes.targets(root, true)` and `writes.compoundTargets`.
-- `typeof(x)` operands are erased types, not reads of `x`. Visitors descend into them; return false from `visitTypeTypeof` when the operand must not count as a read (see `connect_in_loop.luau`). `services_at_top.luau` descends on purpose, to mark the calls inside as erased.
+- `typeof(x)` operands are erased types, not reads of `x`. Visitors descend into them; return false from `visitTypeTypeof` when the operand must not count as a read (see `src/rules/connect_in_loop/init.luau`). `src/optional_rules/services_at_top/init.luau` descends on purpose, to mark the calls inside as erased.
 - A nested function runs later in an unknown context: `visit.skipFunctions(v)`. Scope reads to the innermost function.
 - A trailing `...` or `unpack(t)` argument hides the real argument count: `calls.mayExpand`.
 - A nil data field can mean "unknown" (the dump reduces BrickColor, Content, events to no `valueType`). Treat missing data as unknown, never as "same type"; see `typesUnknown` in `src/api/build.luau` and its use in `src/util/replacement.luau`.
@@ -71,7 +71,7 @@ return table.freeze({ name = name, lint = lint })
 - `error`: the engine rejects or throws. Confirm it in the engine, not only in the API data.
 - `warning`: the engine accepts it but loses the value, or the data is a near miss, or the behavior was not checked in the engine.
 - `info`: style or robustness hints.
-- A rule too noisy to be on everywhere goes in `src/optional_rules/` instead of `src/rules/`: consumers turn it on by adding its file to `rulepaths`, and lute's `off = true` turns any rule off, so no rule has an on/off option. Every rule, optional or not, needs a `CASES` entry in `tests/every_rule.test.luau` with a snippet it reports (the test `the table above has a case for every rule` fails without one).
+- A rule too noisy to be on everywhere goes in `src/optional_rules/` instead of `src/rules/`: consumers turn it on by adding its folder to `rulepaths`, and lute's `off = true` turns any rule off, so no rule has an on/off option. Every rule needs its folder with `init.luau`, `<name>.md` and `<name>.test.luau`; `tests/every_rule.test.luau` fails otherwise.
 
 ## 5. Autofix
 
@@ -83,9 +83,9 @@ return table.freeze({ name = name, lint = lint })
 
 ## 6. Tests
 
-- Put tests in `tests/<rule>.test.luau`: every form reported, every form left alone, the fix applied to source (`helpers.applyFix` splices one-line sources only; for multi-line or later-line fixes use a line-aware applier such as `applyFixes` in `tests/services_at_top.test.luau`), and a `known gaps` suite asserting what the rule knowingly misses.
+- Put tests in `src/rules/<rule>/<rule>.test.luau` (or `src/optional_rules/`): every form reported, every form left alone, the fix applied to source (`helpers.applyFix` splices one-line sources only; for multi-line or later-line fixes use a line-aware applier such as `applyFixes` in `src/optional_rules/services_at_top/services_at_top.test.luau`), and a `known gaps` suite asserting what the rule knowingly misses.
 - Data-dependent behavior: use `helpers.config({ dump = helpers.DUMP })`, `helpers.docsOnly()` and the fixtures in `tests/fixtures/`.
-- Show each new test fails without the change: revert the fix, run `lute test tests`, restore. A guard test that scans files must count what it scanned and fail when the count is small (one passed vacuously because `.luau` is 5 characters, not 6).
+- Show each new test fails without the change: revert the fix, run `lute test src tests`, restore. A guard test that scans files must count what it scanned and fail when the count is small (one passed vacuously because `.luau` is 5 characters, not 6).
 
 ## 7. Check on real code
 
@@ -94,7 +94,7 @@ Run the old and new rule over several repos before the PR and compare. For a rul
 ```sh
 tmp=$(mktemp -d)
 cp -R src/. "$tmp/src"                      # the dot copies src/.luaurc, which defines the aliases
-(cd "$tmp/src" && find rules optional_rules -name '*.luau' ! -name '<rule>.luau' -delete)
+(cd "$tmp/src" && for d in rules/* optional_rules/*; do [ "$(basename "$d")" = "<rule>" ] || rm -rf "$d"; done)
 cat > "$tmp/config.luau" <<EOS
 return { lute = { lint = { rulepaths = { "$tmp/src/rules", "$tmp/src/optional_rules" } } } }
 EOS
@@ -105,7 +105,7 @@ Do the same from a checkout of `main` into `old.json`, then compare counts per r
 
 ## 8. Docs that change with the rule
 
-README rule row, the rule's header comment, the CONTRIBUTING table (new helper or case), and tests. All four, in the same PR; reviewers flag stale ones. Do not bump the version.
+The rule's page `<name>.md` in its folder `src/rules/<name>/` or `src/optional_rules/<name>/` (layout in CONTRIBUTING.md, "Rule docs") and its entry in `mkdocs.yml`, the README rule row, the CONTRIBUTING table (new helper or case), and tests. All of them, in the same PR; reviewers flag stale ones. Do not bump the version.
 
 ## 9. What reviewers ask for
 
@@ -119,4 +119,4 @@ README rule row, the rule's header comment, the CONTRIBUTING table (new helper o
 - A list a user supplies in `options` merges with the rule's defaults. It never silently replaces them.
 - Hoist work that does not depend on the node out of per-node and per-file loops.
 - Comments say why, briefly. Do not restate the code.
-- Every rule has docs: a README row and a header comment (step 8).
+- Every rule has docs: a page and a README row (step 8).

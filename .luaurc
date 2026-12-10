@@ -3,6 +3,7 @@
     "aliases": {
         "lute": "~/.lute/typedefs/1.0.1/lute",
         "std": "~/.lute/typedefs/1.0.1/std",
+        "tests": "./tests",
         "api": "./src/api",
         "util": "./src/util",
         "rules": "./src/rules",
