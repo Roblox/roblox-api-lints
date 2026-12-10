@@ -79,7 +79,7 @@ nav:
           - service_via_dot: rules/service_via_dot.md
       - Optional:
           - gui_color_contrast: rules/gui_color_contrast.md
-          - no_color3_literal: rules/no_color3_literal.md
+          - no_custom_color: rules/no_custom_color.md
           - prefer_attributes_over_value_objects: rules/prefer_attributes_over_value_objects.md
           - prefer_audio_api: rules/prefer_audio_api.md
           - prefer_font_face: rules/prefer_font_face.md

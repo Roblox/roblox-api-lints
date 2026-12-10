@@ -13,10 +13,13 @@ local build = require("@self/build")
 local fs = require("@std/fs")
 local generated = require("@self/generated") :: any
 local json = require("@std/json")
+local kinds = require("@self/kinds")
 
+export type MemberKind = build.MemberKind
 export type Member = build.Member
 export type Class = build.Class
 export type EnumItem = build.EnumItem
+export type StaticKind = build.StaticKind
 export type Datatype = build.Datatype
 export type Global = build.Global
 export type ApiData = build.ApiData
@@ -123,6 +126,15 @@ end
 
 function api.datatype(name: string): Datatype?
 	return datatypes[name] :: any
+end
+
+api.MemberKind = kinds.MemberKind
+api.StaticKind = kinds.StaticKind
+
+--- Whether the docs list `name` on `datatype` as a constructor (`Color3.fromRGB`) and not a function or constant.
+function api.isDatatypeConstructor(datatype: string, name: string): boolean
+	local entry = datatypes[datatype]
+	return entry ~= nil and entry.static[name] == api.StaticKind.Constructor
 end
 
 function api.library(name: string): { [string]: true }?

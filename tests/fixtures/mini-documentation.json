@@ -52,7 +52,8 @@
         { "name": "Old", "value": 1, "deprecation_message": "This item is deprecated." }
       ]
     },
-    "FixtureOnlyEnum": { "name": "FixtureOnlyEnum", "items": [ { "name": "A", "value": 0, "deprecation_message": "" } ] }
+    "FixtureOnlyEnum": { "name": "FixtureOnlyEnum", "items": [ { "name": "A", "value": 0, "deprecation_message": "" } ] },
+    "NoValueEnum": { "name": "NoValueEnum", "items": [ { "name": "A", "deprecation_message": "" } ] }
   },
   "datatypes": {
     "Vector3": {
