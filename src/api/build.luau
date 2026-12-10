@@ -600,10 +600,10 @@ local function build(inputs: Inputs): ApiData
 	}
 end
 
-local function addMissing(into: Map<boolean>, from: Map<boolean>)
-	for name in from do
+local function addMissing<V>(into: Map<V>, from: Map<V>)
+	for name, value in from do
 		if into[name] == nil then
-			into[name] = true
+			into[name] = value
 		end
 	end
 end
