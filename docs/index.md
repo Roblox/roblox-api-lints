@@ -11,7 +11,7 @@ Point `rulepaths` at the `rules` folder to turn on every default rule. An option
 ```luau
 rulepaths = {
 	"./Packages/_Index/RobloxApiLints/RobloxApiLints/rules",
-	"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout.luau",
+	"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout",
 },
 ```
 

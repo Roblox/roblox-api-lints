@@ -19,7 +19,7 @@ jobs:
           allow-external-github-orgs: true
 
       - name: Test
-        run: lute test tests
+        run: lute test src tests
 
   format:
     runs-on: ubuntu-latest

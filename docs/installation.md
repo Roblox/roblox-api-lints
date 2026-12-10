@@ -63,7 +63,7 @@ lute lint --no-default-lints -r path/to/roblox-api-lints/src/rules <paths...>
 
 ## 3. Configure `.config.luau`
 
-Create or update `.config.luau` at the root of your project and point `rulepaths` at the installed `rules` directory. Add individual files from `optional_rules/` for any optional rules you want enabled:
+Create or update `.config.luau` at the root of your project and point `rulepaths` at the installed `rules` directory. Add individual rule folders from `optional_rules/` for any optional rules you want enabled:
 
 ```luau
 return {
@@ -72,7 +72,7 @@ return {
 			rulepaths = {
 				"./Packages/_Index/RobloxApiLints/RobloxApiLints/rules",
 				-- Optional rules (off by default):
-				"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout.luau",
+				"./Packages/_Index/RobloxApiLints/RobloxApiLints/optional_rules/wait_for_child_no_timeout",
 			},
 			ruleconfigs = {
 				-- Turn a rule off:

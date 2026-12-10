@@ -4,6 +4,10 @@ User-facing changes in each release. Feature PRs add their entry under **Unrelea
 
 ## Unreleased
 
+### Breaking
+
+- Each rule is a folder: `src/rules/<name>/` or `src/optional_rules/<name>/`, with `init.luau`, its page `<name>.md` and its tests beside it. Pointing `rulepaths` at the `rules` or `optional_rules` folder still loads every rule. An optional rule listed by file must now name its folder, so `optional_rules/<name>.luau` becomes `optional_rules/<name>`. For `services_at_top` and `wait_for_child_no_timeout`, change the path in `rulepaths`.
+
 ### Changes
 
 - Every rule has a documentation page colocated next to its source file (`src/rules/<name>.md` or `src/optional_rules/<name>.md`), in the layout of lute's own rule pages, and `mkdocs.yml` builds them into a site. The README table now links to each page instead of repeating it, and a rule's header comment is a one-line summary.

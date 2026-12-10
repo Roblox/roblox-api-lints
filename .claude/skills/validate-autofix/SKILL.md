@@ -12,7 +12,7 @@ description: Run one roblox-api-lints rule's autofix on a real codebase safely a
 ```sh
 tmp=$(mktemp -d)
 cp -R src/. "$tmp/src"                       # `.` matters: it copies src/.luaurc
-(cd "$tmp/src" && find rules optional_rules -name '*.luau' ! -name 'prefer_udim2_from_scale_or_offset.luau' -delete)
+(cd "$tmp/src" && for d in rules/* optional_rules/*; do [ "$(basename "$d")" = "prefer_udim2_from_scale_or_offset" ] || rm -rf "$d"; done)
 cat > "$tmp/config.luau" <<EOS
 return { lute = { lint = { rulepaths = { "$tmp/src/rules", "$tmp/src/optional_rules" } } } }
 EOS
