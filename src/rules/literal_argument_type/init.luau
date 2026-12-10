@@ -14,7 +14,7 @@ local visitor = require("@std/syntax/visitor")
 local name = "literal_argument_type"
 
 local function paramTypesOf(member: api.Member): string?
-	return if member.kind == "Function" then member.paramTypes else nil
+	return if member.kind == api.MemberKind.Function then member.paramTypes else nil
 end
 
 local function lint(

@@ -64,9 +64,9 @@ local function dropIn(className: string, name: string, old: api.Member): boolean
 	if new.security ~= old.security then
 		return false
 	end
-	if old.kind == "Property" then
+	if old.kind == api.MemberKind.Property then
 		return sameProperty(old, new)
-	elseif old.kind == "Function" then
+	elseif old.kind == api.MemberKind.Function then
 		return sameFunction(old, new)
 	end
 	-- Events and callbacks have no signature in the data, so a rename cannot be checked.

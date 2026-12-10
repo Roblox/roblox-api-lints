@@ -159,7 +159,7 @@ local function lint(
 		end
 		-- `game.Workspace` and `game.RunService` are properties of DataModel, so there is no child lookup to go wrong.
 		local member = api.findMember("DataModel", service)
-		if member and member.kind == "Property" then
+		if member and member.kind == api.MemberKind.Property then
 			return
 		end
 
