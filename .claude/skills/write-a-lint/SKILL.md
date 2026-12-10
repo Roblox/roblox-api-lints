@@ -52,7 +52,7 @@ end
 return table.freeze({ name = name, lint = lint })
 ```
 
-`violation(lintname, sourcepath, location, message, severity, target, fix)`; `fix` is `{ location = span, fix = text }` or nil. The file starts with a one-line summary and the path of its docs page (`docs/rules/<name>.md`, step 8).
+`violation(lintname, sourcepath, location, message, severity, target, fix)`; `fix` is `{ location = span, fix = text }` or nil. The file starts with a one-line summary comment (no docs link; the rule's doc page sits next to it as `<name>.md`, step 8).
 
 ## 3. AST pitfalls
 
@@ -105,7 +105,7 @@ Do the same from a checkout of `main` into `old.json`, then compare counts per r
 
 ## 8. Docs that change with the rule
 
-The rule's page `docs/rules/<name>.md` (layout in CONTRIBUTING.md, "Rule docs") and its entry in `mkdocs.yml`, the README rule row, the CONTRIBUTING table (new helper or case), and tests. All of them, in the same PR; reviewers flag stale ones. Do not bump the version.
+The rule's page `<name>.md` next to `<name>.luau` in `src/rules/` or `src/optional_rules/` (layout in CONTRIBUTING.md, "Rule docs") and its entry in `mkdocs.yml`, the README rule row, the CONTRIBUTING table (new helper or case), and tests. All of them, in the same PR; reviewers flag stale ones. Do not bump the version.
 
 ## 9. What reviewers ask for
 
