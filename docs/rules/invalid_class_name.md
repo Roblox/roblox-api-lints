@@ -27,7 +27,7 @@ local c = game:GetService("Part")
 local d = workspace:IsA("Modle")
 ```
 
-## Not reported
+## Known gaps
 
 A method form is checked only when the receiver resolves to an engine class, since user objects often define their own `IsA`.
 

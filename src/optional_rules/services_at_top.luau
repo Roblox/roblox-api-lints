@@ -187,7 +187,7 @@ local function lint(
 	local standalone: { [any]: true } = {}
 	local calls: { any } = {}
 	local statementOf: { [any]: number } = {}
-	-- Calls that may not run when the file loads. See docs/rules/services_at_top.md ("Not reported") for which parts of a statement that is.
+	-- Calls that may not run when the file loads. See docs/rules/services_at_top.md ("Known gaps") for which parts of a statement that is.
 	local conditional: { [any]: true } = {}
 	-- The first top-level statement that holds a `return` (outside nested functions); what follows may be skipped.
 	local firstReturn: number? = nil

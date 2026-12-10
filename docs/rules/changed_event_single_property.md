@@ -28,7 +28,7 @@ You should instead do:
 part:GetPropertyChangedSignal("Position"):Connect(update)
 ```
 
-## Not reported
+## Known gaps
 
 - A callback that is not a function expression whose body is one `if` with a single `==` condition between its first parameter and a string literal, with no `elseif` or `else`.
 - A value class (`IntValue`, `StringValue`). It declares its own `Changed`, which passes the new value rather than a property name.

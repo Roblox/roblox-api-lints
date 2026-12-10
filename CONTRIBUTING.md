@@ -78,7 +78,7 @@ Each rule has a page, `docs/rules/<name>.md`, listed in the `nav` of `mkdocs.yml
 
 - A `# <name>` heading, a blank line, and one sentence that starts "This lint rule checks".
 - A facts table with the severities the rule reports and whether it is `on` or `off` by default. A rule in `src/optional_rules` is `off`.
-- `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Not reported` (what it leaves alone and why), `## Autofix`, `## Options`, `## Known gaps`.
+- `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Known gaps` (what it leaves alone and why), `## Autofix`, `## Options`.
 - `## Autofix` is present when the rule code offers a fix, and `## Options` when it reads `options`.
 
 The rule file keeps a one-line summary and the path of its page. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.

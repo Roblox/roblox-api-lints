@@ -29,7 +29,7 @@ A number for a string parameter is fine, since the engine converts it:
 part:FindFirstChild(5)
 ```
 
-## Not reported
+## Known gaps
 
 - A call written with `.`.
 - A receiver that does not resolve to an engine class.

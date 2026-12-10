@@ -26,7 +26,7 @@ part.Transparency = true    -- warning: the engine stores 0
 
 An item name as a string is accepted (`part.Material = "Plastic"`). `prefer_enum_item` reports it as a style hint.
 
-## Not reported
+## Known gaps
 
 - An assignment whose right side is not a literal.
 - A compound assignment such as `+=`.

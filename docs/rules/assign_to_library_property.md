@@ -22,7 +22,7 @@ function utf8.charpattern()
 end
 ```
 
-## Not reported
+## Known gaps
 
 - A library function such as `math.abs`. Assigning to it throws the same way, but the rule only knows the properties the docs list under each library.
 - A bracket write (`math["pi"] = 3`).

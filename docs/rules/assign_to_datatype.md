@@ -23,7 +23,7 @@ function Vector3.new()
 end
 ```
 
-## Not reported
+## Known gaps
 
 - A name the docs do not list (`Vector3.foo = 1`), which `unknown_datatype_member` reports.
 - An instance property such as `Vector3.X`, which `unknown_datatype_member` reports.

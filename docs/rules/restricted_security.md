@@ -18,7 +18,7 @@ A member that needs `PluginSecurity` or `RobloxScriptSecurity` throws when it is
 game:GetService("Selection"):Get()
 ```
 
-## Not reported
+## Known gaps
 
 A member that is the guarded part of a `pcall` or `xpcall`. The author expects it to fail where the permission is missing, as when probing for a feature or an internal-only component.
 

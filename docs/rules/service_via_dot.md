@@ -32,7 +32,7 @@ The DataModel is `game`, in parentheses or cast, or a local that holds it and is
 
 Only a name that is a service class in the API data is checked, so `game.Foo`, and a child that happens to share a service's name where there is no such service, are not reported.
 
-## Not reported
+## Known gaps
 
 - `game.Workspace` and `game.RunService`, which are real read-only properties of DataModel, not child lookups.
 - A write (`game.Players = x`) and a name in a function statement (`function game.Players.Remote.OnServerInvoke()`), where the fix would not be valid code.

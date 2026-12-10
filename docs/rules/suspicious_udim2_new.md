@@ -21,7 +21,7 @@ local a = UDim2.new(1, 1)
 local b = UDim2.new(1, 0, 1)
 ```
 
-## Not reported
+## Known gaps
 
 - The two-`UDim` form (`UDim2.new(UDim.new(1, 0), UDim.new(0, 8))`).
 - Two arguments with no number literal (`UDim2.new(a, b)`), since they may be `UDim` values.

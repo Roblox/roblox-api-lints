@@ -9,7 +9,7 @@ local DOCS = "docs/rules"
 local SEVERITIES = { error = true, warning = true, info = true }
 
 -- Sections in the order a page may have them. The first two are required.
-local SECTIONS = { "Why this is discouraged", "Example violations", "Not reported", "Autofix", "Options", "Known gaps" }
+local SECTIONS = { "Why this is discouraged", "Example violations", "Known gaps", "Autofix", "Options" }
 local REQUIRED = 2
 
 local function readLines(file: string): { string }

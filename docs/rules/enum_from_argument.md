@@ -23,7 +23,7 @@ local c = Enum.Material:FromName()          -- error
 local d = Enum.Material:FromName("Plastc")  -- warning: not an item
 ```
 
-## Not reported
+## Known gaps
 
 - An extra argument, which the engine ignores.
 - A trailing `...` or `unpack`, which may be the argument.
