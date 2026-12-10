@@ -7,9 +7,15 @@
 --     classes, members, enums and security, which is enough to lint against a build's
 --     own documentation.
 
+local kinds = require("./kinds")
+
 type Map<V> = { [string]: V }
 
-export type MemberKind = "Property" | "Function" | "Event" | "Callback"
+export type MemberKind = kinds.MemberKind
+export type StaticKind = kinds.StaticKind
+
+local MemberKind = kinds.MemberKind
+local StaticKind = kinds.StaticKind
 
 export type Member = {
 	kind: MemberKind,
@@ -57,8 +63,6 @@ export type Class = {
 }
 
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
-
-export type StaticKind = "Constructor" | "Constant" | "Function"
 
 export type Datatype = {
 	static: Map<StaticKind>,
@@ -504,16 +508,16 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 		local returns: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
-			static[staticName] = "Constructor"
+			static[staticName] = StaticKind.Constructor
 			-- A constructor's result is the value it builds. The docs schema gives it no `returns` field.
 			returns[staticName] = true
 		end
 		for _, m in list(dt.constants) do
-			static[shortName(m.name)] = "Constant"
+			static[shortName(m.name)] = StaticKind.Constant
 		end
 		for _, m in list(dt.functions) do
 			local staticName = shortName(m.name)
-			static[staticName] = "Function"
+			static[staticName] = StaticKind.Function
 			if returnsValue(m) then
 				returns[staticName] = true
 			end
@@ -800,4 +804,4 @@ local function merge(sources: { ApiData }): ApiData
 	return merged
 end
 
-return { build = build, merge = merge }
+return { build = build, merge = merge, MemberKind = MemberKind, StaticKind = StaticKind }
