@@ -88,20 +88,12 @@ test.suite("every rule", function(suite)
 		end
 	end)
 
-	-- Legacy rules whose test suites live in tests/rules.test.luau instead of their own file.
-	local COMBINED_TESTS: { [string]: true } = {
-		invalid_class_name = true,
-		unknown_member = true,
-	}
-
 	suite:case("every rule has a doc page and a test file", function(assert)
 		for name, alias in ruleNames() do
 			local docPath = `{FOLDERS[alias]}/{name}.md`
 			assert.eq(fs.exists(docPath), true, `{name} has no doc page at {docPath}`)
 			local testPath = `tests/{name}.test.luau`
-			if not COMBINED_TESTS[name] then
-				assert.eq(fs.exists(testPath), true, `{name} has no test file at {testPath}`)
-			end
+			assert.eq(fs.exists(testPath), true, `{name} has no test file at {testPath}`)
 		end
 	end)
 end)
