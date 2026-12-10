@@ -25,3 +25,7 @@ Writes to properties that are not read-only are fine:
 workspace.CurrentCamera = nil
 part.Position += Vector3.one
 ```
+
+## Not reported
+
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).

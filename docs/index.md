@@ -25,3 +25,29 @@ ruleconfigs = {
 ```
 
 See [Installation](installation.md) for setting up Lute, package managers (`lute pkg`, Wally, or Rotriever), and `.config.luau`, or the [`lute lint` docs](https://lute.luau.org/cli/lint/) for shared options such as `ignores`.
+
+## Which code the rules can check
+
+A lint rule sees only the text of a file. There is no type checker. So a rule that checks a member, a method call or a property's type first works out which engine class the value on the left holds. When it can't, it reports nothing. A rule that stays quiet on a line does not mean the line is right.
+
+A rule knows the class of:
+
+- `game`, `workspace` and `plugin`, and `script` as some kind of script.
+- `Instance.new("Part")`, `game:GetService("Players")` and `game.Players`, when the name is a string literal.
+- A value annotated or cast to an engine class: `local function f(part: BasePart)`, `x :: Model`.
+- `FindFirstChildOfClass("Humanoid")`, `FindFirstChildWhichIsA("BasePart")` and the other class-named lookups, and the `Clone()` of a known value.
+- A property or method result the API gives a class, such as `part.Parent` or `player.Character`. The rule knows only that class, not a subclass: `WaitForChild` returns an `Instance`.
+- A local declared from any of these and never assigned again.
+
+It does not know the class of:
+
+- An untyped function parameter or a table field (`self.button`).
+- A child read by name, such as `script.Parent.ScoreEvent`.
+- A local assigned more than once.
+
+To get these lines checked, annotate or cast the value:
+
+```luau
+local scoreEvent = ReplicatedStorage:WaitForChild("ScoreEvent") :: RemoteEvent
+local function onTouched(part: BasePart) end
+```

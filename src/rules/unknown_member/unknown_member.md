@@ -26,7 +26,8 @@ local g = workspace.Gravty              -- warning: a near miss of Gravity
 
 ## Not reported
 
-A read of a name that is not close to any member of the class, since it is probably a child lookup.
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A read of a name that is not close to any member of the class, since it is probably a child lookup.
 
 ## Autofix
 

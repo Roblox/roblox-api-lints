@@ -20,6 +20,10 @@ local part = Instance.new("Part")
 part.archivable = false
 ```
 
+## Not reported
+
+- A deprecated member on a value whose class the rule cannot work out, such as an untyped parameter. Deprecated globals such as `wait` are reported anyway. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+
 ## Autofix
 
 A member whose dump entry names a preferred descriptor gets a fix only when the replacement is a drop-in: the same kind, arguments, types and yielding, on the same class, or the engine's own lowercase alias of the member (`brickColor` to `BrickColor`).

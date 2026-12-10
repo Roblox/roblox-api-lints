@@ -38,5 +38,6 @@ part:ApplyImpulse(Vector3.one)
 
 The parallel phase is found by reading the code, not by running it. It is the callback body of a Parallel connection, and the statements after `task.desynchronize()` up to a `task.synchronize()` in the same block.
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
 - A nested function, because it runs later in an unknown phase.
 - A statement that itself contains a synchronize or desynchronize call, because the phase changes inside it.

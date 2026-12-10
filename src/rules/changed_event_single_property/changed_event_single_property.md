@@ -30,6 +30,7 @@ part:GetPropertyChangedSignal("Position"):Connect(update)
 
 ## Not reported
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
 - A callback that is not a function expression whose body is one `if` with a single `==` condition between its first parameter and a string literal, with no `elseif` or `else`.
 - A value class (`IntValue`, `StringValue`). It declares its own `Changed`, which passes the new value rather than a property name.
 - A receiver typed only as a base class (`v: ValueBase`), when any subclass redeclares the event.
