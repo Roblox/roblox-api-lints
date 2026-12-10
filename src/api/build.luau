@@ -9,8 +9,10 @@
 
 type Map<V> = { [string]: V }
 
+export type MemberKind = "Property" | "Function" | "Event" | "Callback"
+
 export type Member = {
-	kind: "Property" | "Function" | "Event" | "Callback",
+	kind: MemberKind,
 	security: string?,
 	writeSecurity: string?,
 	notScriptable: boolean?,
@@ -56,7 +58,7 @@ export type Class = {
 
 export type EnumItem = { deprecated: boolean?, deprecationMessage: string?, value: number? }
 
-export type StaticKind = "constructor" | "constant" | "function"
+export type StaticKind = "Constructor" | "Constant" | "Function"
 
 export type Datatype = {
 	static: Map<StaticKind>,
@@ -502,16 +504,16 @@ local function docExtras(docs: any?): (Map<Datatype>, Map<Library>, Map<Global>)
 		local returns: Map<boolean> = {}
 		for _, m in list(dt.constructors) do
 			local staticName = shortName(m.name)
-			static[staticName] = "constructor"
+			static[staticName] = "Constructor"
 			-- A constructor's result is the value it builds. The docs schema gives it no `returns` field.
 			returns[staticName] = true
 		end
 		for _, m in list(dt.constants) do
-			static[shortName(m.name)] = "constant"
+			static[shortName(m.name)] = "Constant"
 		end
 		for _, m in list(dt.functions) do
 			local staticName = shortName(m.name)
-			static[staticName] = "function"
+			static[staticName] = "Function"
 			if returnsValue(m) then
 				returns[staticName] = true
 			end

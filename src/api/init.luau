@@ -14,6 +14,7 @@ local fs = require("@std/fs")
 local generated = require("@self/generated") :: any
 local json = require("@std/json")
 
+export type MemberKind = build.MemberKind
 export type Member = build.Member
 export type Class = build.Class
 export type EnumItem = build.EnumItem
@@ -126,10 +127,17 @@ function api.datatype(name: string): Datatype?
 	return datatypes[name] :: any
 end
 
+api.MemberKind = table.freeze({
+	Property = "Property" :: MemberKind,
+	Function = "Function" :: MemberKind,
+	Event = "Event" :: MemberKind,
+	Callback = "Callback" :: MemberKind,
+})
+
 api.StaticKind = table.freeze({
-	Constructor = "constructor" :: StaticKind,
-	Constant = "constant" :: StaticKind,
-	Function = "function" :: StaticKind,
+	Constructor = "Constructor" :: StaticKind,
+	Constant = "Constant" :: StaticKind,
+	Function = "Function" :: StaticKind,
 })
 
 --- Whether the docs list `name` on `datatype` as a constructor (`Color3.fromRGB`) and not a function or constant.

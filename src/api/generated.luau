@@ -16513,7 +16513,7 @@ return table.freeze({
 		}, instance = {
 		} },
 		["Axes"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16528,17 +16528,17 @@ return table.freeze({
 			["Z"] = true,
 		} },
 		["BrickColor"] = { static = {
-			["Black"] = "constructor",
-			["Blue"] = "constructor",
-			["DarkGray"] = "constructor",
-			["Gray"] = "constructor",
-			["Green"] = "constructor",
-			["Red"] = "constructor",
-			["White"] = "constructor",
-			["Yellow"] = "constructor",
-			["new"] = "constructor",
-			["palette"] = "constructor",
-			["random"] = "constructor",
+			["Black"] = "Constructor",
+			["Blue"] = "Constructor",
+			["DarkGray"] = "Constructor",
+			["Gray"] = "Constructor",
+			["Green"] = "Constructor",
+			["Red"] = "Constructor",
+			["White"] = "Constructor",
+			["Yellow"] = "Constructor",
+			["new"] = "Constructor",
+			["palette"] = "Constructor",
+			["random"] = "Constructor",
 		}, returns = {
 			["Black"] = true,
 			["Blue"] = true,
@@ -16560,18 +16560,18 @@ return table.freeze({
 			["r"] = true,
 		} },
 		["CFrame"] = { static = {
-			["Angles"] = "constructor",
-			["fromAxisAngle"] = "constructor",
-			["fromEulerAngles"] = "constructor",
-			["fromEulerAnglesXYZ"] = "constructor",
-			["fromEulerAnglesYXZ"] = "constructor",
-			["fromMatrix"] = "constructor",
-			["fromOrientation"] = "constructor",
-			["fromRotationBetweenVectors"] = "constructor",
-			["identity"] = "constant",
-			["lookAlong"] = "constructor",
-			["lookAt"] = "constructor",
-			["new"] = "constructor",
+			["Angles"] = "Constructor",
+			["fromAxisAngle"] = "Constructor",
+			["fromEulerAngles"] = "Constructor",
+			["fromEulerAnglesXYZ"] = "Constructor",
+			["fromEulerAnglesYXZ"] = "Constructor",
+			["fromMatrix"] = "Constructor",
+			["fromOrientation"] = "Constructor",
+			["fromRotationBetweenVectors"] = "Constructor",
+			["identity"] = "Constant",
+			["lookAlong"] = "Constructor",
+			["lookAt"] = "Constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["Angles"] = true,
 			["fromAxisAngle"] = true,
@@ -16616,7 +16616,7 @@ return table.freeze({
 			["components"] = true,
 		} },
 		["CatalogSearchParams"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16646,11 +16646,11 @@ return table.freeze({
 			["Root"] = true,
 		} },
 		["Color3"] = { static = {
-			["fromHSV"] = "constructor",
-			["fromHex"] = "constructor",
-			["fromRGB"] = "constructor",
-			["new"] = "constructor",
-			["toHSV"] = "function",
+			["fromHSV"] = "Constructor",
+			["fromHex"] = "Constructor",
+			["fromRGB"] = "Constructor",
+			["new"] = "Constructor",
+			["toHSV"] = "Function",
 		}, returns = {
 			["fromHSV"] = true,
 			["fromHex"] = true,
@@ -16669,14 +16669,14 @@ return table.freeze({
 			["ToHex"] = true,
 		} },
 		["ColorSequence"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Keypoints"] = true,
 		} },
 		["ColorSequenceKeypoint"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16684,10 +16684,10 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["Content"] = { static = {
-			["fromAssetId"] = "constructor",
-			["fromObject"] = "constructor",
-			["fromUri"] = "constructor",
-			["none"] = "constant",
+			["fromAssetId"] = "Constructor",
+			["fromObject"] = "Constructor",
+			["fromUri"] = "Constructor",
+			["none"] = "Constant",
 		}, returns = {
 			["fromAssetId"] = true,
 			["fromObject"] = true,
@@ -16698,12 +16698,12 @@ return table.freeze({
 			["Uri"] = true,
 		} },
 		["DateTime"] = { static = {
-			["fromIsoDate"] = "constructor",
-			["fromLocalTime"] = "constructor",
-			["fromUniversalTime"] = "constructor",
-			["fromUnixTimestamp"] = "constructor",
-			["fromUnixTimestampMillis"] = "constructor",
-			["now"] = "constructor",
+			["fromIsoDate"] = "Constructor",
+			["fromLocalTime"] = "Constructor",
+			["fromUniversalTime"] = "Constructor",
+			["fromUnixTimestamp"] = "Constructor",
+			["fromUnixTimestampMillis"] = "Constructor",
+			["now"] = "Constructor",
 		}, returns = {
 			["fromIsoDate"] = true,
 			["fromLocalTime"] = true,
@@ -16721,7 +16721,7 @@ return table.freeze({
 			["UnixTimestampMillis"] = true,
 		} },
 		["DockWidgetPluginGuiInfo"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16752,7 +16752,7 @@ return table.freeze({
 			["GetEnums"] = true,
 		} },
 		["Faces"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16764,7 +16764,7 @@ return table.freeze({
 			["Top"] = true,
 		} },
 		["FloatCurveKey"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16775,10 +16775,10 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["Font"] = { static = {
-			["fromEnum"] = "constructor",
-			["fromId"] = "constructor",
-			["fromName"] = "constructor",
-			["new"] = "constructor",
+			["fromEnum"] = "Constructor",
+			["fromId"] = "Constructor",
+			["fromName"] = "Constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["fromEnum"] = true,
 			["fromId"] = true,
@@ -16791,15 +16791,15 @@ return table.freeze({
 			["Weight"] = true,
 		} },
 		["Instance"] = { static = {
-			["fromExisting"] = "constructor",
-			["new"] = "constructor",
+			["fromExisting"] = "Constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["fromExisting"] = true,
 			["new"] = true,
 		}, instance = {
 		} },
 		["InstanceHandle"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16807,7 +16807,7 @@ return table.freeze({
 			["Wait"] = true,
 		} },
 		["NumberRange"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16815,14 +16815,14 @@ return table.freeze({
 			["Min"] = true,
 		} },
 		["NumberSequence"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
 			["Keypoints"] = true,
 		} },
 		["NumberSequenceKeypoint"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16831,7 +16831,7 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["OverlapParams"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16847,7 +16847,7 @@ return table.freeze({
 			["Tolerance"] = true,
 		} },
 		["Path2DControlPoint"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16856,7 +16856,7 @@ return table.freeze({
 			["RightTangent"] = true,
 		} },
 		["PathWaypoint"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16865,7 +16865,7 @@ return table.freeze({
 			["Position"] = true,
 		} },
 		["PhysicalProperties"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16891,7 +16891,7 @@ return table.freeze({
 			["Wait"] = true,
 		} },
 		["Random"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16902,7 +16902,7 @@ return table.freeze({
 			["Shuffle"] = true,
 		} },
 		["Ray"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16913,7 +16913,7 @@ return table.freeze({
 			["Unit"] = true,
 		} },
 		["RaycastParams"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16939,7 +16939,7 @@ return table.freeze({
 			["Position"] = true,
 		} },
 		["Rect"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16949,7 +16949,7 @@ return table.freeze({
 			["Width"] = true,
 		} },
 		["Region3"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16958,7 +16958,7 @@ return table.freeze({
 			["Size"] = true,
 		} },
 		["Region3int16"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16966,7 +16966,7 @@ return table.freeze({
 			["Min"] = true,
 		} },
 		["RotationCurveKey"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -16983,8 +16983,8 @@ return table.freeze({
 			["AddSuffix"] = true,
 		} },
 		["SecurityCapabilities"] = { static = {
-			["fromCurrent"] = "constructor",
-			["new"] = "constructor",
+			["fromCurrent"] = "Constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["fromCurrent"] = true,
 			["new"] = true,
@@ -16994,14 +16994,14 @@ return table.freeze({
 			["Remove"] = true,
 		} },
 		["SharedTable"] = { static = {
-			["clear"] = "function",
-			["clone"] = "function",
-			["cloneAndFreeze"] = "function",
-			["increment"] = "function",
-			["isFrozen"] = "function",
-			["new"] = "constructor",
-			["size"] = "function",
-			["update"] = "function",
+			["clear"] = "Function",
+			["clone"] = "Function",
+			["cloneAndFreeze"] = "Function",
+			["increment"] = "Function",
+			["isFrozen"] = "Function",
+			["new"] = "Constructor",
+			["size"] = "Function",
+			["update"] = "Function",
 		}, returns = {
 			["clone"] = true,
 			["cloneAndFreeze"] = true,
@@ -17012,7 +17012,7 @@ return table.freeze({
 		}, instance = {
 		} },
 		["TweenInfo"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -17024,7 +17024,7 @@ return table.freeze({
 			["Time"] = true,
 		} },
 		["UDim"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -17032,9 +17032,9 @@ return table.freeze({
 			["Scale"] = true,
 		} },
 		["UDim2"] = { static = {
-			["fromOffset"] = "constructor",
-			["fromScale"] = "constructor",
-			["new"] = "constructor",
+			["fromOffset"] = "Constructor",
+			["fromScale"] = "Constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["fromOffset"] = true,
 			["fromScale"] = true,
@@ -17047,8 +17047,8 @@ return table.freeze({
 			["Y"] = true,
 		} },
 		["User"] = { static = {
-			["fromId"] = "constructor",
-			["fromString"] = "constructor",
+			["fromId"] = "Constructor",
+			["fromString"] = "Constructor",
 		}, returns = {
 			["fromId"] = true,
 			["fromString"] = true,
@@ -17059,7 +17059,7 @@ return table.freeze({
 			["ToString"] = true,
 		} },
 		["ValueCurveKey"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -17070,11 +17070,11 @@ return table.freeze({
 			["Value"] = true,
 		} },
 		["Vector2"] = { static = {
-			["new"] = "constructor",
-			["one"] = "constant",
-			["xAxis"] = "constant",
-			["yAxis"] = "constant",
-			["zero"] = "constant",
+			["new"] = "Constructor",
+			["one"] = "Constant",
+			["xAxis"] = "Constant",
+			["yAxis"] = "Constant",
+			["zero"] = "Constant",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -17095,7 +17095,7 @@ return table.freeze({
 			["Y"] = true,
 		} },
 		["Vector2int16"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
@@ -17103,14 +17103,14 @@ return table.freeze({
 			["Y"] = true,
 		} },
 		["Vector3"] = { static = {
-			["FromAxis"] = "constructor",
-			["FromNormalId"] = "constructor",
-			["new"] = "constructor",
-			["one"] = "constant",
-			["xAxis"] = "constant",
-			["yAxis"] = "constant",
-			["zAxis"] = "constant",
-			["zero"] = "constant",
+			["FromAxis"] = "Constructor",
+			["FromNormalId"] = "Constructor",
+			["new"] = "Constructor",
+			["one"] = "Constant",
+			["xAxis"] = "Constant",
+			["yAxis"] = "Constant",
+			["zAxis"] = "Constant",
+			["zero"] = "Constant",
 		}, returns = {
 			["FromAxis"] = true,
 			["FromNormalId"] = true,
@@ -17134,7 +17134,7 @@ return table.freeze({
 			["Z"] = true,
 		} },
 		["Vector3int16"] = { static = {
-			["new"] = "constructor",
+			["new"] = "Constructor",
 		}, returns = {
 			["new"] = true,
 		}, instance = {
