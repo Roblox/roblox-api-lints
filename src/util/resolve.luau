@@ -287,4 +287,11 @@ local function create(root: syntax.CstStatBlock): Resolver
 	}
 end
 
-return { create = create, stringValue = stringValue }
+local function member(receiver: Resolved, name: string, kind: string?, exactName: boolean?): api.Member?
+	if receiver.exact then
+		return (api.findMember(receiver.className, name, exactName))
+	end
+	return api.findMemberInHierarchy(receiver.className, name, kind, exactName)
+end
+
+return { create = create, stringValue = stringValue, member = member }
