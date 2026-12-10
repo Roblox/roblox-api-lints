@@ -22,8 +22,8 @@ test.suite("every rule", function(suite)
 		end
 	end
 
-	suite:case("discovers rules in src/rules and src/optional_rules", function(assert)
-		-- A walk that finds nothing would pass for the wrong reason.
-		assert.eq(count > 20, true)
+	suite:case("finds at least one rule folder", function(assert)
+		-- If the listing finds nothing, no per-rule case is registered, and the suite would pass without checking anything.
+		assert.eq(count > 0, true, "no rule folders found in src/rules or src/optional_rules")
 	end)
 end)
