@@ -1,21 +1,4 @@
--- Feature code should take its colors from a shared palette, so they follow the theme and can be changed in one place.
--- This reports every call that builds a color from components:
---
---   Color3.new(1, 0, 0)               warning
---   Color3.fromRGB(255, 0, 0)         warning
---   Color3.fromHSV(0.5, 1, 1)         warning
---   Color3.fromHex("#282828")         warning
---   theme.Primary                     fine: a color from the palette
---
--- The arguments do not matter, and there is no fix: which palette entry replaces the color is the author's call. A
--- local named `Color3` is a different value and is left alone, and so is a reference that is not called
--- (`local make = Color3.fromRGB`).
---
--- The palette file itself has to build its colors somewhere. Exempt it with lute's per-rule `ignores`:
--- `ruleconfigs = { no_custom_color = { ignores = { "**/Palette.luau" } } }`.
---
--- It is off until asked for, because most projects define colors in feature code on purpose. That is why it lives in
--- optional_rules: add this file to lute's `rulepaths` to turn it on.
+-- Reports `Color3` constructors in feature code, which should take their colors from a shared palette.
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")
