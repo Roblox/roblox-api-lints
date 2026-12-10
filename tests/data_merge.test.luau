@@ -25,7 +25,11 @@ test.suite("merging with the bundled snapshot", function(suite)
 		assert.neq(api.findMember("Players", "GetPlayerByUserId"), nil)
 		assert.neq(api.enum("FixtureOnlyEnum"), nil)
 		assert.neq(api.enum("KeyCode"), nil)
-		-- Vector3 is in FIXTURE (with only `new`), while `FromAxis` comes from bundled; its StaticKind must survive merge.
+		api.use({ globals = {} })
+	end)
+
+	suite:case("preserves datatype static kinds added from later sources", function(assert)
+		api.use({ globals = both })
 		assert.eq(api.isDatatypeConstructor("Vector3", "FromAxis"), true)
 		api.use({ globals = {} })
 	end)
