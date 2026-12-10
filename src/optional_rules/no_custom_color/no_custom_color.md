@@ -21,10 +21,11 @@ local c = Color3.fromHSV(0.5, 1, 1)
 local d = Color3.fromHex("#282828")
 ```
 
-Use a color from the shared palette instead:
+Use a color from a shared palette or `StyleSheet` attribute instead:
 
 ```luau
 local a = theme.Primary
+local b = styleSheet:GetAttribute("PrimaryColor")
 ```
 
 ## Not reported

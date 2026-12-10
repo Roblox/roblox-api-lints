@@ -35,7 +35,7 @@ local function lint(
 				name,
 				sourcepath,
 				call.location,
-				`Color3.{method} defines a color in feature code. Use a color from the shared palette so it follows the theme.`,
+				`Color3.{method} defines a color in feature code. Use a color from a shared palette or StyleSheet attribute (GetAttribute) so it follows the theme.`,
 				"warning",
 				api.datatypeUrl("Color3")
 			)
