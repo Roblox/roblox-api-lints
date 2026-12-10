@@ -27,6 +27,7 @@ theme:
         name: Switch to dark mode
   features:
     - content.code.copy
+    - navigation.expand
 
 nav:
   - Home: index.md
