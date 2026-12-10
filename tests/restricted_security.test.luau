@@ -97,3 +97,48 @@ test.suite("restricted_security", function(suite)
 		assert.eq(#violations(restrictedSecurity, platform, options), 1)
 	end)
 end)
+
+test.suite("restricted_security: plugin context, writes and compound assignments", function(suite)
+	suite:case("flags plugin APIs in game scripts", function(assert)
+		assert.eq(#violations(restrictedSecurity, "game:GetService('Selection'):Get()"), 1)
+	end)
+
+	suite:case("allows plugin APIs in plugin context", function(assert)
+		assert.eq(#violations(restrictedSecurity, "game:GetService('Selection'):Get()", { context = "plugin" }), 0)
+	end)
+
+	suite:case("flags Roblox-only APIs even in plugins", function(assert)
+		assert.eq(
+			#violations(
+				restrictedSecurity,
+				"local _ = game:GetService('Players').FriendRequestEvent",
+				{ context = "plugin" }
+			),
+			1
+		)
+	end)
+
+	-- Workspace.FilteringEnabled can be read by any script and written only with PluginSecurity.
+	suite:case("asks for the write security when a member is assigned, not when it is read", function(assert)
+		assert.eq(#violations(restrictedSecurity, "local _ = workspace.FilteringEnabled"), 0)
+		assert.eq(#violations(restrictedSecurity, "workspace.FilteringEnabled = true"), 1)
+		assert.eq(#violations(restrictedSecurity, "workspace.FilteringEnabled = true", { context = "plugin" }), 0)
+	end)
+
+	suite:case("treats a compound assignment as a write too", function(assert)
+		assert.eq(#violations(restrictedSecurity, "workspace.FilteringEnabled ..= 'x'"), 1)
+		assert.eq(#violations(restrictedSecurity, "workspace.FilteringEnabled += 1"), 1)
+		assert.eq(#violations(restrictedSecurity, "workspace.FilteringEnabled += 1", { context = "plugin" }), 0)
+	end)
+
+	-- AvatarChatService.ServerFeatures is read with RobloxScriptSecurity and written with RobloxSecurity, so a list
+	-- that allows the write level but not the read level still has to report a compound write, which reads first.
+	suite:case("asks for the read security too when a compound assignment reads first", function(assert)
+		local allowed = { allowed = { "None", "RobloxSecurity" } }
+		local target = "game:GetService('AvatarChatService').ServerFeatures"
+		assert.eq(#violations(restrictedSecurity, target .. " = 1", allowed), 0)
+		local found = violations(restrictedSecurity, target .. " += 1", allowed)
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, "RobloxScriptSecurity", 1, true), nil)
+	end)
+end)

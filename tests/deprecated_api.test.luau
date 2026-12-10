@@ -9,6 +9,8 @@ local DUMP = helpers.DUMP
 local docsOnly = helpers.docsOnly
 local config = helpers.config
 local violations = helpers.violations
+local messages = helpers.messages
+local fixes = helpers.fixes
 
 test.suite("deprecated globals", function(suite)
 	suite:case("reports wait, spawn and delay with the docs' replacement", function(assert)
@@ -95,5 +97,21 @@ test.suite("deprecated_api autofix", function(suite)
 		assert.eq(#found, 1)
 		assert.neq(string.find(found[1].message, "is deprecated", 1, true), nil)
 		assert.eq(string.find(found[1].message, "Use '", 1, true), nil)
+	end)
+end)
+
+test.suite("deprecated_api: fixes, counts and tags", function(suite)
+	suite:case("flags deprecated members with preferred-name fix", function(assert)
+		assert.eq(fixes(deprecatedApi, "local p = Instance.new('Part')\np.archivable = false"), { "Archivable" })
+	end)
+
+	suite:case("flags deprecated classes and enum items", function(assert)
+		assert.eq(#messages(deprecatedApi, "local m = Instance.new('Message')\nlocal s = Enum.Status.Poison"), 2)
+	end)
+
+	suite:case("tags violations as deprecated", function(assert)
+		local v = violations(deprecatedApi, "workspace:FindPartOnRay(ray)")
+		assert.eq(#v, 1)
+		assert.eq(v[1].tags, { "deprecated" })
 	end)
 end)
