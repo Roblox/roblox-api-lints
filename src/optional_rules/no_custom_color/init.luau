@@ -10,6 +10,16 @@ local visitor = require("@std/syntax/visitor")
 
 local name = "no_custom_color"
 
+-- Fallback only when no datatype docs are loaded (e.g. a dump-only `robloxApiLints` config).
+local FALLBACK_CONSTRUCTORS: { [string]: true } = { new = true, fromRGB = true, fromHSV = true, fromHex = true }
+
+local function isColor3Constructor(method: string): boolean
+	if api.datatype("Color3") then
+		return api.isDatatypeConstructor("Color3", method)
+	end
+	return FALLBACK_CONSTRUCTORS[method] == true
+end
+
 local function lint(
 	root: syntax.CstStatBlock,
 	sourcepath: path.Path?,
@@ -24,7 +34,7 @@ local function lint(
 	end
 	v.visitExprCall = function(call: syntax.CstExprCall)
 		local datatype, method = datatypeCall.staticName(call)
-		if datatype ~= "Color3" or not method or not api.isDatatypeConstructor("Color3", method) then
+		if datatype ~= "Color3" or not method or not isColor3Constructor(method) then
 			return true
 		end
 		table.insert(
