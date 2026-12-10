@@ -78,7 +78,17 @@ nav:
           - prefer_udim2_from_scale_or_offset: rules/prefer_udim2_from_scale_or_offset.md
           - service_via_dot: rules/service_via_dot.md
       - Optional:
+          - gui_color_contrast: rules/gui_color_contrast.md
+          - no_color3_literal: rules/no_color3_literal.md
+          - prefer_attributes_over_value_objects: rules/prefer_attributes_over_value_objects.md
+          - prefer_audio_api: rules/prefer_audio_api.md
+          - prefer_font_face: rules/prefer_font_face.md
+          - prefer_input_action_system: rules/prefer_input_action_system.md
+          - prefer_stylesheet_styling: rules/prefer_stylesheet_styling.md
+          - prefer_update_async: rules/prefer_update_async.md
+          - remote_fire_in_render_loop: rules/remote_fire_in_render_loop.md
           - services_at_top: rules/services_at_top.md
+          - unguarded_network_call: rules/unguarded_network_call.md
           - wait_for_child_no_timeout: rules/wait_for_child_no_timeout.md
 
 markdown_extensions:
