@@ -6,6 +6,8 @@ This lint rule checks for an engine event connected on every iteration of a loop
 |---|---|
 | warning, info | on |
 
+Turn it off with `ruleconfigs = { connect_in_loop = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 Each pass adds one more handler to the same signal, and nothing can disconnect them. The handler runs once for every iteration that came before it, and all of them stay alive until the instance is destroyed.

@@ -6,6 +6,8 @@ This lint rule checks for assignments to a property of a Luau library, such as `
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { assign_to_library_property = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 A library table is read-only, so assigning to one of its properties throws `attempt to modify a readonly table`.

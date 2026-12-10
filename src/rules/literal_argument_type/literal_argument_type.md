@@ -6,6 +6,8 @@ This lint rule checks for a literal passed to a method parameter that cannot tak
 |---|---|
 | error, warning | on |
 
+Turn it off with `ruleconfigs = { literal_argument_type = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The engine casts some literals to the parameter's type and rejects the rest. A rejected literal throws, such as `Unable to cast string to bool`. For a few it only warns and passes the value on, which is a warning here.

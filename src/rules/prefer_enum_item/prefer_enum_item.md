@@ -6,6 +6,8 @@ This lint rule checks for an enum item written as a string where the engine take
 |---|---|
 | info | on |
 
+Turn it off with `ruleconfigs = { prefer_enum_item = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The engine takes an item name as a string where it expects the enum (`part.Material = "Plastic"`, `humanoid:ChangeState("Jumping")`), but the docs, the dumps and the style guide use the item itself, such as `Enum.Material.Plastic`. The string works, which is why this is `info`. Raise or silence it per project with `severity` or `off` in the rule's config.

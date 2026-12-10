@@ -6,11 +6,11 @@ This lint rule checks for `Color3` constructor calls (`Color3.new`, `Color3.from
 |---|---|
 | warning | off |
 
+Turn it on by adding `optional_rules/no_custom_color` to `rulepaths`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 Feature code should take its colors from a shared palette so they follow the theme and can be changed in one place. Exempt the palette file itself with lute's per-rule `ignores`, for example `ruleconfigs = { no_custom_color = { ignores = { "**/Palette.luau" } } }`.
-
-To turn the rule on, add `optional_rules/no_custom_color` to `rulepaths`.
 
 ## Example violations
 

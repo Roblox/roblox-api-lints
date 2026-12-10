@@ -24,4 +24,6 @@ ruleconfigs = {
 }
 ```
 
+Each report has a severity. `error` is code the engine rejects or throws on. `warning` is code that is probably wrong, or whose engine behavior has not been verified. `info` is code that works but has a standard form.
+
 See [Installation](installation.md) for setting up Lute, package managers (`lute pkg`, Wally, or Rotriever), and `.config.luau`, or the [`lute lint` docs](https://lute.luau.org/cli/lint/) for shared options such as `ignores`.

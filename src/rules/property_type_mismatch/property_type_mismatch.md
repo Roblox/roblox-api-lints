@@ -6,6 +6,8 @@ This lint rule checks for a literal of the wrong type assigned to an engine prop
 |---|---|
 | error, warning | on |
 
+Turn it off with `ruleconfigs = { property_type_mismatch = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The engine rejects a value it cannot convert, so the write throws, such as `Unable to assign property Size. Vector3 expected, got number`. For a few it warns and stores a default instead, which is a warning here. The engine converts a lot (`part.Anchored = "yes"`), so only what throws or loses the value is reported.

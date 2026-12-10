@@ -6,6 +6,8 @@ This lint rule checks the argument of `Enum.X:FromName` and `Enum.X:FromValue`.
 |---|---|
 | error, warning | on |
 
+Turn it off with `ruleconfigs = { enum_from_argument = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `FromName` takes a string and `FromValue` takes a number, on any enum. A value of the other type throws `string expected, got number`, and so does a missing argument or a literal `nil`. A number is not converted to a string, and a numeric string is not converted to a number.

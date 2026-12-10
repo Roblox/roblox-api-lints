@@ -6,6 +6,8 @@ This lint rule checks for a statement that calls a function which only builds an
 |---|---|
 | warning | on |
 
+Turn it off with `ruleconfigs = { unused_return_value = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The call has no effect on its own, which nearly always means a missing assignment or `return`. It is a warning because an argument of the call can itself be a call that runs.

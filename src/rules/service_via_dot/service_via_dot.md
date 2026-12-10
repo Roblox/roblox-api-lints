@@ -6,6 +6,8 @@ This lint rule checks for a service read as a child of `game` instead of through
 |---|---|
 | info | on |
 
+Turn it off with `ruleconfigs = { service_via_dot = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `game.Players` looks up a child of the DataModel by name. That works for services that exist at startup, but errors for one that has not been created yet (`TweenService is not a valid member of DataModel`), and misses a service whose name was changed. `GetService` creates the service on demand and finds it by class.

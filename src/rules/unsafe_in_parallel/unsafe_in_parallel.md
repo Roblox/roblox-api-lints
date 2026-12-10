@@ -6,6 +6,8 @@ This lint rule checks for a member used in a parallel phase that its thread safe
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { unsafe_in_parallel = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 After `task.desynchronize()`, and in a `ConnectParallel` or `BindToMessageParallel` callback, the engine throws `... is not safe to access in parallel` for a member its `ThreadSafety` does not allow. This was verified in Studio against the Full API dump's tags.

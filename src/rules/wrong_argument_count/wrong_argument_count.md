@@ -6,6 +6,8 @@ This lint rule checks for a call of an engine method with a number of arguments 
 |---|---|
 | error, warning | on |
 
+Turn it off with `ruleconfigs = { wrong_argument_count = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 A method called with too few arguments throws at runtime, such as `Argument 1 missing or nil`. The engine ignores extra arguments, so those are only reported when the `reportExtra` option is on.

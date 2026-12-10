@@ -6,6 +6,8 @@ This lint rule checks for an engine method called with `.` instead of `:`.
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { dot_method_call = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 A method called with `.` does not receive the instance, so the engine throws `Expected ':' not '.' calling member function X`.

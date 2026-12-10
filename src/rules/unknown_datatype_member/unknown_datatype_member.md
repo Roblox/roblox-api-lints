@@ -6,6 +6,8 @@ This lint rule checks that a static accessed on an engine datatype or a library 
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { unknown_datatype_member = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 A static that does not exist is `nil` at runtime, so reading it gives `nil` and calling it errors. Most of these are typos or a wrong case.

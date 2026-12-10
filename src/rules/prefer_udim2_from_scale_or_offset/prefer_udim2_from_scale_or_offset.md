@@ -6,6 +6,8 @@ This lint rule checks for `UDim2.new` where the scale pair or the offset pair is
 |---|---|
 | info | on |
 
+Turn it off with `ruleconfigs = { prefer_udim2_from_scale_or_offset = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `UDim2.new(xScale, xOffset, yScale, yOffset)` with a zero pair says in four numbers what `UDim2.fromScale` or `UDim2.fromOffset` says in two. This is style, not a bug, so it is `info`. Raise it with `ruleconfigs = { prefer_udim2_from_scale_or_offset = { severity = "warning" } }`, or silence it with `{ off = true }`.
