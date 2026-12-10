@@ -27,8 +27,8 @@ These are fine:
 ```luau
 local part = Instance.new("Part")
 local _ = Vector3.new()
-return Vector3.new()
 Instance.new("Part", parent)
+return Vector3.new()
 ```
 
 ## Not reported

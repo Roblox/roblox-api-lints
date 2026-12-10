@@ -134,10 +134,20 @@ test.suite("rule docs", function(suite)
 
 	suite:case("mkdocs.yml lists every page once", function(assert)
 		local listed: { [string]: number } = {}
+		local inNav = false
 		for _, line in readLines("mkdocs.yml") do
-			local name = line:match("rules/([%w_]+)%.md%s*$")
-			if name then
-				listed[name] = (listed[name] or 0) + 1
+			if line:match("^%s*#") then
+				continue
+			end
+			if line:match("^nav:%s*$") then
+				inNav = true
+			elseif inNav and line:match("^%S") then
+				inNav = false
+			elseif inNav then
+				local name = line:match("rules/([%w_]+)%.md%s*$")
+				if name then
+					listed[name] = (listed[name] or 0) + 1
+				end
 			end
 		end
 		for name in ruleFolders() do

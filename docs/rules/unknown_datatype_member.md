@@ -30,4 +30,4 @@ A close name is a hint in the message ("Did you mean"), not a fix: an unknown na
 
 | Option | Meaning |
 |---|---|
-| `allow` | A list of `"library.member"` names to accept, such as `{ "Vector3.fromAxis" }`. |
+| `allow` | A list of `"library.member"` names to accept, such as `{ "math.notreal" }`. |

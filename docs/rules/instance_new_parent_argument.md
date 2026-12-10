@@ -31,6 +31,6 @@ part.Parent = workspace
 
 - A call with one argument, and a literal `nil` parent.
 - A second argument of `...` or `unpack`, which may be the parent. A later `...` does not hide a parent already written.
-- A call inside `typeof`, which never runs.
+- A call inside a type-level `typeof(...)`, which never runs.
 
 There is no fix. Moving the parent out of the call changes when the instance enters the game.

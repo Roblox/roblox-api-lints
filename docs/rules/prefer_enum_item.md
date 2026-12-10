@@ -31,7 +31,7 @@ humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 ## Not reported
 
 - A string that is not an item of the enum. `property_type_mismatch` reports it when assigned, and as an argument the engine accepts it without complaint.
-- A number (`part.Material = 256`), because the data has no item values to map it back to a name.
+- A number (`part.Material = 256`); the rule only checks string literals.
 - A deprecated item, because the replacement would be as deprecated as the string.
 
 ## Autofix

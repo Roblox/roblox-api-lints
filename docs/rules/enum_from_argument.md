@@ -28,7 +28,7 @@ local d = Enum.Material:FromName("Plastc")  -- warning: not an item
 - An extra argument, which the engine ignores.
 - A trailing `...` or `unpack`, which may be the argument.
 - A call written with `.` instead of `:`.
-- A call inside `typeof`, which never runs.
+- A call inside a type-level `typeof(...)`, which never runs.
 - A number for an enum where any item has no value in the data.
 
 ## Autofix
