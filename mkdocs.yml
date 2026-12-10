@@ -5,6 +5,11 @@ repo_url: https://github.com/Roblox/roblox-api-lints
 hooks:
   - docs/hooks.py
 
+exclude_docs: |
+  hooks.py
+  requirements.txt
+  __pycache__/
+
 theme:
   name: material
   palette:
