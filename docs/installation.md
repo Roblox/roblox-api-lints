@@ -17,6 +17,16 @@ For editor support, install the [Mandolin VS Code extension](https://marketplace
 
 ## 2. Install `RobloxApiLints`
 
+### Lute package manager (`pkg.luau`)
+
+Add `RobloxApiLints` to `dev_dependencies` in your project's `pkg.luau`, then run `lute pkg install`. See the [`lute pkg` documentation](https://lute.luau.org/cli/pkg.html) for details.
+
+```lua
+dev_dependencies = {
+	RobloxApiLints = "0.6.0",
+},
+```
+
 ### Rotriever (`rotriever.toml`)
 
 Add `RobloxApiLints` under `[dev_dependencies]` in `rotriever.toml`:
