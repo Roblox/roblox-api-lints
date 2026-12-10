@@ -2,6 +2,9 @@ site_name: RobloxApiLints
 repo_name: Roblox/roblox-api-lints
 repo_url: https://github.com/Roblox/roblox-api-lints
 
+hooks:
+  - docs/hooks.py
+
 theme:
   name: material
   palette:

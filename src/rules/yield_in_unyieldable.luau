@@ -1,5 +1,4 @@
 -- Checks for a call that yields, inside a function the engine runs where yielding is not allowed.
--- Docs: docs/rules/yield_in_unyieldable.md
 
 local api = require("@api")
 local calls = require("@util/calls")

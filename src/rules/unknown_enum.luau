@@ -1,5 +1,4 @@
 -- Checks that `Enum.Foo` names an enum and that `Enum.Foo.Bar` names one of its items.
--- Docs: docs/rules/unknown_enum.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

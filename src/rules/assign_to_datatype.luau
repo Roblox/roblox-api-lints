@@ -1,5 +1,4 @@
 -- Checks for assignments to a constant or function of an engine datatype, such as `Vector3.zero`.
--- Docs: docs/rules/assign_to_datatype.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

@@ -1,5 +1,4 @@
 -- Checks for use of a member that the API dump tags `NotScriptable`.
--- Docs: docs/rules/not_scriptable_member.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

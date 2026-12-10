@@ -1,5 +1,4 @@
 -- Checks for a service read as a child of `game` instead of through `game:GetService`.
--- Docs: docs/rules/service_via_dot.md
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

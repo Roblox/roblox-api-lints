@@ -1,5 +1,4 @@
 -- Checks for a member used in a parallel phase that its thread safety does not allow.
--- Docs: docs/rules/unsafe_in_parallel.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

@@ -1,5 +1,4 @@
 -- Checks for an engine event connected on every iteration of a loop, with the connection thrown away.
--- Docs: docs/rules/connect_in_loop.md
 
 local api = require("@api")
 local calls = require("@util/calls")

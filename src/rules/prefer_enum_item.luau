@@ -1,5 +1,4 @@
 -- Checks for an enum item written as a string where the engine takes the enum.
--- Docs: docs/rules/prefer_enum_item.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

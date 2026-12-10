@@ -1,5 +1,4 @@
 -- Checks for a literal passed to a method parameter that cannot take it.
--- Docs: docs/rules/literal_argument_type.md
 
 local api = require("@api")
 local declarations = require("@util/declarations")

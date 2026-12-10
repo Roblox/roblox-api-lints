@@ -1,5 +1,4 @@
 -- Checks for a `Changed` callback that only acts on one property by name.
--- Docs: docs/rules/changed_event_single_property.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

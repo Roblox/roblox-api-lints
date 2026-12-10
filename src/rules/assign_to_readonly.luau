@@ -1,5 +1,4 @@
 -- Checks for assignments to an engine property that the API dump marks `ReadOnly`.
--- Docs: docs/rules/assign_to_readonly.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

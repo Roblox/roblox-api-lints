@@ -1,5 +1,4 @@
 -- Checks for `Color3.new` called with a number literal outside the range 0 to 1.
--- Docs: docs/rules/color3_new_out_of_range.md
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

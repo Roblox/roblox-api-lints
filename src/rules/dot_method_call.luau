@@ -1,5 +1,4 @@
 -- Checks for an engine method called with `.` instead of `:`.
--- Docs: docs/rules/dot_method_call.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

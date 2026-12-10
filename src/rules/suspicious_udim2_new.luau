@@ -1,5 +1,4 @@
 -- Checks for `UDim2.new` called with one, two or three arguments.
--- Docs: docs/rules/suspicious_udim2_new.md
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

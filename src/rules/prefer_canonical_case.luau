@@ -1,5 +1,4 @@
 -- Checks for a member written with a lowercase first letter.
--- Docs: docs/rules/prefer_canonical_case.md
 
 local api = require("@api")
 local calls = require("@util/calls")

@@ -1,5 +1,4 @@
 -- Checks for `Instance.new` called with a parent as its second argument.
--- Docs: docs/rules/instance_new_parent_argument.md
 
 local api = require("@api")
 local calls = require("@util/calls")

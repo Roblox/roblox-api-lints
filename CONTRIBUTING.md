@@ -74,14 +74,14 @@ Review keeps finding the same edge cases rule after rule, so each has a shared h
 
 ### Rule docs
 
-Each rule has a page, `docs/rules/<name>.md`, listed in the `nav` of `mkdocs.yml`. The pages follow the layout of lute's own rule pages (`docs/cli/lint` in luau-lang/lute), and `tests/rule_docs.test.luau` enforces it:
+Each rule has a page next to its source file (`src/rules/<name>.md` or `src/optional_rules/<name>.md`), listed in the `nav` of `mkdocs.yml`. The pages follow the layout of lute's own rule pages (`docs/cli/lint` in luau-lang/lute), and `tests/rule_docs.test.luau` enforces it:
 
 - A `# <name>` heading, a blank line, and one sentence that starts "This lint rule checks".
 - A facts table with the severities the rule reports and whether it is `on` or `off` by default. A rule in `src/optional_rules` is `off`.
 - `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Not reported` (what it leaves alone and why), `## Autofix`, `## Options`.
 - `## Autofix` is present when the rule code offers a fix, and `## Options` when it reads `options`.
 
-The rule file keeps a one-line summary and the path of its page. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.
+The rule file keeps a one-line summary comment at the top. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.
 
 ## Releases
 

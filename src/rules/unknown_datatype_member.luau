@@ -1,6 +1,5 @@
 -- Checks that a static accessed on an engine datatype or a library exists, such as `Vector3.new`, `CFrame.identity`,
 -- `task.wait` or `math.pi`.
--- Docs: docs/rules/unknown_datatype_member.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

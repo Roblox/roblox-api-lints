@@ -1,5 +1,4 @@
 -- Checks for a member that the script's security context cannot access.
--- Docs: docs/rules/restricted_security.md
 
 local api = require("@api")
 local guarded = require("@util/guarded")

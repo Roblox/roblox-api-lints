@@ -1,6 +1,5 @@
 -- Checks for deprecated classes, members, enum items, and global or library functions such as `wait`, `spawn` and
 -- `delay`.
--- Docs: docs/rules/deprecated_api.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

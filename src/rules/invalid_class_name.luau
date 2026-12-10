@@ -1,5 +1,4 @@
 -- Checks that a class name passed as a string names a real class of the right kind.
--- Docs: docs/rules/invalid_class_name.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

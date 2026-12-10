@@ -1,5 +1,4 @@
 -- Checks for assignments to a property of a Luau library, such as `math.pi`.
--- Docs: docs/rules/assign_to_library_property.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

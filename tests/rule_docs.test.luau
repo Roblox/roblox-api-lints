@@ -2,10 +2,9 @@
 local fs = require("@std/fs")
 local test = require("@std/test")
 
--- A rule is documented by docs/rules/<name>.md, listed in mkdocs.yml, in the layout of lute's own rule pages
--- (docs/cli/lint in luau-lang/lute) plus the sections below.
+-- A rule is documented by `<folder>/<name>.md` next to `<folder>/<name>.luau`, listed in mkdocs.yml, in the layout of
+-- lute's own rule pages (docs/cli/lint in luau-lang/lute).
 local FOLDERS = { rules = "src/rules", optional_rules = "src/optional_rules" }
-local DOCS = "docs/rules"
 local SEVERITIES = { error = true, warning = true, info = true }
 
 -- Sections in the order a page may have them. The first two are required.
@@ -59,21 +58,25 @@ end
 test.suite("rule docs", function(suite)
 	suite:case("every rule has a page, and every page is a rule", function(assert)
 		local folders = ruleFolders()
-		local pages: { [string]: boolean } = {}
-		for _, file in fs.listDirectory(DOCS) do
-			pages[(file.name:gsub("%.md$", ""))] = true
+		local pages: { [string]: string } = {}
+		for folder, dir in FOLDERS do
+			for _, file in fs.listDirectory(dir) do
+				if file.name:match("%.md$") then
+					pages[(file.name:gsub("%.md$", ""))] = folder
+				end
+			end
 		end
-		for name in folders do
-			assert.eq(pages[name], true, `{name} has no page in {DOCS}`)
+		for name, folder in folders do
+			assert.eq(pages[name], folder, `{name} has no page in {FOLDERS[folder]}`)
 		end
-		for name in pages do
-			assert.neq(folders[name], nil, `{DOCS}/{name}.md is not a rule`)
+		for name, folder in pages do
+			assert.eq(folders[name], folder, `{FOLDERS[folder]}/{name}.md is not a rule`)
 		end
 	end)
 
 	suite:case("every page has the same layout", function(assert)
 		for name, folder in ruleFolders() do
-			local lines = readLines(`{DOCS}/{name}.md`)
+			local lines = readLines(`{FOLDERS[folder]}/{name}.md`)
 
 			assert.eq(lines[1], `# {name}`, `{name}: the first line is the rule name as a heading, with no frontmatter`)
 			assert.eq(lines[2], "", `{name}: a blank line follows the heading`)
@@ -117,7 +120,7 @@ test.suite("rule docs", function(suite)
 
 	suite:case("Autofix and Options sections match what the rule's code does", function(assert)
 		for name, folder in ruleFolders() do
-			local sections = sectionsOf(readLines(`{DOCS}/{name}.md`))
+			local sections = sectionsOf(readLines(`{FOLDERS[folder]}/{name}.md`))
 			local source = code(folder, name)
 			assert.eq(
 				table.find(sections, "Autofix") ~= nil,

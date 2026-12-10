@@ -1,5 +1,4 @@
 -- Checks for a call of an engine method with a number of arguments its signature does not allow.
--- Docs: docs/rules/wrong_argument_count.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

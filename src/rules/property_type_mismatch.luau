@@ -1,5 +1,4 @@
 -- Checks for a literal of the wrong type assigned to an engine property.
--- Docs: docs/rules/property_type_mismatch.md
 
 local api = require("@api")
 local declarations = require("@util/declarations")

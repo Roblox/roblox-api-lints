@@ -1,5 +1,4 @@
 -- Checks for `Instance:WaitForChild` called with no timeout.
--- Docs: docs/rules/wait_for_child_no_timeout.md
 
 local api = require("@api")
 local calls = require("@util/calls")

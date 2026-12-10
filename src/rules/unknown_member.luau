@@ -1,5 +1,4 @@
 -- Checks that a member accessed on an engine class exists.
--- Docs: docs/rules/unknown_member.md
 
 local api = require("@api")
 local lintTypes = require("@std/commands/lint/types")

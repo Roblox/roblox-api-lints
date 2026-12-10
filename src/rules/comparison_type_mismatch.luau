@@ -1,5 +1,4 @@
 -- Checks for a property compared with a literal of another type.
--- Docs: docs/rules/comparison_type_mismatch.md
 
 local api = require("@api")
 local declarations = require("@util/declarations")

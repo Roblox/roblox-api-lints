@@ -1,5 +1,4 @@
 -- Checks for `UDim2.new` where the scale pair or the offset pair is the literal `0`.
--- Docs: docs/rules/prefer_udim2_from_scale_or_offset.md
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

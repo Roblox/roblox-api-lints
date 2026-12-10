@@ -1,5 +1,4 @@
 -- Checks for a statement that calls a function which only builds and returns a value, and throws the value away.
--- Docs: docs/rules/unused_return_value.md
 
 local api = require("@api")
 local datatypeCall = require("@util/datatype_call")

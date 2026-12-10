@@ -1,5 +1,4 @@
 -- Checks the argument of `Enum.X:FromName` and `Enum.X:FromValue`.
--- Docs: docs/rules/enum_from_argument.md
 
 local api = require("@api")
 local calls = require("@util/calls")
