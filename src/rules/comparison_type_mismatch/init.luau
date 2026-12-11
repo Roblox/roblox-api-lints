@@ -13,7 +13,7 @@ local visitor = require("@std/syntax/visitor")
 local name = "comparison_type_mismatch"
 
 local function valueTypeOf(member: api.Member): string?
-	return if member.kind == "Property" and not member.notScriptable then member.valueType else nil
+	return if member.kind == api.MemberKind.Property and not member.notScriptable then member.valueType else nil
 end
 
 -- What a literal of this kind is called in a message, and the token kinds that can equal it.
