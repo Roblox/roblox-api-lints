@@ -6,7 +6,7 @@ This lint rule checks for an engine method called with `.` instead of `:`.
 |---|---|
 | error | on |
 
-Turn it off with `ruleconfigs = { dot_method_call = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { dot_method_call = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

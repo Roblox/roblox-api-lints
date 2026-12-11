@@ -6,7 +6,7 @@ This lint rule checks for a member used in a parallel phase that its thread safe
 |---|---|
 | error | on |
 
-Turn it off with `ruleconfigs = { unsafe_in_parallel = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { unsafe_in_parallel = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

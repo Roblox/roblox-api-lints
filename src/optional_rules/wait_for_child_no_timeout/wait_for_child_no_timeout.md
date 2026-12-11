@@ -6,7 +6,7 @@ This lint rule checks for `Instance:WaitForChild` called with no timeout.
 |---|---|
 | info | off |
 
-Turn it on by adding `optional_rules/wait_for_child_no_timeout` to `rulepaths`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it on by adding `optional_rules/wait_for_child_no_timeout` to `rulepaths`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

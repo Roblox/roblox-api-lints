@@ -6,7 +6,7 @@ This lint rule checks for an engine event connected on every iteration of a loop
 |---|---|
 | warning, info | on |
 
-Turn it off with `ruleconfigs = { connect_in_loop = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { connect_in_loop = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

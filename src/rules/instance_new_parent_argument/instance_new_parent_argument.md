@@ -6,7 +6,7 @@ This lint rule checks for `Instance.new` called with a parent as its second argu
 |---|---|
 | info | on |
 
-Turn it off with `ruleconfigs = { instance_new_parent_argument = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { instance_new_parent_argument = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

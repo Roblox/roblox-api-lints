@@ -6,7 +6,7 @@ This lint rule checks for a literal passed to a method parameter that cannot tak
 |---|---|
 | error, warning | on |
 
-Turn it off with `ruleconfigs = { literal_argument_type = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { literal_argument_type = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

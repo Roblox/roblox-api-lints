@@ -6,7 +6,7 @@ This lint rule checks for assignments to a property of a Luau library, such as `
 |---|---|
 | error | on |
 
-Turn it off with `ruleconfigs = { assign_to_library_property = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { assign_to_library_property = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

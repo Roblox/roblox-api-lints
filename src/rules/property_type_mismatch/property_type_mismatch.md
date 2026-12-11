@@ -6,7 +6,7 @@ This lint rule checks for a literal of the wrong type assigned to an engine prop
 |---|---|
 | error, warning | on |
 
-Turn it off with `ruleconfigs = { property_type_mismatch = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { property_type_mismatch = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

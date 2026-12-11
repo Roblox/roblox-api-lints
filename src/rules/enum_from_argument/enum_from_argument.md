@@ -6,7 +6,7 @@ This lint rule checks the argument of `Enum.X:FromName` and `Enum.X:FromValue`.
 |---|---|
 | error, warning | on |
 
-Turn it off with `ruleconfigs = { enum_from_argument = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { enum_from_argument = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

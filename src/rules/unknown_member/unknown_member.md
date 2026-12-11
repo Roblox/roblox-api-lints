@@ -6,7 +6,7 @@ This lint rule checks that a member accessed on an engine class exists.
 |---|---|
 | error, warning | on |
 
-Turn it off with `ruleconfigs = { unknown_member = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { unknown_member = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

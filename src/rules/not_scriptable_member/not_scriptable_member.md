@@ -6,7 +6,7 @@ This lint rule checks for use of a member that the API dump tags `NotScriptable`
 |---|---|
 | error | on |
 
-Turn it off with `ruleconfigs = { not_scriptable_member = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { not_scriptable_member = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

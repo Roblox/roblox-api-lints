@@ -6,7 +6,7 @@ This lint rule checks for `Color3` constructor calls (`Color3.new`, `Color3.from
 |---|---|
 | warning | off |
 
-Turn it on by adding `optional_rules/no_custom_color` to `rulepaths`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it on by adding `optional_rules/no_custom_color` to `rulepaths`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

@@ -6,7 +6,7 @@ This lint rule checks for `Color3.new` called with a number literal outside the 
 |---|---|
 | warning | on |
 
-Turn it off with `ruleconfigs = { color3_new_out_of_range = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { color3_new_out_of_range = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

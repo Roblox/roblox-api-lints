@@ -6,7 +6,7 @@ This lint rule checks for a property compared with a literal of another type.
 |---|---|
 | error | on |
 
-Turn it off with `ruleconfigs = { comparison_type_mismatch = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { comparison_type_mismatch = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

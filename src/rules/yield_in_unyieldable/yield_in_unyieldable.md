@@ -6,7 +6,7 @@ This lint rule checks for a call that yields, inside a function the engine runs 
 |---|---|
 | error, warning | on |
 
-Turn it off with `ruleconfigs = { yield_in_unyieldable = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { yield_in_unyieldable = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

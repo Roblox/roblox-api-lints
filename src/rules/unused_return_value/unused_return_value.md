@@ -6,7 +6,7 @@ This lint rule checks for a statement that calls a function which only builds an
 |---|---|
 | warning | on |
 
-Turn it off with `ruleconfigs = { unused_return_value = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { unused_return_value = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

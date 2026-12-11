@@ -6,7 +6,7 @@ This lint rule checks for a `Changed` callback that only acts on one property by
 |---|---|
 | info | on |
 
-Turn it off with `ruleconfigs = { changed_event_single_property = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { changed_event_single_property = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

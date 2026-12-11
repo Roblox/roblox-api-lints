@@ -6,7 +6,7 @@ This lint rule checks for a call of an engine method with a number of arguments 
 |---|---|
 | error, warning | on |
 
-Turn it off with `ruleconfigs = { wrong_argument_count = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { wrong_argument_count = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

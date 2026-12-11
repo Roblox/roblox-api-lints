@@ -6,7 +6,7 @@ This lint rule checks for a member that the script's security context cannot acc
 |---|---|
 | error | on |
 
-Turn it off with `ruleconfigs = { restricted_security = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { restricted_security = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 

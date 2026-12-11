@@ -6,11 +6,11 @@ This lint rule checks for a member written with a lowercase first letter.
 |---|---|
 | info, error | on |
 
-Turn it off with `ruleconfigs = { prefer_canonical_case = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../index.md#turning-rules-on).
+Turn it off with `ruleconfigs = { prefer_canonical_case = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
 
 ## Why this is discouraged
 
-The engine accepts a lowercase first letter when a member is read, called or connected (`part.anchored`, `game:getService`, `renderStepped:Connect`), but the docs, the dumps and the style guide use the capitalized name. That code works, so it is `info`. Raise or silence it per project with `severity` or `off` in the rule's config.
+The engine accepts a lowercase first letter when a member is read, called or connected (`part.anchored`, `game:getService`, `renderStepped:Connect`), but the docs, the dumps and the style guide use the capitalized name. That code works, so it is `info`.
 
 Assigning to a property is different. `part.anchored = true` and `part.size += v` throw `is not a valid member`, so those are errors.
 
