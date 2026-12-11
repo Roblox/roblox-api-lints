@@ -22,7 +22,7 @@ part.archivable = false
 
 ## Not reported
 
-- A deprecated member on a value whose class the rule cannot work out, such as an untyped parameter. Deprecated globals such as `wait` are reported anyway. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A deprecated member on a value whose class the rule cannot work out, such as an untyped parameter. Deprecated globals such as `wait` are reported anyway. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 
 ## Autofix
 

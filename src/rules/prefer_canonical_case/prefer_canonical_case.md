@@ -24,7 +24,7 @@ part.anchored = true          -- error
 
 ## Not reported
 
-- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A name inside `require(...)`. `require(script.capabilities)` names a sibling ModuleScript, not the `Capabilities` member, and the fix would point at a module that does not exist.
 - A name the dump itself lists as a deprecated alias (`archivable`), which `deprecated_api` reports, so nothing is reported twice.
 

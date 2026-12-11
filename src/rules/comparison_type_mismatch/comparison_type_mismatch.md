@@ -32,7 +32,7 @@ local b = part.Material.Name == "Plastic"
 
 ## Not reported
 
-- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A comparison with `nil`, which is valid for an Instance property and for a value that may be unset.
 - A comparison where neither side is a plain literal against a property read.
 

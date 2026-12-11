@@ -30,7 +30,7 @@ workspace:Raycast(Vector3.zero, Vector3.zero)
 
 ## Not reported
 
-- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A call that passes the receiver as `self` (`part.FindFirstChild(part, "x")`).
 - A call whose first argument could be an instance (`a.Method(b)`, `Instance.new("Part")`).
 

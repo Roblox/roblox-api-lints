@@ -34,7 +34,7 @@ inst:SetAttribute("a")
 
 ## Not reported
 
-- A call written with `.`, and a receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A call written with `.`, and a receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - Extra arguments, unless `reportExtra` is on. The engine ignores them, and the dump can lag behind it: a plugin passes a default to `GetFastFlag` that the dump does not list.
 - Too few arguments when the last argument is a call or `...`, since it may supply any number of values.
 - A receiver known only as a lower bound (`i: Instance`), unless every subclass's declaration of the method rejects the call, since a subclass can declare the method with a different signature. A declaration that is not checked (`CustomLuaState`) stops the report.

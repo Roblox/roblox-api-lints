@@ -28,7 +28,7 @@ An item name as a string is accepted (`part.Material = "Plastic"`). `prefer_enum
 
 ## Not reported
 
-- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - An assignment whose right side is not a literal.
 - A compound assignment such as `+=`.
 
