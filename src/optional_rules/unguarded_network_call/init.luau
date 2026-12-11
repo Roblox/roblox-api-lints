@@ -26,6 +26,9 @@ local NETWORK_METHODS: { { base: string, methods: MethodSet } } = {
 			RemoveVersionAsync = true,
 			ListVersionsAsync = true,
 			GetSortedAsync = true,
+			BatchGetAsync = true,
+			ListKeysAsync = true,
+			GetVersionAtTimeAsync = true,
 		}),
 	},
 	{
@@ -51,6 +54,7 @@ local NETWORK_METHODS: { { base: string, methods: MethodSet } } = {
 			UpdateAsync = true,
 			RemoveAsync = true,
 			GetRangeAsync = true,
+			GetSizeAsync = true,
 		}),
 	},
 	{
@@ -60,6 +64,7 @@ local NETWORK_METHODS: { { base: string, methods: MethodSet } } = {
 			SetAsync = true,
 			UpdateAsync = true,
 			RemoveAsync = true,
+			ListItemsAsync = true,
 		}),
 	},
 	{
@@ -68,6 +73,7 @@ local NETWORK_METHODS: { { base: string, methods: MethodSet } } = {
 			AddAsync = true,
 			ReadAsync = true,
 			RemoveAsync = true,
+			GetSizeAsync = true,
 		}),
 	},
 	{

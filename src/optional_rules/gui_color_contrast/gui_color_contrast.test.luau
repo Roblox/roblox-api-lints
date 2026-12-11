@@ -97,6 +97,39 @@ local props = {
 ]]), 0)
 	end)
 
+	suite:case("a later opaque transparency write re-enables the check", function(assert)
+		assert.eq(#check([[
+local l = Instance.new("TextLabel")
+l.TextColor3 = Color3.fromRGB(255, 255, 255)
+l.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+l.BackgroundTransparency = 1
+l.BackgroundTransparency = 0
+]]), 1)
+	end)
+
+	suite:case("reassigning the local starts a new pair", function(assert)
+		assert.eq(#check([[
+local label = Instance.new("TextLabel")
+label.TextColor3 = Color3.fromRGB(200, 200, 200)
+local other = Instance.new("TextLabel")
+label = other
+label.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+]]), 0)
+	end)
+
+	suite:case("the minimum ratio in the message keeps its precision", function(assert)
+		local found = check(
+			[[
+local l = Instance.new("TextLabel")
+l.TextColor3 = Color3.fromRGB(180, 180, 180)
+l.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+]],
+			{ minRatio = 4.55 }
+		)
+		assert.eq(#found, 1)
+		assert.neq(string.find(found[1].message, "minimum 4.55:1", 1, true), nil)
+	end)
+
 	suite:case("leaves dynamic colors and out-of-range Color3.new alone", function(assert)
 		assert.eq(#check([[
 local l = Instance.new("TextLabel")

@@ -17,7 +17,6 @@ local DEFAULT_PROPERTIES: { [string]: true } = table.freeze({
 	BackgroundTransparency = true,
 	BorderColor3 = true,
 	BorderSizePixel = true,
-	Font = true,
 	FontFace = true,
 	ImageColor3 = true,
 	PlaceholderColor3 = true,

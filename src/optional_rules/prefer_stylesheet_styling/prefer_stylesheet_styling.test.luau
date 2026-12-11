@@ -28,6 +28,10 @@ test.suite("prefer_stylesheet_styling", function(suite)
 		assert.eq(#check("local function style(g: GuiObject) g.BackgroundTransparency = 0.5 end"), 1)
 	end)
 
+	suite:case("leaves the legacy Font property to prefer_font_face", function(assert)
+		assert.eq(#check('local label = Instance.new("TextLabel")\nlabel.Font = Enum.Font.GothamBold'), 0)
+	end)
+
 	suite:case("reports compound assignments to numeric styling properties", function(assert)
 		assert.eq(#check('local label = Instance.new("TextLabel")\nlabel.TextSize += 2'), 1)
 	end)

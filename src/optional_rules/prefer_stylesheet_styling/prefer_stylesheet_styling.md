@@ -37,6 +37,6 @@ label:AddTag("HeadingText")
 
 | Option | Meaning |
 |---|---|
-| `properties` | A list of property names to report instead of the default visual styling set (`TextColor3`, `BackgroundColor3`, `BorderColor3`, `BorderSizePixel`, `BackgroundTransparency`, `Font`, `FontFace`, `ImageColor3`, `PlaceholderColor3`, `ScrollBarImageColor3`, `TextSize`, `TextStrokeColor3`, `TextStrokeTransparency`, `TextTransparency`). |
+| `properties` | A list of property names to report instead of the default visual styling set (`TextColor3`, `BackgroundColor3`, `BorderColor3`, `BorderSizePixel`, `BackgroundTransparency`, `FontFace`, `ImageColor3`, `PlaceholderColor3`, `ScrollBarImageColor3`, `TextSize`, `TextStrokeColor3`, `TextStrokeTransparency`, `TextTransparency`). |
 
 To turn the rule on, add `optional_rules/prefer_stylesheet_styling` to `rulepaths`.

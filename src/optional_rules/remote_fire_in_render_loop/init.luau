@@ -68,7 +68,7 @@ local function lint(
 					name,
 					sourcepath,
 					func.indexLocation,
-					`Calling \`RemoteEvent:{method}\` inside \`{eventName}\` sends a reliable packet every frame. Use \`UnreliableRemoteEvent\` for high-frequency state or throttle updates.`,
+					`Calling \`RemoteEvent:{method}\` inside \`{eventName}\` may send a reliable packet every frame. Use \`UnreliableRemoteEvent\` for high-frequency state or throttle updates.`,
 					"warning",
 					targetUrl
 				)

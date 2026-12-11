@@ -23,6 +23,7 @@ end)
 		assert.eq(found[1].severity, "warning")
 		assert.eq(found[1].lintname, "remote_fire_in_render_loop")
 		assert.neq(string.find(found[1].message, "UnreliableRemoteEvent", 1, true), nil)
+		assert.neq(string.find(found[1].message, "may send", 1, true), nil)
 		assert.neq(found[1].target, nil)
 
 		assert.eq(#check([[

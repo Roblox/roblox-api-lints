@@ -190,8 +190,8 @@ local function lint(
 					sourcepath,
 					location,
 					string.format(
-						"`TextColor3` and `BackgroundColor3` have a WCAG contrast ratio of %.2f:1, below the minimum %.1f:1.",
-						ratio,
+						"`TextColor3` and `BackgroundColor3` have a WCAG contrast ratio of %.2f:1, below the minimum %g:1.",
+						math.floor(ratio * 100) / 100,
 						minRatio
 					),
 					"warning",
@@ -208,7 +208,8 @@ local function lint(
 		local textColor: RGB? = nil
 		local bgColor: RGB? = nil
 		local textLoc: syntax.Span? = nil
-		local transparent = false
+		local bgTransparent = false
+		local textTransparent = false
 
 		for _, item in node.entries do
 			local key = tableKey(item)
@@ -218,12 +219,14 @@ local function lint(
 				textLoc = value.location
 			elseif key == "BackgroundColor3" then
 				bgColor = evalColor(value, resolver)
-			elseif (key == "BackgroundTransparency" or key == "TextTransparency") and isOpaqueOne(value) then
-				transparent = true
+			elseif key == "BackgroundTransparency" then
+				bgTransparent = isOpaqueOne(value)
+			elseif key == "TextTransparency" then
+				textTransparent = isOpaqueOne(value)
 			end
 		end
 
-		if not transparent and textColor and bgColor and textLoc then
+		if not (bgTransparent or textTransparent) and textColor and bgColor and textLoc then
 			reportIfLow(textColor, bgColor, textLoc)
 		end
 		return true
@@ -235,7 +238,8 @@ local function lint(
 			textColor: RGB?,
 			bgColor: RGB?,
 			textLoc: syntax.Span?,
-			transparent: boolean,
+			bgTransparent: boolean,
+			textTransparent: boolean,
 		}
 		local byLocal: { [syntax.CstLocal]: Entry } = {}
 		local order: { syntax.CstLocal } = {}
@@ -245,7 +249,7 @@ local function lint(
 			if existing then
 				return existing
 			end
-			local created: Entry = { transparent = false }
+			local created: Entry = { bgTransparent = false, textTransparent = false }
 			byLocal[binding] = created
 			table.insert(order, binding)
 			return created
@@ -258,6 +262,19 @@ local function lint(
 						continue
 					end
 					local target = literal.unwrap(pair.target)
+					if target.tag == "local" then
+						-- Reassigning the local makes earlier property writes refer to a different object.
+						local binding = (target :: syntax.CstExprLocal)["local"]
+						local existing = byLocal[binding]
+						if existing then
+							existing.textColor = nil
+							existing.bgColor = nil
+							existing.textLoc = nil
+							existing.bgTransparent = false
+							existing.textTransparent = false
+						end
+						continue
+					end
 					if target.tag ~= "indexname" then
 						continue
 					end
@@ -287,10 +304,10 @@ local function lint(
 					elseif prop == "BackgroundColor3" then
 						local entry = entryFor(binding)
 						entry.bgColor = evalColor(pair.value, resolver)
-					elseif
-						(prop == "BackgroundTransparency" or prop == "TextTransparency") and isOpaqueOne(pair.value)
-					then
-						entryFor(binding).transparent = true
+					elseif prop == "BackgroundTransparency" then
+						entryFor(binding).bgTransparent = isOpaqueOne(pair.value)
+					elseif prop == "TextTransparency" then
+						entryFor(binding).textTransparent = isOpaqueOne(pair.value)
 					end
 				end
 			end
@@ -298,7 +315,12 @@ local function lint(
 
 		for _, binding in order do
 			local entry = byLocal[binding]
-			if not entry.transparent and entry.textColor and entry.bgColor and entry.textLoc then
+			if
+				not (entry.bgTransparent or entry.textTransparent)
+				and entry.textColor
+				and entry.bgColor
+				and entry.textLoc
+			then
 				reportIfLow(entry.textColor, entry.bgColor, entry.textLoc)
 			end
 		end

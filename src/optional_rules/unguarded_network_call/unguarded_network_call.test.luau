@@ -42,6 +42,38 @@ m:GetAsync("a")
 		end
 	)
 
+	suite:case("reports yielding storage listing and size calls", function(assert)
+		assert.eq(#check([[
+local dss = game:GetService("DataStoreService")
+local store = dss:GetDataStore("Players")
+local _ = store:ListKeysAsync()
+]]), 1)
+		assert.eq(#check([[
+local dss = game:GetService("DataStoreService")
+local store = dss:GetDataStore("Players")
+local _ = store:GetVersionAtTimeAsync("p1", 0)
+]]), 1)
+		assert.eq(#check([[
+local dss = game:GetService("DataStoreService")
+local _ = dss:GetGlobalDataStore():BatchGetAsync({ "p1" })
+]]), 1)
+		assert.eq(#check([[
+local mss = game:GetService("MemoryStoreService")
+local m = mss:GetHashMap("players")
+local _ = m:ListItemsAsync(10)
+]]), 1)
+		assert.eq(#check([[
+local mss = game:GetService("MemoryStoreService")
+local q = mss:GetQueue("jobs")
+local _ = q:GetSizeAsync()
+]]), 1)
+		assert.eq(#check([[
+local mss = game:GetService("MemoryStoreService")
+local m = mss:GetSortedMap("scores")
+local _ = m:GetSizeAsync()
+]]), 1)
+	end)
+
 	suite:case("leaves calls guarded by pcall or xpcall alone", function(assert)
 		assert.eq(#check([[
 local dss = game:GetService("DataStoreService")
