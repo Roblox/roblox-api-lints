@@ -26,7 +26,7 @@ local function lint(
 	local resolver = resolve.create(root)
 	local assignTargets = writes.targets(root)
 
-	local function namesOfKind(className: string, kind: string?): { string }
+	local function namesOfKind(className: string, kind: api.MemberKind?): { string }
 		local names = {}
 		for _, memberName in api.memberNames(className) do
 			local member = api.findMember(className, memberName) :: api.Member
