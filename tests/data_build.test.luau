@@ -237,7 +237,7 @@ test.suite("argument ranges for datatype constructors and functions", function(s
 		assert.eq(build.build({ docs = docs }).datatypes.Handle.args.new, { minArgs = 0, maxArgs = 1 })
 	end)
 
-	suite:case("merging sources keeps the first range for a name and fills in the others", function(assert)
+	suite:case("merging sources widens a name's range and fills in the others", function(assert)
 		local function docsWith(functions: { any }): any
 			return { datatypes = { Box = { functions = functions } } }
 		end
@@ -252,8 +252,20 @@ test.suite("argument ranges for datatype constructors and functions", function(s
 			build.build({ docs = docsWith({ listed("a", 1), { name = "Box.unlisted" } }) }),
 			build.build({ docs = docsWith({ listed("a", 3), listed("b", 2), listed("unlisted", 1) }) }),
 		})
-		assert.eq(merged.datatypes.Box.args.a, { minArgs = 1, maxArgs = 1 })
+		assert.eq(merged.datatypes.Box.args.a, { minArgs = 1, maxArgs = 3 })
 		assert.eq(merged.datatypes.Box.args.b, { minArgs = 2, maxArgs = 2 })
 		assert.eq(merged.datatypes.Box.args.unlisted, { minArgs = 1, maxArgs = 1 })
+	end)
+
+	suite:case("merging sources leaves a range unbounded when either source is", function(assert)
+		local function docsWith(parameters: { any }): any
+			return { datatypes = { Box = { constructors = { { name = "Box.new", parameters = parameters } } } } }
+		end
+		local variadic = { { name = "values...", type = "number" } }
+		local merged = build.merge({
+			build.build({ docs = docsWith({ { name = "a", type = "number" } }) }),
+			build.build({ docs = docsWith(variadic) }),
+		})
+		assert.eq(merged.datatypes.Box.args.new, { minArgs = 0, maxArgs = nil })
 	end)
 end)

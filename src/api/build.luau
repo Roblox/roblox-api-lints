@@ -805,8 +805,16 @@ local function merge(sources: { ApiData }): ApiData
 				addMissing(into.instance, datatype.instance)
 				addMissing(into.returns, datatype.returns or {})
 				for staticName, range in datatype.args or {} do
-					if into.args[staticName] == nil then
+					local existing = into.args[staticName]
+					if existing == nil then
 						into.args[staticName] = range
+					else
+						into.args[staticName] = {
+							minArgs = math.min(existing.minArgs, range.minArgs),
+							maxArgs = if existing.maxArgs and range.maxArgs
+								then math.max(existing.maxArgs, range.maxArgs)
+								else nil,
+						}
 					end
 				end
 			end

@@ -181,7 +181,7 @@ test.suite("wrong_argument_count on receivers and trailing values", function(sui
 		assert.eq(#datatype("local _ = Font.between(a, f())"), 0)
 		assert.eq(#datatype('local _ = Font.new("a", w, s, f())', { reportExtra = true }), 0)
 		assert.eq(#datatype('local _ = Font.new("a", w, s, e, f())', { reportExtra = true }), 1)
-		assert.eq(#datatype("local _ = Font.new((f()))"), 0)
+		assert.eq(#datatype("local _ = Font.between((f()))"), 1)
 	end)
 
 	suite:case("leaves a datatype name whose docs list no parameters", function(assert)
