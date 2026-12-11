@@ -75,8 +75,8 @@ local function lint(
 
 	-- `Changed` passes canonical names, so a misspelling never acts and the suggested call would throw.
 	local function isProperty(receiver: resolve.Resolved, property: string): boolean
-		local member = resolve.member(receiver, property, "Property", true)
-		return member ~= nil and member.kind == "Property"
+		local member = resolve.member(receiver, property, api.MemberKind.Property, true)
+		return member ~= nil and member.kind == api.MemberKind.Property
 	end
 
 	local v = visitor.create()

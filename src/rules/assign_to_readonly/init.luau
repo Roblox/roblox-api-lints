@@ -32,7 +32,13 @@ local function lint(
 		end
 		local member, owner, canonical = api.findMember(receiver.className, node.index.text)
 		-- not_scriptable_member already reports a member scripts cannot use at all.
-		if member and owner and member.kind == "Property" and member.readOnly and not member.notScriptable then
+		if
+			member
+			and owner
+			and member.kind == api.MemberKind.Property
+			and member.readOnly
+			and not member.notScriptable
+		then
 			local shown = canonical or node.index.text
 			table.insert(
 				violations,

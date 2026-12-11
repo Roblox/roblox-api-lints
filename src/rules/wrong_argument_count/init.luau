@@ -41,7 +41,7 @@ local function signaturesOf(receiver: resolve.Resolved, key: string): { Signatur
 	end
 	for _, signature in found do
 		local m = signature.member
-		if m.kind ~= "Function" or m.argsUnchecked or not m.minArgs then
+		if m.kind ~= api.MemberKind.Function or m.argsUnchecked or not m.minArgs then
 			return nil
 		end
 	end
