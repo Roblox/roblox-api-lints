@@ -30,7 +30,8 @@ local function describe(what: string, message: string?): string
 	if rest then
 		return `{what} is deprecated{(rest:gsub("^%s+%.", "."))}`
 	end
-	if message:lower():find("deprecat", 1, true) then
+	local short = what:match("[^. ]+$") or what
+	if message:lower():find("deprecat", 1, true) and message:find(short, 1, true) then
 		return `{what}: {message}`
 	end
 	return `{what} is deprecated. {message}`
@@ -54,7 +55,7 @@ local function lint(
 	)
 		local text = describe(what, message)
 		-- Most docs messages already name the replacement the fix renames to.
-		if fix and not string.find(text, fix.fix, 1, true) then
+		if fix and (not message or not string.find(message, fix.fix, 1, true)) then
 			text ..= ` Use '{fix.fix}' instead.`
 		end
 		local v = violation(name, sourcepath, location, text, "warning", target, fix)

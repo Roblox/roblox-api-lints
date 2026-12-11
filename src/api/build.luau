@@ -133,7 +133,7 @@ end
 -- The prefixes of the docs' link syntax, as in `Class.Instance.Archivable` or `Enum.Material`.
 local DOC_LINK_KINDS = table.freeze({ Class = true, Enum = true, Datatype = true, Global = true, Library = true })
 
-local function firstSentence(message: string?): string?
+local function firstSentence(message: string?, selfName: string?): string?
 	if not message or message == "" then
 		return nil
 	end
@@ -141,7 +141,24 @@ local function firstSentence(message: string?): string?
 	-- Doc cross-references look like `Class.Instance.Archivable`; keep the API name.
 	flat = flat:gsub("`%a+%.([%w_.:()]+)`", "%1"):gsub("`([^`]+)`", "%1")
 	-- A link with its own text, `Class.CylinderMesh|CylinderMeshes`, shows only the text on the docs site, and the
-	-- sentence is written around that text. Some targets are wrong (`Class.TextLabel|TextSize`) where the text is right.
+	-- sentence is written around that text. Keep the target's member name when the text mistakenly names the deprecated
+	-- member itself (`Class.Player.GetRoleInGroupAsync|GetRoleInGroup()`).
+	flat = flat:gsub(
+		"%f[%a](%a+)%.([%w_.:()]+)|([%w_.:()]+)",
+		function(kind: string, target: string, label: string): string?
+			if not DOC_LINK_KINDS[kind] then
+				return nil
+			end
+			local bare = label:gsub("%.$", "")
+			if selfName and bare:gsub("%(%)$", "") == selfName then
+				local targetName = target:match("[.:]([%w_]+)$") or target
+				local suffix = if bare:sub(-2) == "()" then "()" else ""
+				local dot = if label:sub(-1) == "." then "." else ""
+				return targetName .. suffix .. dot
+			end
+			return label
+		end
+	)
 	flat = flat:gsub("%f[%a](%a+)%.[%w_.:()]+|", function(kind: string): string?
 		return if DOC_LINK_KINDS[kind] then "" else nil
 	end)
@@ -226,7 +243,7 @@ local function docDeprecation(docClasses: Map<any>, className: string, memberNam
 	for _, entry in MEMBER_SECTIONS do
 		for _, m in list(cls[entry.section]) do
 			if shortName(m.name) == memberName then
-				return firstSentence(m.deprecation_message)
+				return firstSentence(m.deprecation_message, memberName)
 			end
 		end
 	end
@@ -395,7 +412,7 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 				end
 				if type(m.deprecation_message) == "string" and m.deprecation_message ~= "" then
 					member.deprecated = true
-					member.deprecationMessage = firstSentence(m.deprecation_message)
+					member.deprecationMessage = firstSentence(m.deprecation_message, shortName(m.name))
 				end
 				local valueType = if entry.kind == "Property" then m.type else (list(m.returns)[1] or {}).type
 				if type(valueType) == "string" and docClasses[valueType] then
