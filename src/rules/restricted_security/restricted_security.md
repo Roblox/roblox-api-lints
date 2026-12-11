@@ -18,6 +18,8 @@ A member that needs `PluginSecurity` or `RobloxScriptSecurity` throws when it is
 game:GetService("Selection"):Get()
 ```
 
+Use the member only where the engine allows it. If the file is a plugin, set the rule's `context` option to `"plugin"` instead (see [Options](#options)), and the same call is not reported.
+
 ## Not reported
 
 A member that is the guarded part of a `pcall` or `xpcall`. The author expects it to fail where the permission is missing, as when probing for a feature or an internal-only component.
