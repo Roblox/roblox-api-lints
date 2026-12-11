@@ -39,3 +39,4 @@ end)
 - `UnreliableRemoteEvent:FireServer` / `FireClient` / `FireAllClients`.
 - `RemoteEvent` calls inside a nested callback defined inside the frame loop (such as an event connection that runs later).
 - `RemoteEvent` calls outside `RunService` frame callbacks.
+- Remotes obtained through `WaitForChild` or a child path (such as `ReplicatedStorage.Remotes.Sync`) without a `RemoteEvent` type annotation or cast, because both `RemoteEvent` and `UnreliableRemoteEvent` expose `FireServer`, `FireClient`, and `FireAllClients` and a syntax-only check cannot tell them apart.

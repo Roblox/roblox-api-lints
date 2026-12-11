@@ -30,4 +30,5 @@ character:SetAttribute("MaxHealth", 100)
 ## Not reported
 
 - `Instance.new("ObjectValue")` and `Instance.new("RayValue")`, because `Instance:SetAttribute` does not support `Instance` references or `Ray` values.
+- `*Value` instances parented to a `leaderstats` folder (via `Instance.new(..., leaderstats)` or `.Parent = ...` where the parent is a local whose `.Name` is set to `"leaderstats"`, a `FindFirstChild("leaderstats")` / `WaitForChild("leaderstats")` lookup, or a `.leaderstats` / `["leaderstats"]` access), because Roblox's built-in player list only displays `*Value` children of `leaderstats` and ignores attributes.
 - Other `Instance.new` classes.

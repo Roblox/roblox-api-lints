@@ -74,3 +74,28 @@ rs.Heartbeat:Connect(onStep)
 ]]), 0)
 	end)
 end)
+
+-- Cases below are real fires the rule does not report today because a syntax-only check cannot tell `RemoteEvent`
+-- from `UnreliableRemoteEvent` without knowing the child instance's class. Tracked in #106.
+test.suite("remote_fire_in_render_loop known gaps", function(suite)
+	suite:case("misses a remote obtained through WaitForChild", function(assert)
+		assert.eq(#check([[
+local rs = game:GetService("RunService")
+local replicated = game:GetService("ReplicatedStorage")
+local remote = replicated:WaitForChild("Sync")
+rs.Heartbeat:Connect(function()
+	remote:FireServer()
+end)
+]]), 0)
+	end)
+
+	suite:case("misses a remote reached through a child path", function(assert)
+		assert.eq(#check([[
+local rs = game:GetService("RunService")
+local replicated = game:GetService("ReplicatedStorage")
+rs.Heartbeat:Connect(function()
+	replicated.Remotes.Sync:FireServer()
+end)
+]]), 0)
+	end)
+end)
