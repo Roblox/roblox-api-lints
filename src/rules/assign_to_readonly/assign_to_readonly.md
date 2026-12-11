@@ -22,6 +22,7 @@ part.ClassName = "Foo"
 Writes to properties that are not read-only are fine:
 
 ```luau
+local part = Instance.new("Part")
 workspace.CurrentCamera = nil
 part.Position += Vector3.one
 ```

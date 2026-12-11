@@ -27,6 +27,7 @@ local d = part.Size == 5
 You should instead do:
 
 ```luau
+local part = Instance.new("Part")
 local a = part.Material == Enum.Material.Plastic
 local b = part.Material.Name == "Plastic"
 ```

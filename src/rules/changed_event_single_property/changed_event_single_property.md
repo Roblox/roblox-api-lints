@@ -26,6 +26,7 @@ end)
 You should instead do:
 
 ```luau
+local part = Instance.new("Part")
 part:GetPropertyChangedSignal("Position"):Connect(update)
 ```
 

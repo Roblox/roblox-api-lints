@@ -17,8 +17,7 @@ The rule reports a case that is certain to repeat as a warning, and a case it ca
 `connect_in_loop` will report the following:
 
 ```luau
-while true do
-	task.wait(1)
+while task.wait(1) do
 	workspace.ChildAdded:Connect(onChild) -- connected again every second
 end
 

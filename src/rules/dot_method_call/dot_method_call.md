@@ -24,6 +24,7 @@ workspace.Raycast(Vector3.zero, Vector3.zero)
 You should instead do:
 
 ```luau
+local part = Instance.new("Part")
 part:Destroy()
 part:FindFirstChild("x")
 workspace:Raycast(Vector3.zero, Vector3.zero)

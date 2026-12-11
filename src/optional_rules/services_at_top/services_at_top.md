@@ -25,7 +25,7 @@ local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 
 local function onJoin()
-	local count = #game:GetService("Players"):GetPlayers()
+	Workspace:SetAttribute("PlayerCount", #game:GetService("Players"):GetPlayers())
 end
 ```
 
@@ -36,7 +36,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local function onJoin()
-	local count = #Players:GetPlayers()
+	Workspace:SetAttribute("PlayerCount", #Players:GetPlayers())
 end
 ```
 
