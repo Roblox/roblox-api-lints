@@ -8,7 +8,7 @@ If you use a coding agent, `AGENTS.md` has the repo's rules and points to skills
 
 ## Setup
 
-You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary from its [releases page](https://github.com/luau-lang/lute/releases) and put it on your `PATH`; its README has other ways to install it. Use the version in `foreman.toml` (`1.0.1-nightly.20261103` today) or newer. CI uses that version.
+You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary from its [releases page](https://github.com/luau-lang/lute/releases) and put it on your `PATH`; its README has other ways to install it. Use the version in `foreman.toml` (`1.0.1-nightly.20261211` today) or newer. CI uses that version.
 
 ## Tests
 
