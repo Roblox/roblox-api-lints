@@ -197,7 +197,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 		end
 
 		local member = api.findMember(receiver.className, method)
-		if member and member.kind == "Function" and member.valueClass then
+		if member and member.kind == api.MemberKind.Function and member.valueClass then
 			return { className = member.valueClass, exact = false }
 		end
 		return nil
@@ -211,7 +211,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 		local name = index.index.text
 		local member = api.findMember(receiver.className, name)
 		if member then
-			if member.kind == "Property" and member.valueClass then
+			if member.kind == api.MemberKind.Property and member.valueClass then
 				return { className = member.valueClass, exact = false }
 			end
 			return nil
@@ -287,7 +287,7 @@ local function create(root: syntax.CstStatBlock): Resolver
 	}
 end
 
-local function member(receiver: Resolved, name: string, kind: string?, exactName: boolean?): api.Member?
+local function member(receiver: Resolved, name: string, kind: api.MemberKind?, exactName: boolean?): api.Member?
 	if receiver.exact then
 		return (api.findMember(receiver.className, name, exactName))
 	end
