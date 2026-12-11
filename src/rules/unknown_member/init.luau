@@ -26,7 +26,7 @@ local function lint(
 	local resolver = resolve.create(root)
 	local assignTargets = writes.targets(root)
 
-	local function namesOfKind(className: string, kind: string?): { string }
+	local function namesOfKind(className: string, kind: api.MemberKind?): { string }
 		local names = {}
 		for _, memberName in api.memberNames(className) do
 			local member = api.findMember(className, memberName) :: api.Member
@@ -68,7 +68,7 @@ local function lint(
 		end
 		local key = node.index.text
 		local className = receiver.className
-		local member = resolve.member(receiver, key, if node.accessor.text == ":" then "Function" else nil)
+		local member = resolve.member(receiver, key, if node.accessor.text == ":" then api.MemberKind.Function else nil)
 
 		if node.accessor.text == ":" then
 			if not member then
@@ -78,13 +78,13 @@ local function lint(
 					`'{key}' is not a method of {className}.`,
 					"error",
 					className,
-					suggest(key, namesOfKind(className, "Function"))
+					suggest(key, namesOfKind(className, api.MemberKind.Function))
 				)
-			elseif member.kind ~= "Function" then
+			elseif member.kind ~= api.MemberKind.Function then
 				report(
 					node.indexLocation,
 					node.index.location,
-					`'{key}' is {if member.kind == "Event" then "an" else "a"} {member.kind:lower()} of {className}, not a method.`,
+					`'{key}' is {if member.kind == api.MemberKind.Event then "an" else "a"} {member.kind:lower()} of {className}, not a method.`,
 					"error",
 					className
 				)
@@ -139,15 +139,15 @@ local function lint(
 		end
 		local str = arg :: syntax.CstExprConstantString
 		-- A property name is a string the engine looks up as is: it rejects `"anchored"`.
-		local member = resolve.member(receiver, str.value.text, "Property", true)
-		if not member or member.kind ~= "Property" then
+		local member = resolve.member(receiver, str.value.text, api.MemberKind.Property, true)
+		if not member or member.kind ~= api.MemberKind.Property then
 			report(
 				str.location,
 				literal.contentSpan(str),
 				`'{str.value.text}' is not a property of {receiver.className}.`,
 				"error",
 				receiver.className,
-				suggest(str.value.text, namesOfKind(receiver.className, "Property"))
+				suggest(str.value.text, namesOfKind(receiver.className, api.MemberKind.Property))
 			)
 		end
 		return true
