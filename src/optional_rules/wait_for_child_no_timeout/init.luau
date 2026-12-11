@@ -56,7 +56,7 @@ local function lint(
 		local receiver = resolver.classOf(func.expression)
 		if receiver then
 			local member, declaredOn = api.findMember(receiver.className, "WaitForChild")
-			if member and declaredOn and member.kind == "Function" then
+			if member and declaredOn and member.kind == api.MemberKind.Function then
 				owner, resolved = declaredOn, true
 			elseif not api.isA("Instance", receiver.className) then
 				-- A class that is not an Instance or one of its ancestors does not have this method.

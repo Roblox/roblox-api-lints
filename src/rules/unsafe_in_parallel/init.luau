@@ -49,7 +49,7 @@ local function lint(
 				return true
 			end
 			local member, owner, canonical = api.findMember(receiver.className, func.index.text)
-			if member and owner and member.kind == "Function" and member.threadSafety == "Unsafe" then
+			if member and owner and member.kind == api.MemberKind.Function and member.threadSafety == "Unsafe" then
 				local shown = canonical or func.index.text
 				report(
 					func.indexLocation,
@@ -71,7 +71,7 @@ local function lint(
 				return true
 			end
 			local member, owner, canonical = api.findMember(receiver.className, node.index.text)
-			if not member or not owner or member.kind ~= "Property" or not member.threadSafety then
+			if not member or not owner or member.kind ~= api.MemberKind.Property or not member.threadSafety then
 				return true
 			end
 			local shown = canonical or node.index.text
