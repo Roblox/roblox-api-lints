@@ -16,6 +16,10 @@ local messages = helpers.messages
 local fixes = helpers.fixes
 
 test.suite("api.use", function(suite)
+	suite:afterEach(function()
+		api.use({ globals = {} })
+	end)
+
 	suite:case("defaults to the bundled snapshot", function(assert)
 		api.use({ globals = {} })
 		assert.eq(api.kindsKnown("Players"), true)
@@ -40,7 +44,6 @@ test.suite("api.use", function(suite)
 			pcall(api.use, { globals = { robloxApiLints = { docs = "tests/fixtures/does-not-exist.json" } } })
 		assert.eq(ok, false)
 		assert.neq(string.find(tostring(err), "does-not-exist.json", 1, true), nil)
-		api.use({ globals = {} })
 	end)
 end)
 
@@ -81,13 +84,16 @@ test.suite("rules on configured data", function(suite)
 end)
 
 test.suite("a Full API dump as the source", function(suite)
+	suite:afterEach(function()
+		api.use({ globals = {} })
+	end)
+
 	suite:case("knows class kinds from the dump", function(assert)
 		api.use({ globals = config({ dump = DUMP }) })
 		assert.eq(api.kindsKnown("BasePart"), true)
 		assert.eq(api.class("BasePart").notCreatable, true)
 		assert.eq(api.class("Players").service, true)
 		assert.neq(api.findMember("Part", "DumpOnlyMethod"), nil)
-		api.use({ globals = {} })
 	end)
 
 	suite:case("rules report kinds from the dump", function(assert)
@@ -104,8 +110,15 @@ end)
 test.suite("members declared on Object", function(suite)
 	local OBJECT_MEMBERS = { "ClassName", "IsA", "GetPropertyChangedSignal", "Changed" }
 
-	suite:case("the bundled snapshot reaches them through the superclass chain", function(assert)
+	suite:beforeEach(function()
 		api.use({ globals = {} })
+	end)
+
+	suite:afterEach(function()
+		api.use({ globals = {} })
+	end)
+
+	suite:case("the bundled snapshot reaches them through the superclass chain", function(assert)
 		assert.eq((api.class("Instance") :: api.Class).super, "Object")
 		for _, memberName in OBJECT_MEMBERS do
 			local member, owner = api.findMember("Part", memberName)
@@ -115,7 +128,6 @@ test.suite("members declared on Object", function(suite)
 	end)
 
 	suite:case("a value class declares its own Changed, which wins", function(assert)
-		api.use({ globals = {} })
 		for _, className in { "IntValue", "StringValue" } do
 			local _, owner = api.findMember(className, "Changed")
 			assert.eq(owner, className)
@@ -126,6 +138,5 @@ test.suite("members declared on Object", function(suite)
 		api.use({ globals = docsOnly() })
 		local _, owner = api.findMember("Part", "Changed")
 		assert.eq(owner, "Object")
-		api.use({ globals = {} })
 	end)
 end)
