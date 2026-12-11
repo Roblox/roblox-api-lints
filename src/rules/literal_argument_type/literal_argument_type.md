@@ -33,7 +33,6 @@ part:FindFirstChild(5)
 
 - A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../index.md#which-code-the-rules-can-check).
 - A call written with `.`.
-- A receiver that does not resolve to an engine class.
 - An argument that is not a literal, since the type of a variable is not known.
 
 `src/util/valuecheck.luau` lists what each type accepts.
