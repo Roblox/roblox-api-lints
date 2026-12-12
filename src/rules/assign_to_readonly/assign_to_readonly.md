@@ -6,6 +6,8 @@ This lint rule checks for assignments to an engine property that the API dump ma
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { assign_to_readonly = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The engine rejects a write to a read-only property, so the assignment throws at runtime.

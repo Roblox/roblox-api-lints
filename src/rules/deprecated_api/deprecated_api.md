@@ -6,6 +6,8 @@ This lint rule checks for deprecated classes, members, enum items, and global or
 |---|---|
 | warning | on |
 
+Turn it off with `ruleconfigs = { deprecated_api = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The engine marks these as deprecated and may remove them. The message is the reference docs' own deprecation message, which usually names the replacement.

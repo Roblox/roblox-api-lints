@@ -6,6 +6,8 @@ This lint rule checks for `UDim2.new` called with one, two or three arguments.
 |---|---|
 | warning | on |
 
+Turn it off with `ruleconfigs = { suspicious_udim2_new = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `UDim2.new` has two forms: four numbers (`xScale, xOffset, yScale, yOffset`) or two `UDim` values. A call with one, two or three arguments is neither, and usually means `UDim2.fromScale` or `UDim2.fromOffset` was meant.

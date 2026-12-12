@@ -6,6 +6,8 @@ This lint rule checks for a call that yields, inside a function the engine runs 
 |---|---|
 | error, warning | on |
 
+Turn it off with `ruleconfigs = { yield_in_unyieldable = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 The thread throws `thread is not yieldable` or `attempt to yield across metamethod/C-call boundary`. This was verified in the engine. Yielding is rejected in:

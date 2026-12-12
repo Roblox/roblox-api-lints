@@ -6,6 +6,8 @@ This lint rule checks for a `Changed` callback that only acts on one property by
 |---|---|
 | info | on |
 
+Turn it off with `ruleconfigs = { changed_event_single_property = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `inst.Changed` fires for every property change and passes the property's name. A callback that only acts on one property runs for all of them. `GetPropertyChangedSignal` does the same work only when that property changes.

@@ -6,6 +6,8 @@ This lint rule checks that a class name passed as a string names a real class of
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { invalid_class_name = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 A class name that does not exist, or that is the wrong kind of class for the call, throws at runtime.

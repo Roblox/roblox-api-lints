@@ -6,9 +6,11 @@ This lint rule checks that services are declared once, at the top of the file, i
 |---|---|
 | info | off |
 
+Turn it on by adding `optional_rules/services_at_top` to `rulepaths`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
-A file that gets its services in one sorted block at the top is easy to scan, and it is clear what the file depends on. This is style only, so the rule is optional. Add `optional_rules/services_at_top` to `rulepaths` to turn it on.
+A file that gets its services in one sorted block at the top is easy to scan, and it is clear what the file depends on. This is style only, so the rule is optional.
 
 Three things are reported:
 

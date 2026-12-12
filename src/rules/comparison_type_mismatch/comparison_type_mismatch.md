@@ -6,6 +6,8 @@ This lint rule checks for a property compared with a literal of another type.
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { comparison_type_mismatch = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 Values of different types are never equal, so `==` is always false and `~=` is always true. The code compiles and runs, and the branch it guards never changes. Each result was verified in the engine, where `part.Material` is `Enum.Material.Plastic`.

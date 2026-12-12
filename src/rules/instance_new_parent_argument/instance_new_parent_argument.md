@@ -6,6 +6,8 @@ This lint rule checks for `Instance.new` called with a parent as its second argu
 |---|---|
 | info | on |
 
+Turn it off with `ruleconfigs = { instance_new_parent_argument = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `Instance.new("Part", parent)` parents the instance before the property writes that follow the call, so each of those writes replicates on its own. The docs say to create the instance, set its properties, and assign `Parent` last. The call works, which is why this is `info`.

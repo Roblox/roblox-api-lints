@@ -6,6 +6,8 @@ This lint rule checks that `Enum.Foo` names an enum and that `Enum.Foo.Bar` name
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { unknown_enum = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 An enum or enum item that does not exist is `nil` at runtime or an error, so the code does not do what was written. Most of these are typos.

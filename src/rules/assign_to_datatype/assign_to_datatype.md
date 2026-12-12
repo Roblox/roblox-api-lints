@@ -6,6 +6,8 @@ This lint rule checks for assignments to a constant or function of an engine dat
 |---|---|
 | error | on |
 
+Turn it off with `ruleconfigs = { assign_to_datatype = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 A datatype table is read-only, so assigning to one of its statics throws `attempt to modify a readonly table`.

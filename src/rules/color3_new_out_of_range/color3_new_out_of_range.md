@@ -6,6 +6,8 @@ This lint rule checks for `Color3.new` called with a number literal outside the 
 |---|---|
 | warning | on |
 
+Turn it off with `ruleconfigs = { color3_new_out_of_range = { off = true } }`, or set its severity with `severity`. See [Turning rules on](../../../docs/index.md#turning-rules-on).
+
 ## Why this is discouraged
 
 `Color3.new(r, g, b)` takes components from 0 to 1. A literal outside that range is almost always a 0 to 255 value meant for `Color3.fromRGB`. It does not raise an error, but it does not give the color that was written.

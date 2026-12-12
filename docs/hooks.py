@@ -15,3 +15,7 @@ def on_files(files, config):
             f.abs_src_path = str(md)
             files.append(f)
     return files
+
+
+def on_page_markdown(markdown, page, config, files):
+    return markdown.replace("](../../../docs/", "](../")
