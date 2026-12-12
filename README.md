@@ -41,6 +41,15 @@ Each rule is a folder in `src/rules` or `src/optional_rules`, with a `<name>.md`
 | [`services_at_top`](src/optional_rules/services_at_top/services_at_top.md) | info, **optional** | that services are declared once, at the top of the file, in alphabetical order |
 | [`restricted_security`](src/rules/restricted_security/restricted_security.md) | error | for a member that the script's security context cannot access |
 | [`no_custom_color`](src/optional_rules/no_custom_color/no_custom_color.md) | warning, **optional** | for `Color3` constructors (`new`, `fromRGB`, `fromHSV`, `fromHex`) in feature code instead of a shared palette |
+| [`gui_color_contrast`](src/optional_rules/gui_color_contrast/gui_color_contrast.md) | warning, **optional** | for a text and background `Color3` pair that fails the WCAG 2.1 contrast ratio |
+| [`prefer_attributes_over_value_objects`](src/optional_rules/prefer_attributes_over_value_objects/prefer_attributes_over_value_objects.md) | info, **optional** | for an `Instance.new` call creating a `*Value` object whose type attributes support |
+| [`prefer_audio_api`](src/optional_rules/prefer_audio_api/prefer_audio_api.md) | info, **optional** | for `Instance.new("Sound")` or `Instance.new("SoundGroup")` instead of the Audio API |
+| [`prefer_font_face`](src/optional_rules/prefer_font_face/prefer_font_face.md) | info, **optional** | for assigning the legacy `Font` property on a `GuiObject` instead of `FontFace` |
+| [`prefer_input_action_system`](src/optional_rules/prefer_input_action_system/prefer_input_action_system.md) | info, **optional** | for a use of `ContextActionService` instead of the Input Action System |
+| [`prefer_stylesheet_styling`](src/optional_rules/prefer_stylesheet_styling/prefer_stylesheet_styling.md) | info, **optional** | for a direct assignment to a visual styling property on a `GuiObject` |
+| [`prefer_update_async`](src/optional_rules/prefer_update_async/prefer_update_async.md) | info, **optional** | for a `SetAsync` call on a data store instead of `UpdateAsync` |
+| [`remote_fire_in_render_loop`](src/optional_rules/remote_fire_in_render_loop/remote_fire_in_render_loop.md) | warning, **optional** | for a `RemoteEvent` fired inside a `RunService` per-frame callback |
+| [`unguarded_network_call`](src/optional_rules/unguarded_network_call/unguarded_network_call.md) | warning, **optional** | for a network or storage call made outside `pcall` or `xpcall` |
 
 ### Skipping files for one rule
 
