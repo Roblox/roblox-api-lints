@@ -17,6 +17,7 @@ The property's type comes from the Full API dump. A docs-only config has no type
 `comparison_type_mismatch` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 local a = part.Material == "Plastic"  -- an EnumItem never equals a string or a number
 local b = part.Name == 5
 local c = part.Anchored == "true"
@@ -32,6 +33,7 @@ local b = part.Material.Name == "Plastic"
 
 ## Not reported
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A comparison with `nil`, which is valid for an Instance property and for a value that may be unset.
 - A comparison where neither side is a plain literal against a property read.
 

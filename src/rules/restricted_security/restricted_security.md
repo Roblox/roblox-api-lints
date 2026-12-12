@@ -22,6 +22,8 @@ Use the member only where the engine allows it. If the file is a plugin, set the
 
 ## Not reported
 
+A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
+
 A member that is the guarded part of a `pcall` or `xpcall`. The author expects it to fail where the permission is missing, as when probing for a feature or an internal-only component.
 
 - `pcall(function() ... end)` guards the calls in that function, but not the calls in a function nested in it.

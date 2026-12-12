@@ -17,6 +17,7 @@ The parameter types come from the Full API dump. A docs-only config has no type 
 `literal_argument_type` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 part:FindFirstChild("a", "x")  -- error: Unable to cast string to bool
 part:IsDescendantOf("x")       -- error: Unable to cast value to Object
 workspace:Raycast(1, v)        -- error: Unable to cast double to Vector3
@@ -40,8 +41,8 @@ part:FindFirstChild(5)
 
 ## Not reported
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A call written with `.`.
-- A receiver that does not resolve to an engine class.
 - An argument that is not a literal, since the type of a variable is not known.
 
 `src/util/valuecheck.luau` lists what each type accepts.
