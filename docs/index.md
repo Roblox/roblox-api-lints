@@ -28,7 +28,7 @@ See [Installation](installation.md) for setting up Lute, package managers (`lute
 
 ## Which code the rules can check
 
-A lint rule sees only the text of a file. There is no type checker. So a rule that depends on the receiver's class first works out which engine class the value on the left holds. When it can't, it reports nothing. A rule that stays quiet on a line does not mean the line is right.
+A lint rule sees only the text of a file. There is no type checker. So a rule that depends on the receiver's class first works out which engine class the value on the left holds. When it can't, it reports nothing (except the optional `wait_for_child_no_timeout`, which reports unresolved receivers unless `resolvedOnly` is on). A rule that stays quiet on a line does not mean the line is right.
 
 A rule knows the class of:
 
@@ -43,7 +43,7 @@ It does not know the class of:
 
 - An untyped function parameter or a table field (`self.button`).
 - A child read by name, such as `script.Parent.ScoreEvent`.
-- An unannotated local assigned more than once.
+- An unannotated local declared without a value, or assigned anywhere after its declaration.
 
 To get these lines checked, annotate or cast the value:
 

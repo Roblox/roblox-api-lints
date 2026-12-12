@@ -17,6 +17,7 @@ Assigning to a property is different. `part.anchored = true` and `part.size += v
 `prefer_canonical_case` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 local a = part.anchored       -- info
 local b = game:getService("Players") -- info
 part.anchored = true          -- error

@@ -49,6 +49,7 @@ A connect is reported only when all of these hold.
 
 Also left alone:
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A function written inside the loop, since it may run later, or never.
 - A `Connect` in an event handler that fires repeatedly. That is not a loop here.
 - `Once`, which disconnects itself.

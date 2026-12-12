@@ -17,6 +17,7 @@ The rule only checks a receiver that resolves to an engine class. A read of `ins
 `unknown_member` will report the following:
 
 ```luau
+local inst = Instance.new("Part")
 inst:Destory()                          -- error: no such method
 inst:Touched()                          -- error: an event is not a method
 inst.Ancored = true                     -- error: Instances reject writes to unknown keys
