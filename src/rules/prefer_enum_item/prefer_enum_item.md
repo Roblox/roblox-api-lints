@@ -17,6 +17,8 @@ The enum types come from the Full API dump. A docs-only config has no type data,
 `prefer_enum_item` will report the following:
 
 ```luau
+local part = Instance.new("Part")
+local humanoid = Instance.new("Humanoid")
 part.Material = "Plastic"
 humanoid:ChangeState("Jumping")
 ```
@@ -24,6 +26,8 @@ humanoid:ChangeState("Jumping")
 You should instead do:
 
 ```luau
+local part = Instance.new("Part")
+local humanoid = Instance.new("Humanoid")
 part.Material = Enum.Material.Plastic
 humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 ```

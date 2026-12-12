@@ -8,7 +8,7 @@ If you use a coding agent, `AGENTS.md` has the repo's rules and points to skills
 
 ## Setup
 
-You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary from its [releases page](https://github.com/luau-lang/lute/releases) and put it on your `PATH`; its README has other ways to install it. Use the version in `foreman.toml` (`1.0.1-nightly.20261103` today) or newer. CI uses that version.
+You need [Lute](https://github.com/luau-lang/lute). Download a prebuilt binary from its [releases page](https://github.com/luau-lang/lute/releases) and put it on your `PATH`; its README has other ways to install it. Use the version in `foreman.toml` (`1.0.1-nightly.20261211` today) or newer. CI uses that version.
 
 ## Tests
 
@@ -80,6 +80,7 @@ Each rule has a page in its folder (`src/rules/<name>/<name>.md` or `src/optiona
 - A facts table with the severities the rule reports and whether it is `on` or `off` by default. A rule in `src/optional_rules` is `off`.
 - `## Why this is discouraged` and `## Example violations`, then any of these in this order: `## Not reported` (what it leaves alone and why), `## Autofix`, `## Options`.
 - `## Autofix` is present when the rule code offers a fix, and `## Options` when it reads `options`.
+- Each `luau` block under `## Example violations` runs through the rule in `tests/rule_doc_examples.test.luau`. The sentence before a block says whether it is reported or fine ("will report", "instead", "is fine"), and every statement in a reported block must be reported. Declare the names a block uses (`local part = Instance.new("Part")`), because a rule cannot check a receiver whose class it does not know.
 
 The rule's `init.luau` keeps a one-line summary comment at the top. To preview the site, run `pip install -r docs/requirements.txt` and `mkdocs serve`.
 

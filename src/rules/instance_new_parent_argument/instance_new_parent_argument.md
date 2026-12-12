@@ -15,8 +15,7 @@ This lint rule checks for `Instance.new` called with a parent as its second argu
 `instance_new_parent_argument` will report the following:
 
 ```luau
-local part = Instance.new("Part", workspace)
-part.Anchored = true
+local part = Instance.new("Part", workspace) -- in the game before its properties are set
 ```
 
 You should instead do:

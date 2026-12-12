@@ -17,19 +17,22 @@ The parameter lists come from the Full API dump. A docs-only config has no argum
 `wrong_argument_count` will report the following:
 
 ```luau
-inst:FindFirstChild()  -- error: Argument 1 missing or nil
+local part = Instance.new("Part")
+part:FindFirstChild()  -- error: Argument 1 missing or nil
 ```
 
 With `reportExtra = true` it also warns about an extra argument:
 
 ```luau
-inst:FindFirstChild("a", true, 1)
+local part = Instance.new("Part")
+part:FindFirstChild("a", true, 1)
 ```
 
 A `Variant` parameter may be omitted, so this is fine:
 
 ```luau
-inst:SetAttribute("a")
+local part = Instance.new("Part")
+part:SetAttribute("a")
 ```
 
 ## Not reported

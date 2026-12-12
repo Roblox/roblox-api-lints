@@ -17,6 +17,7 @@ The value types come from the Full API dump. A docs-only config has no type data
 `property_type_mismatch` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 part.Size = 5               -- error
 part.Name = true            -- error
 part.Parent = "x"           -- error

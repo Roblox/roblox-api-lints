@@ -24,6 +24,10 @@ The thread safety data needs a Full API dump. A docs-only config has none, so th
 `unsafe_in_parallel` will report the following:
 
 ```luau
+local RunService = game:GetService("RunService")
+local part = Instance.new("Part")
+local frame = Instance.new("Frame")
+
 RunService.Heartbeat:ConnectParallel(function()
 	part:ApplyImpulse(Vector3.one)
 	local position = frame.AbsolutePosition
