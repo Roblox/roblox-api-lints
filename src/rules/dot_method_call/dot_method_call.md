@@ -15,6 +15,7 @@ A method called with `.` does not receive the instance, so the engine throws `Ex
 `dot_method_call` will report the following:
 
 ```luau
+local part = Instance.new("Part")
 part.Destroy()
 part.FindFirstChild("x")
 workspace.Raycast(Vector3.zero, Vector3.zero)
@@ -30,6 +31,7 @@ workspace:Raycast(Vector3.zero, Vector3.zero)
 
 ## Not reported
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A call that passes the receiver as `self` (`part.FindFirstChild(part, "x")`).
 - A call whose first argument could be an instance (`a.Method(b)`, `Instance.new("Part")`).
 

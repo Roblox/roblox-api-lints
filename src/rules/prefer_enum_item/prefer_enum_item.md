@@ -17,6 +17,8 @@ The enum types come from the Full API dump. A docs-only config has no type data,
 `prefer_enum_item` will report the following:
 
 ```luau
+local part = Instance.new("Part")
+local humanoid = Instance.new("Humanoid")
 part.Material = "Plastic"
 humanoid:ChangeState("Jumping")
 ```
@@ -30,6 +32,7 @@ humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 
 ## Not reported
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A string that is not an item of the enum. `property_type_mismatch` reports it when assigned, and as an argument the engine accepts it without complaint.
 - A number (`part.Material = 256`); the rule only checks string literals.
 - A deprecated item, because the replacement would be as deprecated as the string.

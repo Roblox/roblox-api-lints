@@ -24,6 +24,10 @@ The thread safety data needs a Full API dump. A docs-only config has none, so th
 `unsafe_in_parallel` will report the following:
 
 ```luau
+local RunService = game:GetService("RunService")
+local part = Instance.new("Part")
+local frame = Instance.new("Frame")
+
 RunService.Heartbeat:ConnectParallel(function()
 	part:ApplyImpulse(Vector3.one)
 	local position = frame.AbsolutePosition
@@ -52,5 +56,6 @@ end)
 
 The parallel phase is found by reading the code, not by running it. It is the callback body of a Parallel connection, and the statements after `task.desynchronize()` up to a `task.synchronize()` in the same block.
 
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - A nested function, because it runs later in an unknown phase.
 - A statement that itself contains a synchronize or desynchronize call, because the phase changes inside it.

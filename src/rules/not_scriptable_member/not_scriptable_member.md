@@ -18,3 +18,7 @@ A `NotScriptable` member exists in the engine, but scripts cannot reach it. Any 
 local accessory = Instance.new("Accessory")
 local state = accessory.BackendAccoutrementState
 ```
+
+## Not reported
+
+- A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
