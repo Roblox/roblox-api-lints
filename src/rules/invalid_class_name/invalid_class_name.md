@@ -29,7 +29,7 @@ local d = workspace:IsA("Modle")
 
 ## Not reported
 
-A method form is checked only when the receiver resolves to an engine class, since user objects often define their own `IsA`.
+- A receiver whose class the rule cannot work out, such as an untyped parameter, since user objects often define their own `IsA`. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 
 ## Autofix
 

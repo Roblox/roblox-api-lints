@@ -48,5 +48,6 @@ end)
 
 ## Not reported
 
+- A yielding method on a value whose class the rule cannot work out, such as an untyped parameter. `wait`, `task.wait` and `coroutine.yield` are found anyway. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
 - An event handler, a `pcall` body, a coroutine, `task.spawn` and a `BindableFunction` callback, which may yield.
 - A call that is not written directly in the function. A helper it calls may yield too, and a nested function runs in its own context, so neither is followed.
