@@ -50,7 +50,7 @@ local function lint(
 		if member.notScriptable or (assignTargets[node] and member.readOnly) then
 			return true
 		end
-		if probes.body[node] or (probes.direct[node] and member.kind == "Function") then
+		if probes.body[node] or (probes.direct[node] and member.kind == api.MemberKind.Function) then
 			return true
 		end
 		local shown = canonical or node.index.text

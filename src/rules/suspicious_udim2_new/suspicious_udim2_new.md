@@ -23,6 +23,14 @@ local a = UDim2.new(1, 1)
 local b = UDim2.new(1, 0, 1)
 ```
 
+Use the form you meant instead:
+
+```luau
+local a = UDim2.fromScale(1, 1)
+local b = UDim2.fromOffset(100, 50)
+local c = UDim2.new(1, 0, 1, 0)
+```
+
 ## Not reported
 
 - The two-`UDim` form (`UDim2.new(UDim.new(1, 0), UDim.new(0, 8))`).
