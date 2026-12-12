@@ -65,9 +65,17 @@ end
 -- What the sentence before a block promises: "none", "reports", or nil when it does not say.
 local function expectation(lead: string): string?
 	local lower = lead:lower()
-	if lower:find("fine") or lower:find("instead") then
+	if
+		lower:find("%f[%a]not%s+reported%f[%A]")
+		or lower:find("%f[%a]fine%f[%A]")
+		or lower:find("%f[%a]instead%f[%A]")
+	then
 		return "none"
-	elseif lower:find("report") or lower:find("warns") then
+	elseif
+		lower:find("%f[%a]reports?%f[%A]")
+		or lower:find("%f[%a]reported%f[%A]")
+		or lower:find("%f[%a]warns%f[%A]")
+	then
 		return "reports"
 	end
 	return nil
@@ -145,16 +153,37 @@ local function isSetup(stat: any, used: { [any]: true }, nested: boolean): boole
 	return true
 end
 
-local function lineRange(stat: any): (number, number)
-	local first, last = math.huge, 0
+type Span = { beginLine: number, beginColumn: number, endLine: number, endColumn: number }
+
+local function statementSpan(stat: any): Span
+	local beginLine, beginColumn = math.huge, math.huge
+	local endLine, endColumn = 0, 0
 	local collect = visitor.create()
 	collect.visitToken = function(token: any)
-		first = math.min(first, token.location.beginLine)
-		last = math.max(last, token.location.endLine)
+		local loc = token.location
+		if loc.beginLine < beginLine or (loc.beginLine == beginLine and loc.beginColumn < beginColumn) then
+			beginLine, beginColumn = loc.beginLine, loc.beginColumn
+		end
+		if loc.endLine > endLine or (loc.endLine == endLine and loc.endColumn > endColumn) then
+			endLine, endColumn = loc.endLine, loc.endColumn
+		end
 		return true
 	end
 	visitor.visit(stat, collect)
-	return first, last
+	return { beginLine = beginLine, beginColumn = beginColumn, endLine = endLine, endColumn = endColumn }
+end
+
+local function inSpan(loc: any, span: Span): boolean
+	if loc.beginLine < span.beginLine or loc.beginLine > span.endLine then
+		return false
+	end
+	if loc.beginLine == span.beginLine and loc.beginColumn < span.beginColumn then
+		return false
+	end
+	if loc.beginLine == span.endLine and loc.beginColumn > span.endColumn then
+		return false
+	end
+	return true
 end
 
 -- Direct child statement blocks of `stat` (loop bodies, branches, callbacks), without descending into blocks inside them.
@@ -185,12 +214,13 @@ local function checkStatements(
 			continue
 		end
 		checked += 1
-		local first, last = lineRange(stat)
+		local span = statementSpan(stat)
+		local first, last = span.beginLine, span.endLine
 		local children = childBlocks(stat)
 		local headerHit = false
 		if #children > 0 then
 			for _, v in found do
-				if v.location.beginLine == first then
+				if inSpan(v.location, span) and v.location.beginLine == first then
 					headerHit = true
 					break
 				end
@@ -208,10 +238,12 @@ local function checkStatements(
 			)
 			continue
 		end
-		local expectedSeverity = commentSeverity(codeLines[first]) or blockSeverity
+		local expectedSeverity = commentSeverity(codeLines[first])
+			or (if last ~= first then commentSeverity(codeLines[last]) else nil)
+			or blockSeverity
 		local matched: { any } = {}
 		for _, v in found do
-			if v.location.beginLine >= first and v.location.beginLine <= last then
+			if inSpan(v.location, span) then
 				table.insert(matched, v)
 			end
 		end
@@ -254,6 +286,68 @@ test.suite("rule doc examples", function(suite)
 		assert.eq(#blocks, 1)
 		assert.eq(blocks[1].lead, "")
 		assert.eq(expectation(blocks[1].lead), nil)
+	end)
+
+	suite:case("expectation matches whole words and negation", function(assert)
+		assert.eq(expectation("A call guarded by pcall is not reported:"), "none")
+		assert.eq(expectation("Define a local first:"), nil)
+		assert.eq(expectation("Unreported cases:"), nil)
+		assert.eq(expectation("This is fine:"), "none")
+		assert.eq(expectation("Write this instead:"), "none")
+		assert.eq(expectation("The rule will report:"), "reports")
+	end)
+
+	suite:case("checkStatements reads severity comment on a multi-line statement's closing line", function(assert)
+		local codeLines = {
+			'local part = Instance.new("Part")',
+			"part:FindFirstChild(",
+			'\t"a",',
+			'\t"x"',
+			") -- warning",
+		}
+		local code = table.concat(codeLines, "\n") .. "\n"
+		local root = parser.parse(code).root
+		local found = {
+			{
+				location = { beginLine = 2, beginColumn = 1, endLine = 5, endColumn = 1 },
+				severity = "error",
+			},
+		}
+		local failed = false
+		local fakeAssert = {
+			eq = function(actual: any, expected: any)
+				if actual ~= expected then
+					failed = true
+				end
+			end,
+		}
+		checkStatements(root.statements, found, codeLines, nil, usedLocals(root), false, "test", fakeAssert)
+		assert.eq(failed, true)
+	end)
+
+	suite:case("checkStatements distinguishes two statements on the same line", function(assert)
+		local codeLines = {
+			'local part = Instance.new("Part")',
+			'part.Size = 5; part.Name = "ok"',
+		}
+		local code = table.concat(codeLines, "\n") .. "\n"
+		local root = parser.parse(code).root
+		local found = {
+			{
+				location = { beginLine = 2, beginColumn = 1, endLine = 2, endColumn = 13 },
+				severity = "error",
+			},
+		}
+		local failed = false
+		local fakeAssert = {
+			eq = function(actual: any, expected: any)
+				if actual ~= expected then
+					failed = true
+				end
+			end,
+		}
+		checkStatements(root.statements, found, codeLines, nil, usedLocals(root), false, "test", fakeAssert)
+		assert.eq(failed, true)
 	end)
 
 	for folder, dir in FOLDERS do
