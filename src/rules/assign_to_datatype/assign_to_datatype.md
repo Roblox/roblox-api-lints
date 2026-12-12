@@ -23,6 +23,17 @@ function Vector3.new()
 end
 ```
 
+Keep your own values and functions in your own locals or tables instead:
+
+```luau
+local spawnOffset = Vector3.one
+
+local VectorUtil = {}
+function VectorUtil.up(height: number): Vector3
+	return Vector3.new(0, height, 0)
+end
+```
+
 ## Not reported
 
 - A name the docs do not list (`Vector3.foo = 1`), which `unknown_datatype_member` reports.

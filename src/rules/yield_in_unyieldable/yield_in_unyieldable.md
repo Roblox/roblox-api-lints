@@ -37,6 +37,15 @@ function Class.__tostring(self)
 end
 ```
 
+Yield before or after the call instead, outside the function the engine runs:
+
+```luau
+task.wait()
+table.sort(items, function(a, b)
+	return a < b
+end)
+```
+
 ## Not reported
 
 - An event handler, a `pcall` body, a coroutine, `task.spawn` and a `BindableFunction` callback, which may yield.
