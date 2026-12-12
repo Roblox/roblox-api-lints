@@ -15,9 +15,9 @@ The engine marks these as deprecated and may remove them. The message is the ref
 `deprecated_api` will report the following:
 
 ```luau
-wait(1)
+wait(1) -- warning
 local part = Instance.new("Part")
-part.archivable = false
+part.archivable = false -- warning
 ```
 
 ## Autofix

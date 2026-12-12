@@ -22,10 +22,10 @@ Three things are reported:
 
 ```luau
 local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
+local Players = game:GetService("Players") -- info
 
 local function onJoin()
-	Workspace:SetAttribute("PlayerCount", #game:GetService("Players"):GetPlayers())
+	Workspace:SetAttribute("PlayerCount", #game:GetService("Players"):GetPlayers()) -- info
 end
 ```
 

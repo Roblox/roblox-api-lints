@@ -15,9 +15,9 @@ A static that does not exist is `nil` at runtime, so reading it gives `nil` and 
 `unknown_datatype_member` will report the following:
 
 ```luau
-local a = Vector3.nwe(1, 2, 3)
-local b = CFrame.Identity
-task.wiat(1)
+local a = Vector3.nwe(1, 2, 3) -- error
+local b = CFrame.Identity -- error
+task.wiat(1) -- error
 ```
 
 The data comes from the hand-written reference docs, so a report can also mean the docs are incomplete. Use the `allow` option to accept a name the docs miss.

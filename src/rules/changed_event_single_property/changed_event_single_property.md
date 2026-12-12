@@ -16,7 +16,7 @@ This lint rule checks for a `Changed` callback that only acts on one property by
 
 ```luau
 local part = Instance.new("Part")
-part.Changed:Connect(function(prop)
+part.Changed:Connect(function(prop) -- info
 	if prop == "Position" then
 		update()
 	end

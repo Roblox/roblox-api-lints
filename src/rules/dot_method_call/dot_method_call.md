@@ -16,9 +16,9 @@ A method called with `.` does not receive the instance, so the engine throws `Ex
 
 ```luau
 local part = Instance.new("Part")
-part.Destroy()
-part.FindFirstChild("x")
-workspace.Raycast(Vector3.zero, Vector3.zero)
+part.Destroy() -- error
+part.FindFirstChild("x") -- error
+workspace.Raycast(Vector3.zero, Vector3.zero) -- error
 ```
 
 You should instead do:

@@ -21,10 +21,10 @@ A class name that does not exist, or that is the wrong kind of class for the cal
 `invalid_class_name` will report the following:
 
 ```luau
-local a = Instance.new("Prat")
-local b = Instance.new("BasePart")
-local c = game:GetService("Part")
-local d = workspace:IsA("Modle")
+local a = Instance.new("Prat") -- error
+local b = Instance.new("BasePart") -- error
+local c = game:GetService("Part") -- error
+local d = workspace:IsA("Modle") -- error
 ```
 
 ## Not reported

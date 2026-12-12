@@ -15,8 +15,8 @@ This lint rule checks for `UDim2.new` where the scale pair or the offset pair is
 `prefer_udim2_from_scale_or_offset` will report the following:
 
 ```luau
-local a = UDim2.new(1, 0, 1, 0)
-local b = UDim2.new(0, 8, 0, 8)
+local a = UDim2.new(1, 0, 1, 0) -- info
+local b = UDim2.new(0, 8, 0, 8) -- info
 ```
 
 You should instead do:

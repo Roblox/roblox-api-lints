@@ -28,12 +28,12 @@ How a yield is reported depends on how sure the rule is:
 
 ```luau
 table.sort(items, function(a, b)
-	task.wait()
+	task.wait() -- error
 	return a < b
 end)
 
 function Class.__tostring(self)
-	task.wait()
+	task.wait() -- error
 end
 ```
 

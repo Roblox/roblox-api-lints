@@ -1,23 +1,18 @@
 --!strict
-local calls = require("@util/calls")
 local fs = require("@std/fs")
-local parser = require("@std/syntax/parser")
 local test = require("@std/test")
-local visitor = require("@std/syntax/visitor")
 
 local helpers = require("./helpers")
 
--- Each `luau` block under a page's "## Example violations" runs through that page's rule, the way a reader would paste
--- it. The sentence before a block says what to expect: one that says the code is fine or shows what to write instead
--- must report nothing, and one that says the rule reports or warns must report every statement (recursing into loop,
--- branch and callback bodies whose outer statement is not itself reported). Setup is not required to report: a `local`
--- that creates an instance or gets a service and is referenced later, `task.desynchronize()` / `task.synchronize()`,
--- and a `return` inside a nested body. Trailing `-- error` / `-- warning` / `-- info` comments and severity words in
--- the lead are checked against the reported severity.
+-- Each `luau` block under a page's "## Example violations" runs through that page's rule. A line that ends in `-- error`,
+-- `-- warning` or `-- info` (or `-- warning: why`) must be reported at that severity. Any other line must not be
+-- reported, so a block without markers shows code the rule leaves alone. The first block on a page must show a report.
+-- A line before a block that names `option = value` in backticks sets that option for the block.
 local FOLDERS = { rules = "src/rules", optional_rules = "src/optional_rules" }
 local SEVERITIES: { [string]: true } = { error = true, warning = true, info = true }
 
-type Block = { lead: string, code: string, lines: { string }, line: number }
+type Example = { line: number, lead: string, lines: { string } }
+type Found = { severity: string, location: { beginLine: number } }
 
 local function readLines(file: string): { string }
 	local lines = {}
@@ -27,360 +22,150 @@ local function readLines(file: string): { string }
 	return lines
 end
 
-local function exampleBlocks(lines: { string }): { Block }
-	local blocks = {}
+-- The `luau` blocks under "## Example violations", each with the last non-blank line before it.
+local function examplesOf(lines: { string }): { Example }
+	local examples = {}
 	local section, lead = "", ""
-	local i = 1
-	while i <= #lines do
-		local line = lines[i]
-		if line:sub(1, 3) == "## " then
-			section = line:sub(4)
-			lead = ""
+	local fence: string?, code: { string }, first = nil, {}, 0
+	for number, line in lines do
+		if fence ~= nil then
+			if line ~= "```" then
+				table.insert(code, line)
+				continue
+			end
+			if fence == "luau" and section == "Example violations" then
+				table.insert(examples, { line = first, lead = lead, lines = code })
+			end
+			fence = nil
 		elseif line:sub(1, 3) == "```" then
-			local first = i
-			i += 1
-			while i <= #lines and lines[i]:sub(1, 3) ~= "```" do
-				i += 1
-			end
-			if section == "Example violations" and line == "```luau" then
-				local codeLines = {}
-				for j = first + 1, i - 1 do
-					table.insert(codeLines, lines[j])
-				end
-				table.insert(blocks, {
-					lead = lead,
-					code = table.concat(codeLines, "\n") .. "\n",
-					lines = codeLines,
-					line = first,
-				})
-			end
+			fence, code, first = line:sub(4), {}, number
+		elseif line:sub(1, 3) == "## " then
+			section, lead = line:sub(4), ""
 		elseif line ~= "" then
 			lead = line
 		end
-		i += 1
 	end
-	return blocks
+	return examples
 end
 
--- What the sentence before a block promises: "none", "reports", or nil when it does not say.
-local function expectation(lead: string): string?
-	local lower = lead:lower()
-	if
-		lower:find("%f[%a]not%s+reported%f[%A]")
-		or lower:find("%f[%a]fine%f[%A]")
-		or lower:find("%f[%a]instead%f[%A]")
-	then
-		return "none"
-	elseif
-		lower:find("%f[%a]reports?%f[%A]")
-		or lower:find("%f[%a]reported%f[%A]")
-		or lower:find("%f[%a]warns%f[%A]")
-	then
-		return "reports"
-	end
-	return nil
-end
-
--- Options a lead names as "With `name = value`".
 local function optionsOf(lead: string): { [string]: unknown }
 	local options: { [string]: unknown } = {}
 	for name, value in lead:gmatch('`(%a+) = ([%w"]+)`') do
-		local quoted = value:match('^"(.*)"$')
-		options[name] = if quoted ~= nil
-			then quoted
-			elseif value == "true" then true
+		options[name] = if value == "true"
+			then true
 			elseif value == "false" then false
-			else tonumber(value) or value
+			else tonumber(value) or value:match('^"(.*)"$') or value
 	end
 	return options
 end
 
-local function commentSeverity(line: string?): string?
-	if not line then
-		return nil
-	end
+local function markerOf(line: string): string?
 	local word = line:match("%-%-%s*(%a+)%s*$") or line:match("%-%-%s*(%a+):")
 	return if word and SEVERITIES[word] then word else nil
 end
 
-local function leadSeverity(lead: string): string?
-	local lower = lead:lower()
-	for severity in SEVERITIES do
-		if lower:find("`" .. severity .. "`", 1, true) then
-			return severity
-		end
+-- What differs between the markers in `lines` and what the rule reported.
+local function compare(lines: { string }, found: { Found }): { string }
+	local reported: { [number]: { string } } = {}
+	for _, v in found do
+		local at = v.location.beginLine
+		reported[at] = reported[at] or {}
+		table.insert(reported[at], v.severity)
 	end
-	if lower:find("%f[%a]warns%f[%A]") then
-		return "warning"
-	end
-	return nil
-end
 
-local function usedLocals(root: any): { [any]: true }
-	local used: { [any]: true } = {}
-	local scan = visitor.create()
-	scan.visitExprLocal = function(node: any)
-		used[node["local"]] = true
-		return true
-	end
-	visitor.visit(root, scan)
-	return used
-end
-
-local function isSetup(stat: any, used: { [any]: true }, nested: boolean): boolean
-	if nested and stat.tag == "return" then
-		return true
-	elseif stat.tag == "expression" and stat.expression.tag == "call" then
-		local func = stat.expression.func
-		return func.tag == "indexname"
-			and func.expression.tag == "global"
-			and func.expression.name.text == "task"
-			and (func.index.text == "desynchronize" or func.index.text == "synchronize")
-	elseif stat.tag ~= "local" or #stat.variables == 0 or #stat.values ~= #stat.variables then
-		return false
-	end
-	for i, value in stat.values do
-		if not used[stat.variables[i]] or value.tag ~= "call" or value.func.tag ~= "indexname" then
-			return false
-		end
-		local func = value.func
-		local name = func.index.text
-		local isNew = name == "new" and func.expression.tag == "global" and func.expression.name.text == "Instance"
-		if (not isNew and name ~= "GetService") or #calls.args(value) ~= 1 then
-			return false
+	local problems = {}
+	for number, text in lines do
+		local marked, got = markerOf(text), reported[number]
+		if marked == nil and got ~= nil then
+			table.insert(problems, `line {number} is reported as {got[1]}, so it needs a "-- {got[1]}" comment`)
+		elseif marked ~= nil and got == nil then
+			table.insert(problems, `line {number} is marked {marked}, but the rule does not report it`)
+		elseif marked ~= nil and got ~= nil and table.find(got, marked) == nil then
+			table.insert(problems, `line {number} is marked {marked}, but the rule reports {got[1]}`)
 		end
 	end
-	return true
-end
-
-type Span = { beginLine: number, beginColumn: number, endLine: number, endColumn: number }
-
-local function statementSpan(stat: any): Span
-	local beginLine, beginColumn = math.huge, math.huge
-	local endLine, endColumn = 0, 0
-	local collect = visitor.create()
-	collect.visitToken = function(token: any)
-		local loc = token.location
-		if loc.beginLine < beginLine or (loc.beginLine == beginLine and loc.beginColumn < beginColumn) then
-			beginLine, beginColumn = loc.beginLine, loc.beginColumn
-		end
-		if loc.endLine > endLine or (loc.endLine == endLine and loc.endColumn > endColumn) then
-			endLine, endColumn = loc.endLine, loc.endColumn
-		end
-		return true
-	end
-	visitor.visit(stat, collect)
-	return { beginLine = beginLine, beginColumn = beginColumn, endLine = endLine, endColumn = endColumn }
-end
-
-local function inSpan(loc: any, span: Span): boolean
-	if loc.beginLine < span.beginLine or loc.beginLine > span.endLine then
-		return false
-	end
-	if loc.beginLine == span.beginLine and loc.beginColumn < span.beginColumn then
-		return false
-	end
-	if loc.beginLine == span.endLine and loc.beginColumn > span.endColumn then
-		return false
-	end
-	return true
-end
-
--- Direct child statement blocks of `stat` (loop bodies, branches, callbacks), without descending into blocks inside them.
-local function childBlocks(stat: any): { { any } }
-	local blocks: { { any } } = {}
-	local scan = visitor.create()
-	scan.visitStatBlock = function(block: any)
-		table.insert(blocks, block.statements)
-		return false
-	end
-	visitor.visit(stat, scan)
-	return blocks
-end
-
-local function checkStatements(
-	statements: { any },
-	found: { any },
-	codeLines: { string },
-	blockSeverity: string?,
-	used: { [any]: true },
-	nested: boolean,
-	at: string,
-	assert: any
-): number
-	local checked = 0
-	for _, stat in statements do
-		if isSetup(stat, used, nested) then
-			continue
-		end
-		checked += 1
-		local span = statementSpan(stat)
-		local first, last = span.beginLine, span.endLine
-		local children = childBlocks(stat)
-		local headerHit = false
-		if #children > 0 then
-			for _, v in found do
-				if inSpan(v.location, span) and v.location.beginLine == first then
-					headerHit = true
-					break
-				end
-			end
-		end
-		if #children > 0 and not headerHit then
-			local innerChecked = 0
-			for _, child in children do
-				innerChecked += checkStatements(child, found, codeLines, blockSeverity, used, true, at, assert)
-			end
-			assert.eq(
-				innerChecked > 0,
-				true,
-				`{at}: block line {first} is shown as a violation but has no reported statements inside`
-			)
-			continue
-		end
-		local expectedSeverity = commentSeverity(codeLines[first])
-			or (if last ~= first then commentSeverity(codeLines[last]) else nil)
-			or blockSeverity
-		local matched: { any } = {}
-		for _, v in found do
-			if inSpan(v.location, span) then
-				table.insert(matched, v)
-			end
-		end
-		assert.eq(#matched > 0, true, `{at}: block line {first} is shown as a violation but is not reported`)
-		if expectedSeverity then
-			local severityOk = false
-			for _, v in matched do
-				if v.severity == expectedSeverity then
-					severityOk = true
-					break
-				end
-			end
-			assert.eq(
-				severityOk,
-				true,
-				`{at}: block line {first} states severity "{expectedSeverity}", but rule reported "{matched[1].severity}"`
-			)
-		end
-	end
-	return checked
+	return problems
 end
 
 test.suite("rule doc examples", function(suite)
-	suite:case("optionsOf strips quotes from string values", function(assert)
-		local options = optionsOf('With `context = "plugin"` and `reportExtra = true` and `limit = 3`:')
+	suite:case("examplesOf takes luau blocks under Example violations with the line before", function(assert)
+		local examples = examplesOf({
+			"## Why this is discouraged",
+			"Not an example.",
+			"```luau",
+			"local ignored = 1",
+			"```",
+			"## Example violations",
+			"The rule reports:",
+			"",
+			"```luau",
+			"local x = 1",
+			"```",
+			"```toml",
+			"not = luau",
+			"```",
+		})
+		assert.eq(#examples, 1)
+		assert.eq(examples[1].lead, "The rule reports:")
+		assert.eq(examples[1].line, 9)
+		assert.eq(examples[1].lines[1], "local x = 1")
+	end)
+
+	suite:case("optionsOf reads booleans, numbers and quoted strings", function(assert)
+		local options = optionsOf('With `context = "plugin"`, `reportExtra = true` and `limit = 3`:')
 		assert.eq(options.context, "plugin")
 		assert.eq(options.reportExtra, true)
 		assert.eq(options.limit, 3)
 	end)
 
-	suite:case("exampleBlocks resets lead at headings", function(assert)
-		local blocks = exampleBlocks({
-			"## Why this is discouraged",
-			"The rule reports nothing here.",
-			"## Example violations",
-			"```luau",
-			"local x = 1",
-			"```",
-		})
-		assert.eq(#blocks, 1)
-		assert.eq(blocks[1].lead, "")
-		assert.eq(expectation(blocks[1].lead), nil)
+	suite:case("markerOf reads a severity at the end of a comment", function(assert)
+		assert.eq(markerOf("part.Anchored = 1 -- error"), "error")
+		assert.eq(markerOf("part.Anchored = 1 -- warning: why"), "warning")
+		assert.eq(markerOf("part.Anchored = 1 -- connected again"), nil)
+		assert.eq(markerOf("part.Anchored = 1"), nil)
 	end)
 
-	suite:case("expectation matches whole words and negation", function(assert)
-		assert.eq(expectation("A call guarded by pcall is not reported:"), "none")
-		assert.eq(expectation("Define a local first:"), nil)
-		assert.eq(expectation("Unreported cases:"), nil)
-		assert.eq(expectation("This is fine:"), "none")
-		assert.eq(expectation("Write this instead:"), "none")
-		assert.eq(expectation("The rule will report:"), "reports")
-	end)
-
-	suite:case("checkStatements reads severity comment on a multi-line statement's closing line", function(assert)
-		local codeLines = {
-			'local part = Instance.new("Part")',
-			"part:FindFirstChild(",
-			'\t"a",',
-			'\t"x"',
-			") -- warning",
-		}
-		local code = table.concat(codeLines, "\n") .. "\n"
-		local root = parser.parse(code).root
+	suite:case("compare names each line that disagrees with its marker", function(assert)
+		local lines = { "a -- error", "b", "c -- warning", "d -- info" }
 		local found = {
-			{
-				location = { beginLine = 2, beginColumn = 1, endLine = 5, endColumn = 1 },
-				severity = "error",
-			},
+			{ severity = "error", location = { beginLine = 1 } },
+			{ severity = "error", location = { beginLine = 2 } },
+			{ severity = "error", location = { beginLine = 3 } },
 		}
-		local failed = false
-		local fakeAssert = {
-			eq = function(actual: any, expected: any)
-				if actual ~= expected then
-					failed = true
-				end
-			end,
-		}
-		checkStatements(root.statements, found, codeLines, nil, usedLocals(root), false, "test", fakeAssert)
-		assert.eq(failed, true)
-	end)
-
-	suite:case("checkStatements distinguishes two statements on the same line", function(assert)
-		local codeLines = {
-			'local part = Instance.new("Part")',
-			'part.Size = 5; part.Name = "ok"',
-		}
-		local code = table.concat(codeLines, "\n") .. "\n"
-		local root = parser.parse(code).root
-		local found = {
-			{
-				location = { beginLine = 2, beginColumn = 1, endLine = 2, endColumn = 13 },
-				severity = "error",
-			},
-		}
-		local failed = false
-		local fakeAssert = {
-			eq = function(actual: any, expected: any)
-				if actual ~= expected then
-					failed = true
-				end
-			end,
-		}
-		checkStatements(root.statements, found, codeLines, nil, usedLocals(root), false, "test", fakeAssert)
-		assert.eq(failed, true)
+		assert.eq(
+			table.concat(compare(lines, found), "\n"),
+			table.concat({
+				'line 2 is reported as error, so it needs a "-- error" comment',
+				"line 3 is marked warning, but the rule reports error",
+				"line 4 is marked info, but the rule does not report it",
+			}, "\n")
+		)
+		assert.eq(#compare({ "a -- error", "b" }, { found[1] }), 0)
 	end)
 
 	for folder, dir in FOLDERS do
 		for _, entry in fs.listDirectory(dir) do
-			local name = entry.name
-			local page = `{dir}/{name}/{name}.md`
+			local page = `{dir}/{entry.name}/{entry.name}.md`
 			if entry.type ~= "dir" or not fs.exists(page) then
 				continue
 			end
-			suite:case(`{folder}/{name}: examples do what the page says`, function(assert)
-				local rule = (require :: any)(`../{dir}/{name}`)
-				for _, block in exampleBlocks(readLines(page)) do
-					local at = `{page}:{block.line}`
-					local expected = expectation(block.lead)
-					assert.neq(expected, nil, `{at}: the sentence before this block must say it is reported or fine`)
-					local found = helpers.violations(rule, block.code, optionsOf(block.lead))
-					if expected == "none" then
-						assert.eq(#found, 0, `{at}: the page says this block is fine, but it reports {#found}`)
-						continue
+			suite:case(`{folder}/{entry.name}: examples match their markers`, function(assert)
+				local rule = (require :: any)(`../{dir}/{entry.name}`)
+				local examples = examplesOf(readLines(page))
+				assert.neq(examples[1], nil, `{page}: needs a luau example under "Example violations"`)
+
+				local problems = {}
+				for i, example in examples do
+					local lines = example.lines
+					local found = helpers.violations(rule, table.concat(lines, "\n") .. "\n", optionsOf(example.lead))
+					if i == 1 and #found == 0 then
+						table.insert(problems, `{page}:{example.line}: the first example must show a report`)
 					end
-					assert.eq(#found > 0, true, `{at}: the page says this block is reported, but nothing is`)
-					local root = parser.parse(block.code).root
-					checkStatements(
-						root.statements,
-						found,
-						block.lines,
-						leadSeverity(block.lead),
-						usedLocals(root),
-						false,
-						at,
-						assert
-					)
+					for _, problem in compare(lines, found) do
+						table.insert(problems, `{page}:{example.line + 1}: block {problem}`)
+					end
 				end
+				assert.eq(#problems, 0, table.concat(problems, "\n"))
 			end)
 		end
 	end

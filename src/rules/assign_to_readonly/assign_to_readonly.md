@@ -16,7 +16,7 @@ The engine rejects a write to a read-only property, so the assignment throws at 
 
 ```luau
 local part = Instance.new("Part")
-part.ClassName = "Foo"
+part.ClassName = "Foo" -- error
 ```
 
 A read-only property is set by the engine. To get a different value, change what it comes from instead. For `ClassName`, create the class you want:

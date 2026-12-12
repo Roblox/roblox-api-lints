@@ -17,13 +17,14 @@ The rule reports a case that is certain to repeat as a warning, and a case it ca
 `connect_in_loop` will report the following:
 
 ```luau
-while task.wait(1) do
-	workspace.ChildAdded:Connect(onChild) -- connected again every second
+while true do
+	task.wait(1)
+	workspace.ChildAdded:Connect(onChild) -- warning: connected again every second
 end
 
 local button = Instance.new("TextButton")
 for i = 1, 3 do
-	button.Activated:Connect(onClick) -- onClick now runs three times per click
+	button.Activated:Connect(onClick) -- warning: onClick now runs three times per click
 end
 ```
 
@@ -33,7 +34,7 @@ A condition it cannot judge is reported as `info`. The connect is under a branch
 local part = Instance.new("Part")
 for i = 1, 3 do
 	if part.Anchored then
-		part.Touched:Connect(f)
+		part.Touched:Connect(f) -- info
 	end
 end
 ```

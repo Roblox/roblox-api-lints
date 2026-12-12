@@ -19,8 +19,8 @@ The enum types come from the Full API dump. A docs-only config has no type data,
 ```luau
 local part = Instance.new("Part")
 local humanoid = Instance.new("Humanoid")
-part.Material = "Plastic"
-humanoid:ChangeState("Jumping")
+part.Material = "Plastic" -- info
+humanoid:ChangeState("Jumping") -- info
 ```
 
 You should instead do:

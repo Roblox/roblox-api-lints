@@ -15,11 +15,11 @@ A datatype table is read-only, so assigning to one of its statics throws `attemp
 `assign_to_datatype` will report the following:
 
 ```luau
-Vector3.zero = Vector3.one
-Vector3.one += Vector3.one
-Vector3["zero"] = Vector3.one
+Vector3.zero = Vector3.one -- error
+Vector3.one += Vector3.one -- error
+Vector3["zero"] = Vector3.one -- error
 
-function Vector3.new()
+function Vector3.new() -- error
 end
 ```
 

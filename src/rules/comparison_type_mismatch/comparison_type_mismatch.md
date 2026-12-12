@@ -18,10 +18,10 @@ The property's type comes from the Full API dump. A docs-only config has no type
 
 ```luau
 local part = Instance.new("Part")
-local a = part.Material == "Plastic"  -- an EnumItem never equals a string or a number
-local b = part.Name == 5
-local c = part.Anchored == "true"
-local d = part.Size == 5
+local a = part.Material == "Plastic" -- error: an EnumItem never equals a string
+local b = part.Name == 5 -- error
+local c = part.Anchored == "true" -- error
+local d = part.Size == 5 -- error
 ```
 
 You should instead do:

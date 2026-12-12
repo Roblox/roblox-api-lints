@@ -17,7 +17,7 @@ The rule is a warning because what the engine does with an out-of-range componen
 `color3_new_out_of_range` will report the following:
 
 ```luau
-local red = Color3.new(255, 0, 0)
+local red = Color3.new(255, 0, 0) -- warning
 ```
 
 You should instead do:

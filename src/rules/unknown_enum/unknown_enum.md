@@ -15,9 +15,9 @@ An enum or enum item that does not exist is `nil` at runtime or an error, so the
 `unknown_enum` will report the following:
 
 ```luau
-local a = Enum.Matrial.Plastic
-local b = Enum.Material.Plastik
-local c = Enum.Material:GetItems()
+local a = Enum.Matrial.Plastic -- error
+local b = Enum.Material.Plastik -- error
+local c = Enum.Material:GetItems() -- error
 ```
 
 ## Autofix

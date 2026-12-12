@@ -17,9 +17,9 @@ Which functions count comes from the API data, not a list of names. A constructo
 `unused_return_value` will report the following:
 
 ```luau
-Vector3.new(1, 2, 3)
-CFrame.lookAt(a, b)
-Instance.new("Part")
+Vector3.new(1, 2, 3) -- warning
+CFrame.lookAt(a, b) -- warning
+Instance.new("Part") -- warning
 ```
 
 These are fine:

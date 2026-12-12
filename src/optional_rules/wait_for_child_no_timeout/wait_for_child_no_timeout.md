@@ -17,7 +17,7 @@ This is a robustness hint, not a bug. Waiting forever is correct for a child tha
 `wait_for_child_no_timeout` will report the following:
 
 ```luau
-local gui = player:WaitForChild("PlayerGui")
+local gui = player:WaitForChild("PlayerGui") -- info
 ```
 
 You should instead do:

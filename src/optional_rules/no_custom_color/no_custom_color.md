@@ -17,10 +17,10 @@ To turn the rule on, add `optional_rules/no_custom_color` to `rulepaths`.
 `no_custom_color` will report the following:
 
 ```luau
-local a = Color3.new(1, 0, 0)
-local b = Color3.fromRGB(255, 0, 0)
-local c = Color3.fromHSV(0.5, 1, 1)
-local d = Color3.fromHex("#282828")
+local a = Color3.new(1, 0, 0) -- warning
+local b = Color3.fromRGB(255, 0, 0) -- warning
+local c = Color3.fromHSV(0.5, 1, 1) -- warning
+local d = Color3.fromHex("#282828") -- warning
 ```
 
 Use a color from a shared palette or `StyleSheet` attribute instead:

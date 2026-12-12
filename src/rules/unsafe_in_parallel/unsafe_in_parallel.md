@@ -29,13 +29,13 @@ local part = Instance.new("Part")
 local frame = Instance.new("Frame")
 
 RunService.Heartbeat:ConnectParallel(function()
-	part:ApplyImpulse(Vector3.one)
-	local position = frame.AbsolutePosition
-	part.Anchored = true
+	part:ApplyImpulse(Vector3.one) -- error
+	local position = frame.AbsolutePosition -- error
+	part.Anchored = true -- error
 end)
 
 task.desynchronize()
-part:ApplyImpulse(Vector3.one)
+part:ApplyImpulse(Vector3.one) -- error
 ```
 
 Do the parallel-safe work first, then call `task.synchronize()` before the unsafe members, instead:

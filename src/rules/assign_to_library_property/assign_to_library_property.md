@@ -15,10 +15,10 @@ A library table is read-only, so assigning to one of its properties throws `atte
 `assign_to_library_property` will report the following:
 
 ```luau
-math.pi = 3
-vector.zero += vector.one
+math.pi = 3 -- error
+vector.zero += vector.one -- error
 
-function utf8.charpattern()
+function utf8.charpattern() -- error
 end
 ```
 

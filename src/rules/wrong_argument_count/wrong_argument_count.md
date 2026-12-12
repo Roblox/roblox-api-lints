@@ -25,7 +25,7 @@ With `reportExtra = true` it also warns about an extra argument:
 
 ```luau
 local part = Instance.new("Part")
-part:FindFirstChild("a", true, 1)
+part:FindFirstChild("a", true, 1) -- warning
 ```
 
 A `Variant` parameter may be omitted, so this is fine:

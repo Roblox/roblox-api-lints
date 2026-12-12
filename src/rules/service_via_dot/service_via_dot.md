@@ -17,9 +17,9 @@ This is a robustness hint, so it is `info`. Raise it with `ruleconfigs = { servi
 `service_via_dot` will report the following:
 
 ```luau
-local players = game.Players
-local replicated = game["ReplicatedStorage"]
-local coreGui = (game :: any).CoreGui
+local players = game.Players -- info
+local replicated = game["ReplicatedStorage"] -- info
+local coreGui = (game :: any).CoreGui -- info
 ```
 
 You should instead do:

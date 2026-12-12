@@ -17,8 +17,8 @@ The rule is a warning because what the engine does with the other argument count
 `suspicious_udim2_new` will report the following:
 
 ```luau
-local a = UDim2.new(1, 1)
-local b = UDim2.new(1, 0, 1)
+local a = UDim2.new(1, 1) -- warning
+local b = UDim2.new(1, 0, 1) -- warning
 ```
 
 Use the form you meant instead:

@@ -16,5 +16,5 @@ A `NotScriptable` member exists in the engine, but scripts cannot reach it. Any 
 
 ```luau
 local accessory = Instance.new("Accessory")
-local state = accessory.BackendAccoutrementState
+local state = accessory.BackendAccoutrementState -- error
 ```

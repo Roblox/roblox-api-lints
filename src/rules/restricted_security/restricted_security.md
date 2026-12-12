@@ -15,7 +15,7 @@ A member that needs `PluginSecurity` or `RobloxScriptSecurity` throws when it is
 `restricted_security` will report the following in a game script:
 
 ```luau
-game:GetService("Selection"):Get()
+game:GetService("Selection"):Get() -- error
 ```
 
 Use the member only where the engine allows it. If the file is a plugin, set the rule's `context` option to `"plugin"` instead (see [Options](#options)), and the same call is not reported.
