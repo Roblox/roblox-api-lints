@@ -22,6 +22,17 @@ function utf8.charpattern()
 end
 ```
 
+Keep your own values and functions in your own locals or tables instead:
+
+```luau
+local ROUGH_PI = 3
+
+local TextUtil = {}
+function TextUtil.charpattern(): string
+	return "[%z\x01-\x7F\xC2-\xFD][\x80-\xBF]*"
+end
+```
+
 ## Not reported
 
 - A library function such as `math.abs`. Assigning to it throws the same way, but the rule only knows the properties the docs list under each library.
