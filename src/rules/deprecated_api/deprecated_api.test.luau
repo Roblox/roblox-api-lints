@@ -1,5 +1,7 @@
 --!strict
 local test = require("@std/test")
+local fs = require("@std/fs")
+local json = require("@std/json")
 
 local deprecatedApi = require("@rules/deprecated_api")
 
@@ -113,5 +115,134 @@ test.suite("deprecated_api: fixes, counts and tags", function(suite)
 		local v = violations(deprecatedApi, "workspace:FindPartOnRay(ray)")
 		assert.eq(#v, 1)
 		assert.eq(v[1].tags, { "deprecated" })
+	end)
+end)
+
+test.suite("deprecated_api: messages", function(suite)
+	local function message(src: string): string
+		local found = violations(deprecatedApi, src)
+		assert(#found == 1, `expected one report for {src}, got {#found}`)
+		return found[1].message
+	end
+
+	suite:case("say what to use once when the docs call it a deprecated variant", function(assert)
+		assert.eq(
+			message("local p = game:GetService('Players')\nprint(p:getPlayers())"),
+			"Players.getPlayers is deprecated. Use Players:GetPlayers() instead."
+		)
+		assert.eq(
+			message("local c = Instance.new('Camera')\nprint(c.focus)"),
+			"Camera.focus is deprecated. Use Focus instead."
+		)
+	end)
+
+	suite:case("continue the docs' own 'This property is deprecated' sentence", function(assert)
+		assert.eq(
+			message("local t = Instance.new('TextLabel')\nprint(t.FontSize)"),
+			"TextLabel.FontSize is deprecated in favor of TextSize which is an integer and not an enum and thus offers far more options for sizes."
+		)
+		assert.eq(
+			message("local m = Instance.new('CylinderMesh')"),
+			"Class CylinderMesh is deprecated, and CylinderMeshes are no longer supported."
+		)
+	end)
+
+	suite:case("put any other message that says deprecated after the name", function(assert)
+		assert.eq(
+			message("local w = Instance.new('FloorWire')"),
+			"Class FloorWire: The FloorWire object has been deprecated and should not be used in new work."
+		)
+		assert.eq(
+			message("local c = Instance.new('Camera')\nprint(c.PanUnits)"),
+			"Camera.PanUnits: This method was used for legacy camera controls and has since been deprecated."
+		)
+		assert.eq(
+			message("local g = Instance.new('GuiMain')"),
+			"Class GuiMain: This deprecated class is the original name of the ScreenGui."
+		)
+		assert.eq(
+			message("local h = Instance.new('HopperBin')"),
+			"Class HopperBin: This deprecated class has been replaced by Tool."
+		)
+	end)
+
+	suite:case("show a docs link as its text, and leave out the fix's name when the docs give it", function(assert)
+		assert.eq(
+			message("plugin:ImportFbxRig()"),
+			"Plugin.ImportFbxRig is deprecated. This method has been superseded by ImportFbxRigAsync()."
+		)
+	end)
+
+	suite:case("still add the fix's name when the docs only mention a longer identifier", function(assert)
+		local dumpPath = "/tmp/deprecated_api_boundary_dump.json"
+		local docsPath = "/tmp/deprecated_api_boundary_docs.json"
+		fs.writeStringToFile(
+			dumpPath,
+			json.serialize({
+				Classes = {
+					{
+						Name = "Part",
+						Superclass = "<<<ROOT>>>",
+						Tags = {},
+						Members = {
+							{
+								MemberType = "Property",
+								Name = "OldName",
+								ValueType = { Category = "Primitive", Name = "string" },
+								Tags = { "Deprecated", { PreferredDescriptorName = "NewName" } },
+							},
+							{
+								MemberType = "Property",
+								Name = "NewName",
+								ValueType = { Category = "Primitive", Name = "string" },
+								Tags = {},
+							},
+						},
+					},
+				},
+				Enums = {},
+			})
+		)
+		fs.writeStringToFile(
+			docsPath,
+			json.serialize({
+				classes = {
+					Part = {
+						name = "Part",
+						inherits = {},
+						deprecation_message = "",
+						properties = {
+							{
+								name = "OldName",
+								type = "string",
+								security = { read = "None", write = "None" },
+								deprecation_message = "Replaced by NewNameAsync for asynchronous updates.",
+							},
+						},
+						methods = {},
+						events = {},
+						callbacks = {},
+					},
+				},
+			})
+		)
+		local ok, err = pcall(function()
+			local found = violations(
+				deprecatedApi,
+				"local p = Instance.new('Part')\nprint(p.OldName)",
+				nil,
+				config({ dump = dumpPath, docs = docsPath })
+			)
+			assert.eq(#found, 1)
+			assert.eq(
+				found[1].message,
+				"Part.OldName is deprecated. Replaced by NewNameAsync for asynchronous updates. Use 'NewName' instead."
+			)
+		end)
+		pcall(fs.remove, dumpPath)
+		pcall(fs.remove, docsPath)
+		if not ok then
+			error(err)
+		end
 	end)
 end)

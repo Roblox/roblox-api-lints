@@ -181,3 +181,31 @@ test.suite("argument ranges from a dump's parameter lists", function(suite)
 		assert.eq({ members.NoParameters.minArgs, members.NoParameters.maxArgs }, { 0, 0 })
 	end)
 end)
+
+test.suite("deprecation message links", function(suite)
+	suite:case("self-named link with a () target keeps only the member name and one pair of parens", function(assert)
+		local data = build.build({
+			docs = {
+				classes = {
+					Player = {
+						name = "Player",
+						inherits = {},
+						deprecation_message = "",
+						properties = {},
+						methods = {
+							{
+								name = "GetRoleInGroup",
+								security = "None",
+								returns = {},
+								deprecation_message = "Use Class.Player:GetRoleInGroupAsync()|GetRoleInGroup() instead.",
+							},
+						},
+						events = {},
+						callbacks = {},
+					},
+				},
+			},
+		})
+		assert.eq(data.classes.Player.members.GetRoleInGroup.deprecationMessage, "Use GetRoleInGroupAsync() instead.")
+	end)
+end)
