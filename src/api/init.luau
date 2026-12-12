@@ -232,7 +232,12 @@ end
 --- Finds `memberName` on any class whose instances could statically be a
 --- `className` — its ancestors or any descendant. Used when the receiver's
 --- type is only known as a lower bound (e.g. `p: BasePart`).
-function api.findMemberInHierarchy(className: string, memberName: string, kind: string?, exactName: boolean?): Member?
+function api.findMemberInHierarchy(
+	className: string,
+	memberName: string,
+	kind: MemberKind?,
+	exactName: boolean?
+): Member?
 	local member = api.findMember(className, memberName, exactName)
 	if member and (not kind or member.kind == kind) then
 		return member

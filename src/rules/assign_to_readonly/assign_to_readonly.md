@@ -19,6 +19,12 @@ local part = Instance.new("Part")
 part.ClassName = "Foo"
 ```
 
+A read-only property is set by the engine. To get a different value, change what it comes from instead. For `ClassName`, create the class you want:
+
+```luau
+local wedge = Instance.new("WedgePart")
+```
+
 Writes to properties that are not read-only are fine:
 
 ```luau

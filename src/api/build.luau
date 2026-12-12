@@ -170,11 +170,11 @@ local function shortName(qualified: string): string
 	return qualified:match("[.:]([%w_]+)$") or qualified
 end
 
-local MEMBER_SECTIONS: { { section: string, kind: "Property" | "Function" | "Event" | "Callback" } } = {
-	{ section = "properties", kind = "Property" },
-	{ section = "methods", kind = "Function" },
-	{ section = "events", kind = "Event" },
-	{ section = "callbacks", kind = "Callback" },
+local MEMBER_SECTIONS: { { section: string, kind: MemberKind } } = {
+	{ section = "properties", kind = MemberKind.Property },
+	{ section = "methods", kind = MemberKind.Function },
+	{ section = "events", kind = MemberKind.Event },
+	{ section = "callbacks", kind = MemberKind.Callback },
 }
 
 -- A parameter the engine accepts as missing: it has a default, or its type takes nil (`Variant`, `T?`) or
@@ -301,7 +301,7 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 			if mtags.NotScriptable then
 				member.notScriptable = true
 			end
-			if (mtags.Yields or mtags.CanYield) and m.MemberType == "Function" then
+			if (mtags.Yields or mtags.CanYield) and m.MemberType == MemberKind.Function then
 				member.yields = true
 			end
 			if mtags.ReadOnly then
@@ -317,7 +317,7 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 			end
 			-- CustomLuaState functions parse their own arguments: WaitForChild(name) works though the dump lists
 			-- `timeOut` without a default. They are marked so a merge cannot fill counts back in.
-			if m.MemberType == "Function" then
+			if m.MemberType == MemberKind.Function then
 				if mtags.CustomLuaState then
 					member.argsUnchecked = true
 				else
@@ -338,11 +338,11 @@ local function fromDump(dump: any, docs: any): (Map<Class>, Map<Map<EnumItem>>)
 			end
 			-- Property value types and function return types let the resolver follow
 			-- chains like `workspace.CurrentCamera:ScreenPointToRay(...)`.
-			if m.MemberType == "Property" then
+			if m.MemberType == MemberKind.Property then
 				local token = typeToken(m.ValueType)
 				member.valueType = if token ~= "-" then token else nil
 			end
-			local valueType = if m.MemberType == "Property" then m.ValueType else m.ReturnType
+			local valueType = if m.MemberType == MemberKind.Property then m.ValueType else m.ReturnType
 			if valueType and valueType.Category == "Class" then
 				member.valueClass = valueType.Name
 			end
@@ -415,7 +415,7 @@ local function fromDocs(docs: any): (Map<Class>, Map<Map<EnumItem>>)
 					member.deprecated = true
 					member.deprecationMessage = firstSentence(m.deprecation_message, shortName(m.name))
 				end
-				local valueType = if entry.kind == "Property" then m.type else (list(m.returns)[1] or {}).type
+				local valueType = if entry.kind == MemberKind.Property then m.type else (list(m.returns)[1] or {}).type
 				if type(valueType) == "string" and docClasses[valueType] then
 					member.valueClass = valueType
 				end

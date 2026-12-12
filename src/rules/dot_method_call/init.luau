@@ -85,7 +85,7 @@ local function lint(
 				local members = (api.class(descendant) :: api.Class).members
 				local declared = members[key] or members[alias]
 				if declared then
-					if declared.kind ~= "Function" then
+					if declared.kind ~= api.MemberKind.Function then
 						return true
 					end
 					if not member then
@@ -94,7 +94,7 @@ local function lint(
 				end
 			end
 		end
-		if not member or not owner or member.kind ~= "Function" then
+		if not member or not owner or member.kind ~= api.MemberKind.Function then
 			return true
 		end
 

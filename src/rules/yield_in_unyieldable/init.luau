@@ -99,7 +99,7 @@ local function lint(
 				local receiver = resolver.classOf(event.expression)
 				if receiver then
 					local member, owner, canonical = api.findMember(receiver.className, event.index.text)
-					if member and owner and member.kind == "Event" then
+					if member and owner and member.kind == api.MemberKind.Event then
 						report(
 							func.indexLocation,
 							`{owner}.{canonical or event.index.text}:Wait() yields, which throws in {where}.`,
@@ -114,7 +114,7 @@ local function lint(
 			local receiver = resolver.classOf(func.expression)
 			if receiver then
 				local member, owner, canonical = api.findMember(receiver.className, func.index.text)
-				if member and owner and member.kind == "Function" and member.yields then
+				if member and owner and member.kind == api.MemberKind.Function and member.yields then
 					report(
 						func.indexLocation,
 						`{owner}:{canonical or func.index.text} can yield, which throws in {where}.`,
