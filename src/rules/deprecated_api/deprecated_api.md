@@ -8,7 +8,7 @@ This lint rule checks for deprecated classes, members, enum items, and global or
 
 ## Why this is discouraged
 
-The engine marks these as deprecated and may remove them. The message is the reference docs' own deprecation message, which usually names the replacement.
+The engine marks these as deprecated and may remove them. The message includes the first sentence of the reference docs' deprecation message, which usually names the replacement. When that sentence already says the API is deprecated, or names what to use instead, the message says it once.
 
 ## Example violations
 

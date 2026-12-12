@@ -267,3 +267,28 @@ test.suite("a deprecation keeps the page it was documented on", function(suite)
 		end
 	end)
 end)
+
+test.suite("deprecation messages from the docs", function(suite)
+	suite:case("show a link with its own text as that text", function(assert)
+		local data = build.build({
+			docs = {
+				globals = {
+					["Roblox globals"] = {
+						functions = {
+							{
+								name = "wait",
+								deprecation_message = "This method has been superseded by Library.task.wait()|task.wait(). It yields.",
+							},
+							{
+								name = "spawn",
+								deprecation_message = "Use `Library.task.spawn()|task.spawn()` instead.",
+							},
+						},
+					},
+				},
+			},
+		})
+		assert.eq(data.globals.wait.deprecationMessage, "This method has been superseded by task.wait().")
+		assert.eq(data.globals.spawn.deprecationMessage, "Use task.spawn() instead.")
+	end)
+end)
