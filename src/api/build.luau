@@ -151,7 +151,8 @@ local function firstSentence(message: string?, selfName: string?): string?
 			end
 			local bare = label:gsub("%.$", "")
 			if selfName and bare:gsub("%(%)$", "") == selfName then
-				local targetName = target:match("[.:]([%w_]+)$") or target
+				local cleanTarget = target:gsub("%(%)$", "")
+				local targetName = cleanTarget:match("[.:]([%w_]+)$") or cleanTarget
 				local suffix = if bare:sub(-2) == "()" then "()" else ""
 				local dot = if label:sub(-1) == "." then "." else ""
 				return targetName .. suffix .. dot

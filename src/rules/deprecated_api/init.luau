@@ -30,11 +30,15 @@ local function describe(what: string, message: string?): string
 	if rest then
 		return `{what} is deprecated{(rest:gsub("^%s+%.", "."))}`
 	end
-	local short = what:match("[^. ]+$") or what
-	if message:lower():find("deprecat", 1, true) and message:find(short, 1, true) then
+	if message:lower():find("deprecat", 1, true) then
 		return `{what}: {message}`
 	end
 	return `{what} is deprecated. {message}`
+end
+
+local function mentionsName(message: string, identifier: string): boolean
+	local escaped = identifier:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+	return string.find(message, `%f[%w_]{escaped}%f[^%w_]`) ~= nil
 end
 
 local function lint(
@@ -55,7 +59,7 @@ local function lint(
 	)
 		local text = describe(what, message)
 		-- Most docs messages already name the replacement the fix renames to.
-		if fix and (not message or not string.find(message, fix.fix, 1, true)) then
+		if fix and (not message or not mentionsName(message, fix.fix)) then
 			text ..= ` Use '{fix.fix}' instead.`
 		end
 		local v = violation(name, sourcepath, location, text, "warning", target, fix)
