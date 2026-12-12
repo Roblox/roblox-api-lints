@@ -24,6 +24,15 @@ workspace:Raycast(1, v)        -- error: Unable to cast double to Vector3
 part:FindFirstChild({})        -- warning: the engine warns and passes it on
 ```
 
+Pass a value of the parameter's type instead:
+
+```luau
+local part = Instance.new("Part")
+part:FindFirstChild("a", true)
+part:IsDescendantOf(workspace)
+workspace:Raycast(Vector3.zero, Vector3.yAxis)
+```
+
 A number for a string parameter is fine, since the engine converts it:
 
 ```luau

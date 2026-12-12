@@ -18,6 +18,8 @@ A member that needs `PluginSecurity` or `RobloxScriptSecurity` throws when it is
 game:GetService("Selection"):Get()
 ```
 
+Use the member only where the engine allows it. If the file is a plugin, set the rule's `context` option to `"plugin"` instead (see [Options](#options)), and the same call is not reported.
+
 ## Not reported
 
 A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).

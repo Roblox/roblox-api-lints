@@ -29,7 +29,7 @@ export type Site = {
 }
 
 local function valueTypeOf(member: api.Member): string?
-	return if member.kind == "Property"
+	return if member.kind == api.MemberKind.Property
 			and not member.readOnly
 			and not member.notScriptable
 		then member.valueType
@@ -37,7 +37,7 @@ local function valueTypeOf(member: api.Member): string?
 end
 
 local function paramTypesOf(member: api.Member): string?
-	return if member.kind == "Function" then member.paramTypes else nil
+	return if member.kind == api.MemberKind.Function then member.paramTypes else nil
 end
 
 local function visitSites(root: syntax.CstStatBlock, resolver: resolve.Resolver, onSite: (Site) -> ())

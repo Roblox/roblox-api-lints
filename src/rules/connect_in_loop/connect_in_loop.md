@@ -37,6 +37,18 @@ for i = 1, 3 do
 end
 ```
 
+Connect once, before the loop, instead:
+
+```luau
+local button = Instance.new("TextButton")
+workspace.ChildAdded:Connect(onChild)
+button.Activated:Connect(onClick)
+
+while true do
+	task.wait(1)
+end
+```
+
 ## Not reported
 
 A connect is reported only when all of these hold.

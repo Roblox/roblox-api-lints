@@ -37,6 +37,15 @@ function Class.__tostring(self)
 end
 ```
 
+Yield before or after the call instead, outside the function the engine runs:
+
+```luau
+task.wait()
+table.sort(items, function(a, b)
+	return a < b
+end)
+```
+
 ## Not reported
 
 - A yielding method on a value whose class the rule cannot work out, such as an untyped parameter. `wait`, `task.wait` and `coroutine.yield` are found anyway. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).

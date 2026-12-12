@@ -37,34 +37,43 @@ test.suite("receiver resolution", function(suite)
 end)
 
 test.suite("resolve.member", function(suite)
-	local function kindOf(className: string, exact: boolean, name: string, kind: string?, exactName: boolean?): string?
+	suite:beforeEach(function()
 		api.use({ globals = {} })
+	end)
+
+	local function kindOf(
+		className: string,
+		exact: boolean,
+		name: string,
+		kind: api.MemberKind?,
+		exactName: boolean?
+	): api.MemberKind?
 		local member = resolve.member({ className = className, exact = exact }, name, kind, exactName)
 		return member and member.kind
 	end
 
 	suite:case("an exact receiver reads its class and ancestors", function(assert)
-		assert.eq(kindOf("Part", true, "Position"), "Property")
-		assert.eq(kindOf("Part", true, "Shape"), "Property")
+		assert.eq(kindOf("Part", true, "Position"), api.MemberKind.Property)
+		assert.eq(kindOf("Part", true, "Shape"), api.MemberKind.Property)
 		assert.eq(kindOf("WedgePart", true, "Shape"), nil)
 		assert.eq(kindOf("BasePart", true, "Shape"), nil)
 	end)
 
 	suite:case("a lower-bound receiver also reads its subclasses", function(assert)
-		assert.eq(kindOf("BasePart", false, "Shape"), "Property")
+		assert.eq(kindOf("BasePart", false, "Shape"), api.MemberKind.Property)
 		assert.eq(kindOf("BasePart", false, "NotAThing"), nil)
 	end)
 
 	suite:case("exactName turns off the lowercase alias", function(assert)
-		assert.eq(kindOf("Part", true, "anchored"), "Property")
+		assert.eq(kindOf("Part", true, "anchored"), api.MemberKind.Property)
 		assert.eq(kindOf("Part", true, "anchored", nil, true), nil)
-		assert.eq(kindOf("BasePart", false, "anchored", "Property"), "Property")
-		assert.eq(kindOf("BasePart", false, "anchored", "Property", true), nil)
+		assert.eq(kindOf("BasePart", false, "anchored", api.MemberKind.Property), api.MemberKind.Property)
+		assert.eq(kindOf("BasePart", false, "anchored", api.MemberKind.Property, true), nil)
 	end)
 
 	suite:case("kind picks between members, and a lower bound falls back to the other kind", function(assert)
-		assert.eq(kindOf("BasePart", false, "Touched", "Property"), "Event")
-		assert.eq(kindOf("BasePart", false, "Touched", "Event"), "Event")
-		assert.eq(kindOf("Part", true, "Touched", "Property"), "Event")
+		assert.eq(kindOf("BasePart", false, "Touched", api.MemberKind.Property), api.MemberKind.Event)
+		assert.eq(kindOf("BasePart", false, "Touched", api.MemberKind.Event), api.MemberKind.Event)
+		assert.eq(kindOf("Part", true, "Touched", api.MemberKind.Property), api.MemberKind.Event)
 	end)
 end)

@@ -391,7 +391,7 @@ local function lint(
 				return nil, nil
 			end
 			local member, owner, canonical = api.findMember(base.className, indexed.index.text)
-			if member and owner and member.kind == "Event" then
+			if member and owner and member.kind == api.MemberKind.Event then
 				local shown = canonical or indexed.index.text
 				return `{owner}.{shown}`, api.classUrl(owner, shown)
 			end
