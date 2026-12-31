@@ -1,9 +1,12 @@
 -- Checks for a statement that calls a function which only builds and returns a value, and throws the value away.
 
 local api = require("@api")
+local calls = require("@util/calls")
 local datatypeCall = require("@util/datatype_call")
 local lintTypes = require("@std/commands/lint/types")
+local literal = require("@util/literal")
 local path = require("@std/path")
+local resolve = require("@util/resolve")
 local syntax = require("@std/syntax")
 local violation = require("@util/violation")
 local visitor = require("@std/syntax/visitor")
@@ -22,6 +25,7 @@ local function lint(
 ): { lintTypes.LintViolation }
 	api.use(context)
 	local violations = {}
+	local resolver: resolve.Resolver? = nil
 
 	local v = visitor.create()
 	v.visitStatExpr = function(statement: syntax.CstStatExpr)
@@ -30,6 +34,19 @@ local function lint(
 			return true
 		end
 		local datatype, method, args = datatypeCall.staticName(call :: syntax.CstExprCall)
+		if not datatype then
+			local func = literal.unwrap((call :: syntax.CstExprCall).func)
+			if func.tag == "local" then
+				resolver = resolver or resolve.create(root)
+				local initializer = resolver.initializerOf(func)
+				if initializer then
+					datatype, method = datatypeCall.staticReference(literal.unwrap(initializer))
+					if datatype and method then
+						args = calls.args(call :: syntax.CstExprCall)
+					end
+				end
+			end
+		end
 		if not datatype or not method or not args or not returnsValue(datatype, method) then
 			return true
 		end

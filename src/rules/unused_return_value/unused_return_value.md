@@ -20,6 +20,8 @@ Which functions count comes from the API data, not a list of names. A constructo
 Vector3.new(1, 2, 3)
 CFrame.lookAt(a, b)
 Instance.new("Part")
+local make = Vector3.new
+make(1, 2, 3)
 ```
 
 These are fine:
@@ -33,6 +35,7 @@ return Vector3.new()
 
 ## Not reported
 
+- A local alias that is reassigned or whose initializer is not a direct datatype static reference.
 - A datatype that is not the engine's global, such as a local named `Vector3`.
 - A name the data does not list, which `unknown_datatype_member` reports.
 - `game:GetService("X")`, which is not a datatype static. A bare call is sometimes how a script makes sure a service has loaded.
