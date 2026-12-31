@@ -8,7 +8,7 @@ This lint rule checks for a `Changed` callback that only acts on one property by
 
 ## Why this is discouraged
 
-`inst.Changed` fires for every property change and passes the property's name. A callback that only acts on one property runs for all of them. `GetPropertyChangedSignal` does the same work only when that property changes.
+`inst.Changed` fires for every property change and passes the property's name. A callback that only acts on one property runs for all of them. `GetPropertyChangedSignal` can run the same work only when that property changes. The rule recognizes `Connect`, `ConnectParallel`, and `Once`, including stable local signal aliases and callbacks that return early on other property names. A `Changed:Once` listener disconnects on the first change of any property, so switching to a property-specific signal is only appropriate if the intent is to wait for that property.
 
 ## Example violations
 
@@ -32,7 +32,8 @@ part:GetPropertyChangedSignal("Position"):Connect(update)
 ## Not reported
 
 - A receiver whose class the rule cannot work out, such as an untyped parameter. See [Which code the rules can check](../../../docs/index.md#which-code-the-rules-can-check).
-- A callback that is not a function expression whose body is one `if` with a single `==` condition between its first parameter and a string literal, with no `elseif` or `else`.
+- A callback that is not a function expression containing either one `if` testing its first parameter against a string literal with `==`, or an initial `if` testing it with `~=` and containing only a bare `return`, followed by other statements. Both forms must have no `elseif` or `else`.
+- A local alias of the signal that is reassigned anywhere in the file.
 - A value class (`IntValue`, `StringValue`). It declares its own `Changed`, which passes the new value rather than a property name.
 - A receiver typed only as a base class (`v: ValueBase`), when any subclass redeclares the event.
 - A string that is not a property of the receiver's class.
