@@ -21,7 +21,7 @@ local function watchedProperty(callback: syntax.CstExprFunction): string?
 	for _, statement in callback.body.statements do
 		table.insert(statements, statement)
 	end
-	if not parameter or #statements ~= 1 or statements[1].tag ~= "conditional" then
+	if not parameter or #statements == 0 or statements[1].tag ~= "conditional" then
 		return nil
 	end
 	local branch = statements[1] :: syntax.CstStatIf
@@ -30,10 +30,26 @@ local function watchedProperty(callback: syntax.CstExprFunction): string?
 	end
 
 	local condition = literal.unwrap(branch.condition)
-	if condition.tag ~= "binary" or (condition :: syntax.CstExprBinary).operator.text ~= "==" then
+	if condition.tag ~= "binary" then
 		return nil
 	end
 	local binary = condition :: syntax.CstExprBinary
+	if #statements == 1 then
+		if binary.operator.text ~= "==" then
+			return nil
+		end
+	else
+		-- A bare return has no effects on changes to the other properties.
+		local guard = branch.thenBlock.statements[1]
+		if
+			binary.operator.text ~= "~="
+			or #branch.thenBlock.statements ~= 1
+			or guard.tag ~= "return"
+			or #(guard :: syntax.CstStatReturn).expressions ~= 0
+		then
+			return nil
+		end
+	end
 	for _, pair in { { binary.lhsOperand, binary.rhsOperand }, { binary.rhsOperand, binary.lhsOperand } } do
 		local operand = literal.unwrap(pair[1])
 		local value = literal.of(pair[2])
@@ -79,6 +95,24 @@ local function lint(
 		return member ~= nil and member.kind == api.MemberKind.Property
 	end
 
+	local function changedSignal(expression: syntax.CstExpr): syntax.CstExprIndexName?
+		local current = expression
+		while current.tag == "local" do
+			local initializer = resolver.initializerOf(current)
+			if not initializer then
+				return nil
+			end
+			current = initializer
+		end
+		if current.tag == "indexname" then
+			local changed = current :: syntax.CstExprIndexName
+			if changed.accessor.text == "." and api.canonicalName(changed.index.text) == "Changed" then
+				return changed
+			end
+		end
+		return nil
+	end
+
 	local v = visitor.create()
 	v.visitTypeTypeof = function()
 		return false
@@ -88,14 +122,14 @@ local function lint(
 			return true
 		end
 		local connect = call.func :: syntax.CstExprIndexName
-		if connect.accessor.text ~= ":" or api.canonicalName(connect.index.text) ~= "Connect" then
+		local method = api.canonicalName(connect.index.text)
+		if
+			connect.accessor.text ~= ":" or (method ~= "Connect" and method ~= "ConnectParallel" and method ~= "Once")
+		then
 			return true
 		end
-		if connect.expression.tag ~= "indexname" then
-			return true
-		end
-		local changed = connect.expression :: syntax.CstExprIndexName
-		if changed.accessor.text ~= "." or api.canonicalName(changed.index.text) ~= "Changed" then
+		local changed = changedSignal(connect.expression)
+		if not changed then
 			return true
 		end
 
@@ -117,16 +151,16 @@ local function lint(
 			return true
 		end
 
+		local message =
+			`Changed fires for every property change, but this callback only acts on "{property}". Use GetPropertyChangedSignal("{property}") instead.`
+		if method == "Once" then
+			message =
+				`Changed:Once disconnects after the first change, even if it is not "{property}". If you intend to wait for that property, use GetPropertyChangedSignal("{property}"):Once instead.`
+		end
+		local location = if changed == connect.expression then changed.indexLocation else connect.expression.location
 		table.insert(
 			violations,
-			violation(
-				name,
-				sourcepath,
-				changed.indexLocation,
-				`Changed fires for every property change, but this callback only acts on "{property}". Use GetPropertyChangedSignal("{property}") instead.`,
-				"info",
-				api.classUrl("Object", "GetPropertyChangedSignal")
-			)
+			violation(name, sourcepath, location, message, "info", api.classUrl("Object", "GetPropertyChangedSignal"))
 		)
 		return true
 	end
