@@ -6,21 +6,30 @@ local printer = require("@std/syntax/printer")
 local syntax = require("@std/syntax")
 local visitor = require("@std/syntax/visitor")
 
+-- The datatype and static name of a direct reference to a global datatype member.
+local function staticReference(expr: syntax.CstExpr): (string?, string?)
+	if expr.tag ~= "indexname" then
+		return nil, nil
+	end
+	local indexed = expr :: syntax.CstExprIndexName
+	if indexed.accessor.text ~= "." or indexed.expression.tag ~= "global" then
+		return nil, nil
+	end
+	return (indexed.expression :: syntax.CstExprGlobal).name.text, indexed.index.text
+end
+
 -- The datatype, the static's name and the arguments of `Datatype.method(...)` when `call` is exactly that (a global
 -- `Datatype`, a `.` call), else nil. A local named like a datatype is a different value and does not match.
 local function staticName(call: syntax.CstExprCall): (string?, string?, { syntax.CstExpr }?)
-	if call.func.tag ~= "indexname" then
-		return nil, nil, nil
-	end
-	local func = call.func :: syntax.CstExprIndexName
-	if func.accessor.text ~= "." or func.expression.tag ~= "global" then
+	local datatype, method = staticReference(call.func)
+	if not datatype or not method then
 		return nil, nil, nil
 	end
 	local args: { syntax.CstExpr } = {}
 	for _, arg in call.arguments do
 		table.insert(args, arg)
 	end
-	return (func.expression :: syntax.CstExprGlobal).name.text, func.index.text, args
+	return datatype, method, args
 end
 
 -- The arguments of `Datatype.method(...)` when `call` is exactly that (the global `Datatype`, a `.` call), else nil.
@@ -130,6 +139,7 @@ local function hasComment(call: syntax.CstExprCall): boolean
 end
 
 return table.freeze({
+	staticReference = staticReference,
 	staticName = staticName,
 	staticCall = staticCall,
 	mayExpand = mayExpand,
